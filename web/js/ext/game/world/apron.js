@@ -55,12 +55,13 @@ export function* apron(edges, floor, street, wet = () => false, top = null) {
   const piece = (...Q) => { const o = P.length / 3; for (const q of Q) P.push(q[0], q[2], -q[1]); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   // (where the slope ends and a wall goes on its side is closed, seen from both sides: the sky showed under the street there)
   const cheek = (a) => { const o = a[3], f = floor(a[0], a[1]) - 0.1; if (o[3] < 0.1 || a[2] - f < 0.3) return; const z = [a[0], a[1], f]; piece(o, z, z, a); piece(z, o, a, a); };
+  const onStreet = (a, b) => { const c = [a, b, ...[a, b].filter((q) => q[3][3] > 0).map((q) => q[3])]; return c.length < 3 || street(c.reduce((n, q) => n + q[0], 0) / c.length, c.reduce((n, q) => n + q[1], 0) / c.length); }; // (a corner turned over a carriageway, where a bridge meets its road: a wedge of lawn on the asphalt at Hạ Long)
   for (const e of edges) {
     const [x0, y0, h0, x1, y1, h1] = e, L = Math.hypot(x1 - x0, y1 - y0); if (L < 0.02) continue; const u = (y1 - y0) / L, v = (x0 - x1) / L, dir = (x, y) => { const w = way.get(key(x, y)), n = Math.hypot(w[0], w[1]); return n > 0.7 ? [w[0] / n, w[1] / n] : [u, v]; };
     const n = Math.max(1, Math.ceil(L / STEP)), at = (t) => { const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, h = h0 + (h1 - h0) * t, o = !t ? end(x, y, h, dir(x0, y0)) : t === 1 ? end(x, y, h, dir(x1, y1)) : out(x, y, h, u, v); return Object.assign([x, y, h, o?.[3] || (t && t < 1) ? o : end(x, y, h, [u, v])], { t, lone: !o?.[3] }); };
     const row = [at(0)], add = (b) => { const a = row.at(-1), m = (a.t + b.t) / 2; if (!a[3]?.over !== !b[3]?.over && (b.t - a.t) * L > 0.6) { add(at(m)); add(b); } else row.push(b); }; for (let i = 1; i <= n; i++) add(at(i / n)); // (closer together where the street across the ground begins)
     e.whole = row.every((q) => q[3]?.[3] > 0); const a0 = row[0][3], a1 = row.at(-1)[3], flat = e.whole && row.every((q, i) => q[3][3] === a0[3] && Math.abs(q[3][2] - a0[2] - (a1[2] - a0[2]) * row[i].t) < 0.02), l = flat ? [row[0], row.at(-1)] : row;
-    for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (a[3] && b[3]) piece(a[3], b[3], b, a); else if (a[3] || b[3]) cheek(a[3] ? a : b); }
+    for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (a[3] && b[3]) { if (!onStreet(a, b)) piece(a[3], b[3], b, a); } else if (a[3] || b[3]) cheek(a[3] ? a : b); }
     for (const q of row) if (q.lone && q[3]) cheek(q); // (its neighbour round the corner has none)
     if ((did += row.length) > 600) { did = 0; yield; }
   }

@@ -43,4 +43,4 @@ for (const [who, K] of WHO) {
   }
 }
 for (const k in worst) console.log(k, worst[k][0] < 0.01 ? worst[k][0].toExponential(1) : worst[k][0].toFixed(2), worst[k][1]);
-for (const [k, l] of Object.entries({ "moves cm a picture": 6, "knee under cm": 1, "elbow under cm": 2, "ankle under cm": 1, "a planted hand short of the ground cm": 1, "slides cm hand": 2, "a turn that is no turn": 1e-3, "a bone grows": 1e-3, "slides cm foot": 2 })) assert.ok(worst[k][0] <= l, `${k}: ${worst[k][0].toFixed(2)} > ${l} (${worst[k][1]})`);
+for (const [k, l] of Object.entries({ "moves cm a picture": 6.5 /* (6 before: the elbow now goes round to where a shoulder can hold it. Worst seen 6.32, one elbow at 1.9 m/s; 5.52 before. Agreed 29 Dec; not to be loosened further without asking) */, "knee under cm": 1, "elbow under cm": 2, "ankle under cm": 1, "a planted hand short of the ground cm": 1, "slides cm hand": 2, "a turn that is no turn": 1e-3, "a bone grows": 1e-3, "slides cm foot": 2 })) assert.ok(worst[k][0] <= l, `${k}: ${worst[k][0].toFixed(2)} > ${l} (${worst[k][1]})`);

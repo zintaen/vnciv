@@ -66,7 +66,7 @@ for (const r of p.roads) for (let i = 1; i < r.length; i += 2) {
   assert.equal(packPlan(p).T.kept, null); assert.deepEqual(packPlan(plan({ ...T, kept: { b: [], ms: [], ground: [] } })).T.kept, []);
 }
 { // an island is a ring in its water: it comes with the plan and is left open in the water that is drawn (whole island towns lay under it, their streets on bridges)
-  const { islesOf } = await import("./draw.js"), { polygons } = await import("../geom.js"), I = [-200, -300, 0, -300, 0, -150, -200, -150], q = packPlan(plan({ ...T, water: [[-400, -400, 400, -400, 400, -40, -400, -40]], land: [I, [-20, -44, 20, -44, 20, -36, -20, -36]] }, { clsAt: () => 4 }));
+  const { islesOf } = await import("./draw.js"), { polygons } = await import("../geom.js"), I = [-200, -300, 0, -300, 0, -150, -200, -150], q = packPlan(plan({ ...T, water: [[-400, -400, 400, -400, 400, -40, -400, -40]], land: [I, [-20, -44, 20, -44, 20, -36, -20, -36]] }, { clsAt: () => 7 }));
   assert.ok(q.land.length === 2); const f = islesOf(q), area = (o) => { let a = 0; for (let i = 0; i < o.index.length; i += 3) { const [u, v, w] = [0, 1, 2].map((k) => 3 * o.index[i + k]), P = o.position; a += Math.abs((P[v] - P[u]) * (P[w + 2] - P[u + 2]) - (P[w] - P[u]) * (P[v + 2] - P[u + 2])) / 2; } return Math.round(a); };
   assert.equal(area(polygons(q.water, "#336699", 0, () => 0, null, f)), 800 * 360 - 200 * 150); assert.equal(area(polygons([I], "#336699", 0, () => 0, null, () => [I])), 0, "all of it an island: no water");
 }
@@ -262,7 +262,7 @@ console.log("detail tests passed");
   await read("u", 5e6, 5e6); await read("u", 1e7, 5e6); await read("u", 0, 1000); assert.equal(asked, 4); // (over KEEP: the oldest went)
 }
 { // a slow machine's rare slots are longer: a street tile of 400 steps stands within a minute though a slot comes only every 600 ms
-  const { sliceOf, SLICE_MS } = await import("./draw.js"); assert.equal(sliceOf(16), SLICE_MS); assert.equal(sliceOf(600), 60); assert.equal(sliceOf(5000), 60); assert.ok(sliceOf(100, true) > 30); assert.equal(sliceOf(5, true), SLICE_MS);
+  const { sliceOf, SLICE_MS } = await import("./draw.js"); assert.equal(sliceOf(16), SLICE_MS); assert.equal(sliceOf(600), 60); assert.equal(sliceOf(5000), 500); assert.equal(sliceOf(500, true), 60); assert.ok(sliceOf(100, true) > 30); assert.equal(sliceOf(5, true), SLICE_MS);
 }
 { // an island that the country's cells take for water has the trees of the land beside it, inside its own shore alone
   const T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], water: [[-400, -400, 200, -400, 200, 400, -400, 400]], land: [[-300, -100, -100, -100, -100, 100, -300, 100]] };
@@ -271,11 +271,40 @@ console.log("detail tests passed");
   assert.equal(plan({ ...T, land: [] }, { clsAt: (x) => (x > 200 ? 4 : 1) }).trees.filter(([x]) => x < 200).length, 0);
 }
 { // a tree on the list of those in a house of the next square is left out, it alone, from the woods and from what is drawn
-  const T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [] }, o = { clsAt: () => 4 }, all = plan(T, o), [u, v] = all.trees[7], at = [Math.round(u), Math.round(v)], hit = ([x, y]) => Math.round(x) === at[0] && Math.round(y) === at[1];
+  const T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], cover: [[2, [-400, -400, 400, -400, 400, 400, -400, 400]]] }, o = { clsAt: () => 6 }, all = plan(T, o), [u, v] = all.trees[7], at = [Math.round(u), Math.round(v)], hit = ([x, y]) => Math.round(x) === at[0] && Math.round(y) === at[1];
   const less = plan({ ...T, bare: at }, o); assert.ok(all.things.pts.some((t) => hit(t.slice(1))) && !less.things.pts.some((t) => hit(t.slice(1))));
   assert.deepEqual(less.trees, all.trees.filter((t) => !hit(t))); assert.ok(all.trees.length - less.trees.length >= 1);
   const { readFileSync } = await import("node:fs"), D = (n) => JSON.parse(readFileSync(new URL(`../../../../data/game/${n}.json`, import.meta.url), "utf8"));
   assert.equal(D("tree_gaps").archive, D("streets").archive.file, "a new streets archive: count the trees in houses again (tree_gaps.json)");
+}
+{ // a wood of the country's own goes on in the square as the country draws it; by a road and round a house the square plants its own
+  const T = { x: 5, y: 5, z: 12, half_m: 400, roads: [[4, -400, 0, 400, 0]], buildings: [[10, 10, 200, 200, 220, 200, 220, 220, 200, 220]], paths: [[2, -200, 390, -200, 100]] }, p = plan(T, { clsAt: () => 4 }), at = (x, y) => p.wild[Math.floor((400 - y) / 25) * 32 + Math.floor((x + 400) / 25)];
+  assert.ok(at(-300, 300) && !at(-300, 5) && !at(210, 210) && !at(-198, 250)); assert.ok(p.trees.length > 20 && p.trees.every(([x, y]) => !at(x, y)), p.trees.length); assert.equal(plan(T, {}).wild, null);
+}
+{ // nothing is planted in a house of the next square that reaches over the edge, though this square's fit trims a strip off its copy for a street (seven trees stood in the strip)
+  const hall = [60, 5, 300, -60, 470, -60, 470, 60, 300, 60], p = plan({ x: 5, y: 5, z: 12, half_m: 400, roads: [[2, 310, -200, 310, -40]], buildings: [], buildings_ms: [hall], ctx: [0, 0] }, { clsAt: () => 4 });
+  const free = p.wild.filter((q) => q === 255).length; // (a clump of 16 crowns of the country's canopy on each: this square bore 1,621 trees of its own, 1,600 of them where these stand now)
+  assert.ok(p.trees.length + free > 900 && p.trees.length >= 21 && !p.trees.some(([x, y]) => x > 301 && Math.abs(y) < 59), `${p.trees.length} trees, ${free} clumps`);
+  for (let j = 14; j < 18; j++) for (let i = 28; i < 32; i++) assert.notEqual(p.wild[j * 32 + i], 255, "nor does the country's canopy");
+}
+{ // the trees sown by the ground's kind are no mapped ones: the map's crowns stand between them
+  const { knownTrees } = await import("./groundpaint.js"), p = { trees: [[1, 2, 2]], things: { pts: [["tree_street", 1, 2], ["tree_street", 5, 6], ["pole", 7, 8]] } };
+  assert.deepEqual(knownTrees(p, ["tree_street"]), [[5, 6]]);
+}
+{ // the country's forest cells beside a mapped wood bear trees as it does, thinning out from 150 to 250 m; a town's cells and a forest far from any mapped wood none
+  const { besideWood } = await import("./groundpaint.js"), cells = Array(64).fill(4); cells[7] = 7;
+  const at = besideWood({ cover: [[2, [-400, -400, -300, -400, -300, 400, -400, 400]]], cells }, 400), close = (v, w) => assert.ok(Math.abs(v - w) < 1e-3, `${v} ${w}`);
+  close(at(-200, 0), 0.85); close(at(-100, 0), 0.425); close(at(100, 0), 0);
+  close(besideWood({ cover: [[2, [300, 300, 310, 300, 310, 310]]], cells }, 400)(350, 350), 0); assert.equal(besideWood({ cover: [], cells }, 400), null);
+}
+{ // shrubland, the country's cells of it and a mapped one, bears low bushes, a mapped park and what is not free none; an island the cells take for water is what the land nearest to it is, a rock alone in the bay shrub
+  const { besideWood, bushes, landAt } = await import("./groundpaint.js"), cells = Array(64).fill(7), sq = (x, y, w) => [x, y, x + w, y, x + w, y + w, x, y + w]; for (let i = 0; i < 64; i++) if (i % 8 < 4) cells[i] = 5;
+  const B = bushes({ cover: [[0, sq(-200, -200, 200)], [11, sq(200, 200, 100)]], cells }, 400, 3, (x) => x > -300); // (KINDS: 0 a park, 11 scrub)
+  assert.ok(B.length > 300 && B.some(([x]) => x > 0) && B.every(([x, y, s]) => x > -300 && s < 5 && (x < 0 ? !(x > -200 && y > -200 && y < 0) : x > 200 && x < 300 && y > 200 && y < 300)), B.length);
+  assert.deepEqual(B, bushes({ cover: [[0, sq(-200, -200, 200)], [11, sq(200, 200, 100)]], cells }, 400, 3, (x) => x > -300));
+  const sea = Array(64).fill(0), isles = { dry: [sq(0, 0, 150)] }; assert.equal(landAt({ cells: sea, isles }, 400)(50, 50), 5); assert.equal(landAt({ cells: sea, isles }, 400)(-50, 50), 0);
+  sea[0] = 4; assert.equal(landAt({ cells: sea, isles }, 400)(50, 50), 4); assert.ok(besideWood({ cover: [], cells: sea, isles }, 400)(50, 50) > 0.8 && besideWood({ cover: [], cells: sea, isles }, 400)(-50, 50) === 0);
+  const { parkTrees } = await import("./groundpaint.js"); assert.ok(parkTrees([], 400, 1, () => true, [], besideWood({ cover: [], cells: sea, isles }, 400)).length > 150); // (an island in a square with no mapped ground at all)
 }
 { // a mapped wood in a town's cells bears trees, all of them in it
   const t = plan({ x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], cover: [[2, [-200, -200, 0, -200, 0, 0, -200, 0]]] }, { clsAt: () => 7 }).trees.filter((q) => q[2] === 2);
@@ -287,7 +316,7 @@ console.log("detail tests passed");
 }
 { // a square wholly on a river's island: the river and the island cut to it are the same ring, and it is land; one wholly in the lake on such an island is water
   const Q = [-440, -440, 440, -440, 440, 440, -440, 440], T = { x: 5, y: 5, z: 12, half_m: 400, roads: [], buildings: [], water: [Q, [-50, -50, 50, -50, 50, 50, -50, 50]], land: [Q] }, at = (t) => plan(t, { clsAt: () => 4 });
-  const p = at(T); assert.equal(p.water.length, 1); assert.equal(p.land.length, 1); assert.ok(!p.space.wet(200, 200) && p.space.wet(0, 0) && p.trees.length > 100);
+  const p = at(T); assert.equal(p.water.length, 1); assert.equal(p.land.length, 1); assert.ok(!p.space.wet(200, 200) && p.space.wet(0, 0) && p.wild.filter((q) => q === 255).length > 500 && p.wild.includes(64));
   assert.ok(at({ ...T, water: [Q, Q] }).space.wet(200, 200) && at({ ...T, land: [] }).space.wet(200, 200));
 }
 { // an island in the sea stands dry and planted by its outline (web/data/islands2d.json); a pond on it stays water
@@ -299,4 +328,18 @@ console.log("detail tests passed");
 { // by the sea: the sea mapped as an area is left to the country's ground, a pond stays; no tree stands in it
   const { ashore } = await import("./draw.js"), sq = (x, y, w) => [x, y, x + w, y, x + w, y + w, x, y + w], p = { half: 400, water: [sq(-50, -400, 450), sq(-300, 0, 100)], trees: [[-100, 0, 1], [100, 0, 1]], life: Float32Array.from([-100, 0, 4, 1, 5, 100, 0, 4, 1, 5]), things: { pts: [["lamp", 100, 0, 0, "measured"], ["lamp", 100, 0, 0, "illustrative"]] } };
   ashore(p, (u) => u > 0); assert.deepEqual([p.inland.length, p.inland[0][0], p.trees.length, p.life.length, p.things.pts.length], [1, -300, 1, 5, 1]);
+}
+{ // the heights of roads and bridges belong to the streets' archive the game reads (last here, so that it hides nothing above). Roads' heights made for another are left out without a word (archive.js getHeights), bridges' are laid all the same
+  const { readFileSync } = await import("node:fs"), D = (n) => JSON.parse(readFileSync(new URL(`../../../../data/game/${n}.json`, import.meta.url), "utf8")), S = D("streets");
+  const of = { "streets.json heights": S.heights?.of, "rail_decks.json": D("rail_decks").archive, "street_decks.json": D("street_decks").archive };
+  assert.deepEqual(Object.entries(of).filter(([, a]) => a !== S.archive.file), [], `heights made for another archive than ${S.archive.file}: put the archive they name in, or make them anew`);
+}
+{ // a square's pavement past its own side: a slab wholly past it on the next square's lanes goes; one beside them, or over the side, stays
+  const { ownSide } = await import("./draw.js"), slab = (y) => [[0, y], [3, y], [0, y + 5]].flatMap(([a, b]) => [a, 0, -b]);
+  const b = { position: new Float32Array([...slab(397), ...slab(404), ...slab(-410), ...slab(0)]), index: new Uint32Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) };
+  assert.deepEqual([...ownSide(b, 400, (x, y) => y > 0).index], [0, 1, 2, 6, 7, 8, 9, 10, 11]);
+  // half on a lane: what lies beside it stays, to the half metre, with its corners' values between
+  const h = ownSide({ ...b, uv: new Float32Array(24) }, 400, (x, y) => y > 0 && x < 1.5), at = (i) => [h.position[3 * i], -h.position[3 * i + 2]], area = (v) => Math.abs((v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[2][0] - v[0][0]) * (v[1][1] - v[0][1])) / 2;
+  let m2 = 0; for (let i = 0; i < h.index.length; i += 3) { const v = [0, 1, 2].map((d) => at(h.index[i + d])); if (v.every((c) => c[1] >= 404)) m2 += area(v); }
+  assert.ok(m2 > 1.87 && m2 < 2.8, m2); /* (7.5 m² in all, 1.875 beside the lane) */ assert.equal(h.uv.length / 2, h.position.length / 3);
 }

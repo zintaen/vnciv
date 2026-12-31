@@ -20,7 +20,7 @@ function* carvedGroundSteps(C, half, size, relief, ground0, hasWater, hasRelief,
       ? riverGrid(C.rivers)
       : null;
     waterAt = (e, n) => {
-      if (lPoly && lPoly.inside(e, n) >= 0) return null;
+      if (lPoly && lPoly.inside(e, n) >= 0 && !(C.holes && wPoly.inside(e, n) >= 0 && wPoly.least(e, n) <= lPoly.least(e, n))) return null; // (a pond on an island is water again: core/space.js wetOf)
       const inPoly = wPoly.inside(e, n) >= 0;
       const inRiver = rSegs ? rSegs.clear(e, n, 1) < 0 : false;
       if (!inPoly && !inRiver) return null;
@@ -55,8 +55,8 @@ function* carvedGroundSteps(C, half, size, relief, ground0, hasWater, hasRelief,
   return { gg, wallGeo, step: size / res, heightAt: tm.heightAt, bankAt };
 }
 
-/** The banks beside cut streets (core/space.js cutOf) begin where the pavement ends as drawn: at a junction its corners are round and wider than the streets' bands, and the bank stood on them in teeth. inside(x, y): on a street or its pavement. */
-export function besideStreets(banks, inside) {
+/** The banks beside cut streets (core/space.js cutOf) begin where the pavement ends as drawn: at a junction its corners are round and wider than the streets' bands, and the bank stood on them in teeth. inside(x, y): on a street or its pavement; deck(x, y): the height of a bridge's deck that goes into the hill there, or null: a bank ends at it (the one from the lower carriageway lay across the upper one). */
+export function besideStreets(banks, inside, deck = null) {
   // (each run of posts goes on past its ends, 0.6 m where no street lies: between two runs that end a step apart one saw under the hill's edge)
   const end = (p, q) => { const T = (b) => [b[0] + b[3] * (b[5] + 1), b[1] + b[4] * (b[5] + 1)], [ax, ay] = T(p), [bx, by] = T(q), w = (bx - ax) * -p[4] + (by - ay) * p[3] > 0 ? -1 : 1, on = (d) => [0, p[5] / 2, p[5]].every((q) => !inside(p[0] - p[4] * w * d + p[3] * (q + 0.1), p[1] + p[3] * w * d + p[4] * (q + 0.1))); let d = 0.08; while (d < 0.6 && on(d + 0.1)) d += 0.1; return [-p[4] * w * d, p[3] * w * d]; }, ends = [];
   banks.forEach((p, i) => { if (p) for (const [q, o] of [[banks[i + 1], banks[i - 1]], [banks[i - 1], banks[i + 1]]]) if (q && !o) ends.push([p, end(p, q)]); });
@@ -66,13 +66,22 @@ export function besideStreets(banks, inside) {
     if (!q) continue; const top = p[5] * p[6]; q = Math.min(q, p[5] - 0.1); // (its top stays: the hill begins there)
     p[0] += p[3] * q; p[1] += p[4] * q; p[5] -= q; p[6] = top / p[5]; p[7] = 1; // (moved: geom.js cutBanks)
   }
+  if (deck) for (const p of banks) if (p?.[5]) for (let q = 0.3; q <= p[5] + 1.2; q += 0.1) { // (1.2: it goes on over the hill's top, core/space.js HEM)
+    const z = deck(p[0] + p[3] * q, p[1] + p[4] * q); if (z == null) continue; const n = q - 1.2; if (n > 0.2) { p[5] = n; p[6] = Math.max(0, z - p[2]) / n; } else p[5] = 0; p[7] = 1; break;
+  }
   return banks;
+}
+
+/** An outline of the strip round the square (water_out, isles_out) half a metre over the square's edge, where the square's own ends: no gap lies between the two. */
+export function overEdge(r, half) {
+  const side = (o) => { const l = r.filter((_, i) => i % 2 === o); return Math.min(...l) >= half - 0.06 || Math.max(...l) <= 0.06 - half; }, k = [side(0), side(1)];
+  return r.map((v, i) => (k[i % 2] && Math.abs(Math.abs(v) - half) < 0.06 ? v - Math.sign(v) * 0.5 : v));
 }
 
 /** A scene's ground on relief, before anything is cut out of it (world.js: the cut is measured on the ground as drawn; build below puts it in the scene). A generator: a slice at a time. */
 export function* carvedOf({ C, half, relief, ground0, lakes, sp }) {
-  const past = C.water_out || [], clamp = (v) => Math.max(0.5 - half, Math.min(half - 0.5, v)), level = lakes && { at: (x, y) => lakes.at(clamp(x), clamp(y)) };
+  const past = (C.water_out || []).map((r) => overEdge(r, half)) /* (points of the ground lie on the edge itself: in neither water they stood out of the river in a thin pale line, Mỹ Tho) */, clamp = (v) => Math.max(0.5 - half, Math.min(half - 0.5, v)), level = lakes && { at: (x, y) => lakes.at(clamp(x), clamp(y)) };
   // (no street, track or house within 5 m: core/space.js grids of the scene)
   const natural = (x, y) => sp.road.clear(x, y, 8) > 5 && sp.walkway.clear(x, y, 8) > 5 && sp.rail(x, y) > 5 && !sp.buildings.touch(x, y, 5);
-  return yield* carvedGroundSteps({ ...C, water: (C.water || []).concat(past) }, half, half * 2 + 1200, relief, ground0, !!(C.water?.length || C.rivers?.length), true, level, natural);
+  return yield* carvedGroundSteps({ ...C, water: (C.water || []).concat(past), land: (C.land || []).concat([...(C.land_out || []), ...(C.isles_out || [])].map((r) => overEdge(r, half))) /* (an island that goes on past the square's edge ended there in a quay wall 4 m high, the ground beyond it at the river's bed: Tuyên Quang, Mỹ Tho) */ }, half, half * 2 + 1200, relief, ground0, !!(C.water?.length || C.rivers?.length), true, level, natural);
 }

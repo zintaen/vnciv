@@ -1,0 +1,743 @@
+{
+ "pack": {
+  "file": "railworks.glb.gz",
+  "bytes": 281458,
+  "glb_bytes": 922240,
+  "assets": [
+   "rw_bay",
+   "rw_end",
+   "rw_deck",
+   "rw_walk",
+   "rw_cap",
+   "rw_pier",
+   "rw_mouth_s",
+   "rw_mouth",
+   "rw_bore",
+   "rw_niche"
+  ]
+ },
+ "assets": {
+  "rw_bay": {
+   "pack": "railworks",
+   "size": [
+    5.4,
+    7.56,
+    6.2
+   ],
+   "min": [
+    -2.698,
+    -1.19,
+    -0.15
+   ],
+   "verts": 4960,
+   "tris": 2944,
+   "tint": [],
+   "note": "nhịp dàn thép đường sắt, một khoang: One bay (6 m) of a steel truss bridge for the 1000 mm gauge: chords, slanting bars, gussets with their bolts, cross girder, stringers, bracing above and below; free space 4.4 x 4.95 m; QCVN 08:2018/BGTVT and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_bore": {
+   "pack": "railworks",
+   "size": [
+    5.1,
+    5.89,
+    3.0
+   ],
+   "min": [
+    -2.55,
+    -0.545,
+    -3.006
+   ],
+   "verts": 876,
+   "tris": 656,
+   "tint": [],
+   "note": "vỏ hầm đường sắt, ba mét: 3 m of a railway tunnel's lining behind its mouth, from z = 0 back to -3: walls and vault blackened by smoke, gutters, a cable on its hooks; QCVN 08:2018/BGTVT, figure A.4",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_cap": {
+   "pack": "railworks",
+   "size": [
+    6.5,
+    0.86,
+    2.1
+   ],
+   "min": [
+    -3.25,
+    -2.07,
+    -1.05
+   ],
+   "verts": 390,
+   "tris": 588,
+   "tint": [],
+   "note": "mũ trụ cầu đường sắt: The head of a pier under two truss ends: bearing blocks and a concrete cap, its top 1.3 m under the rails; sizes chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_deck": {
+   "pack": "railworks",
+   "size": [
+    2.23,
+    0.32,
+    6.0
+   ],
+   "min": [
+    -1.117,
+    -0.346,
+    0.0
+   ],
+   "verts": 2064,
+   "tris": 1696,
+   "tint": [],
+   "note": "tà vẹt gỗ trên cầu, sáu mét: 6 m of the open deck of a railway bridge: wooden sleepers on the stringers with their hook bolts, guard rails, the footboards between; the running rails are not in it; QCVN 08:2018/BGTVT and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_end": {
+   "pack": "railworks",
+   "size": [
+    5.5,
+    7.58,
+    6.4
+   ],
+   "min": [
+    -2.75,
+    -1.21,
+    -0.35
+   ],
+   "verts": 6724,
+   "tris": 4060,
+   "tint": [],
+   "note": "đầu nhịp dàn thép đường sắt, có cổng vòm: The end bay (6 m) of the steel truss bridge: slanted end posts, the arched plate of the portal, the ladder on a post, the builder's plates, bearings; QCVN 08:2018/BGTVT and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_mouth": {
+   "pack": "railworks",
+   "size": [
+    9.3,
+    7.88,
+    1.08
+   ],
+   "min": [
+    -4.65,
+    -0.5,
+    -0.88
+   ],
+   "verts": 2273,
+   "tris": 2167,
+   "tint": [],
+   "note": "cửa hầm đường sắt, bê tông: The mouth of a single-track railway tunnel for the 1000 mm gauge: headwall 9 x 7.3 m of concrete, coping, number plate (made up), gutter; free space by QCVN 08:2018/BGTVT, figure A.4; headwall chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_mouth_s": {
+   "pack": "railworks",
+   "size": [
+    9.3,
+    7.88,
+    1.08
+   ],
+   "min": [
+    -4.65,
+    -0.5,
+    -0.88
+   ],
+   "verts": 11136,
+   "tris": 9007,
+   "tint": [],
+   "note": "cửa hầm đường sắt, đá xây: The mouth of a single-track railway tunnel for the 1000 mm gauge: headwall 9 x 7.3 m of stones in mortar, a ring of cut stones, coping, number plate (made up), gutter; free space by QCVN 08:2018/BGTVT, figure A.4; headwall chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_niche": {
+   "pack": "railworks",
+   "size": [
+    1.89,
+    2.44,
+    0.13
+   ],
+   "min": [
+    -0.944,
+    -0.3,
+    -0.1
+   ],
+   "verts": 168,
+   "tris": 148,
+   "tint": [],
+   "note": "hốc tránh tàu trong hầm: A refuge in a tunnel's wall, where who walks in it stands while a train goes by: 1.6 m wide, 2 m high, 0.7 m deep, whitewashed at its edge; sizes chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_pier": {
+   "pack": "railworks",
+   "size": [
+    5.8,
+    1.0,
+    1.5
+   ],
+   "min": [
+    -2.9,
+    -1.0,
+    -0.75
+   ],
+   "verts": 90,
+   "tris": 104,
+   "tint": [],
+   "note": "thân trụ cầu đường sắt, một mét: 1 m of a pier's shaft, 5.8 x 1.5 m with round ends, stretched down to the ground or the bed; sizes chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "rw_walk": {
+   "pack": "railworks",
+   "size": [
+    0.82,
+    1.55,
+    6.0
+   ],
+   "min": [
+    2.678,
+    -1.127,
+    0.0
+   ],
+   "verts": 8466,
+   "tris": 4416,
+   "tint": [],
+   "note": "đường bộ hành ngoài dàn cầu, sáu mét: 6 m of the footway outside the truss: brackets, chequered plates, a railing of three pipes 1.0 m high; sizes chosen after the photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  }
+ },
+ "lod": {
+  "rw_bay": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.538,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 2944,
+     "verts": 4960,
+     "bytes": 281458,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railworks-l1.glb.gz",
+     "tris": 1472,
+     "verts": 2344,
+     "bytes": 164664,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railworks-l2.glb.gz",
+     "tris": 816,
+     "verts": 1623,
+     "bytes": 65661,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railworks-l3.glb.gz",
+     "tris": 792,
+     "verts": 1577,
+     "bytes": 35561,
+     "screen": 0
+    }
+   ]
+  },
+  "rw_bore": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.994,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 656,
+     "verts": 876,
+     "bytes": 281458,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railworks-l1.glb.gz",
+     "tris": 430,
+     "verts": 650,
+     "bytes": 164664,
+     "screen": 0.1
+    }
+   ]
+  },
+  "rw_cap": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.422,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 588,
+     "verts": 390,
+     "bytes": 281458,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railworks-l1.glb.gz",
+     "tris": 294,
+     "verts": 185,
+     "bytes": 164664,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railworks-l2.glb.gz",
+     "tris": 116,
+     "verts": 188,
+     "bytes": 65661,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railworks-l3.glb.gz",
+     "tris": 72,
+     "verts": 144,
+     "bytes": 35561,
+     "screen": 0
+    }
+   ]
+  },
+  "rw_deck": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.069,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 1696,
+     "verts": 2064,
+     "bytes": 281458,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railworks-l1.glb.gz",
+     "tris": 848,
+     "verts": 592,
+     "bytes": 164664,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railworks-l2.glb.gz",
+     "tris": 338,
+     "verts": 613,
+     "bytes": 65661,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railworks-l3.glb.gz",
+     "tris": 238,
+     "verts": 500,
+     "bytes": 35561,
+     "screen": 0
+    }
+   ]
+  },
+  "rw_end": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.632,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 4060,
+     "verts": 6724,
+     "bytes": 281458,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railworks-l1.glb.gz",
+     "tris": 2030,
+     "verts": 2958,
+     "bytes": 164664,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railworks-l2.glb.gz",
+     "tris": 812,
+     "verts": 1453,
+     "bytes": 65661,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railworks-l3.glb.gz",
+     "tris": 660,
+     "verts": 1179,
+     "bytes": 35561,
+     "screen": 0
+    }
+   ]
+  },
+  "rw_mouth": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.066,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 2167,
+     "verts": 2273,
+     "bytes": 281458,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railworks-l1.glb.gz",
+     "tris": 1259,
+     "verts": 1411,
+     "bytes": 164664,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railworks-l2.glb.gz",
+     "tris": 432,
+     "verts": 582,
+     "bytes": 65661,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railworks-l3.glb.gz",
+     "tris": 192,
+     "verts": 313,
+     "bytes": 35561,
+     "screen": 0
+    }
+   ]
+  },
+  "rw_mouth_s": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.066,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 9007,
+     "verts": 11136,
+     "bytes": 281458,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railworks-l1.glb.gz",
+     "tris": 5339,
+     "verts": 9291,
+     "bytes": 164664,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railworks-l2.glb.gz",
+     "tris": 1800,
+     "verts": 2207,
+     "bytes": 65661,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railworks-l3.glb.gz",
+     "tris": 540,
+     "verts": 524,
+     "bytes": 35561,
+     "screen": 0
+    }
+   ]
+  },
+  "rw_niche": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.546,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 148,
+     "verts": 168,
+     "bytes": 281458,
+     "screen": 0.25
+    }
+   ]
+  },
+  "rw_pier": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.943,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 104,
+     "verts": 90,
+     "bytes": 281458,
+     "screen": 0.25
+    }
+   ]
+  },
+  "rw_walk": {
+   "pack": "railworks",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.122,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railworks.glb.gz",
+     "tris": 4416,
+     "verts": 8466,
+     "bytes": 281458,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railworks-l1.glb.gz",
+     "tris": 528,
+     "verts": 690,
+     "bytes": 164664,
+     "screen": 0.1
+    }
+   ]
+  }
+ }
+}

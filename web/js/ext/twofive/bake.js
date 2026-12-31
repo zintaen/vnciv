@@ -1,8 +1,8 @@
 // Build-time sprite baking for the 2.5D layer's fallback (tools/twofive_bake.py drives it in headless Chromium; nothing
 // imports it at run time). The sprites are rendered FROM THE SAME MODELS the layer draws (the kit's LOD0 files and the
 // rigged chars.json figures, the layer's own plan-oblique projection and a fixed sun), so a device that cannot run the 3D
-// layer sees the same things flat: every model in the entity catalog (447/447), every models.js entry, every shared-sim
-// vehicle kind in each of its body paints, and every landmark model (scene + country lma-*). → {png, pngs, index, size, sizes}.
+// layer sees the same things flat: every model in the entity catalog (447/447), every models.js entry, every vehicle of
+// the streets (street/fleet.js) in each colour it is met in, and every landmark model (scene + country lma-*). → {png, pngs, index, size, sizes}.
 import {
   WebGLRenderer, Scene, Camera, DirectionalLight, HemisphereLight, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap,
   InstancedMesh, InstancedBufferAttribute, Matrix4, Quaternion, Vector3,
@@ -17,7 +17,8 @@ import {
 import { MODELS } from "./models.js";
 import { obliqueMatrix, screenOf, sunDir } from "./proj.js";
 import { FIGURE_MAX_PX } from "../../core/scale.js";
-import { VEH, agentPaint } from "../street/mix.js";
+import { agentPaint } from "../street/mix.js";
+import { FLEET, SERVICE_FLEET, lookOf } from "../street/fleet.js";
 
 export const HEADINGS = 16;
 const SUN = [48, 150]; // elevation, azimuth (°): a late-morning sun from the south-south-east, shadows to the north-west
@@ -25,13 +26,6 @@ const VEH_PX_M = 3, FIG_PX_M = 6, BOAT_PX_M = 2, H_PX_M = 1.2, LM_PX_M = 0.6, PA
 const ATLAS_W = 4096, PAGE_MAX = 4096; // within WebGL MAX_TEXTURE_SIZE and well under Cloudflare 25 MiB cap
 const UP = new Vector3(0, 1, 0);
 const BATCH_MODELS = 20, BATCH_PACKS = 8, BATCH_BYTES = 3 * 1024 * 1024, CHAR_BATCH = 6;
-
-/** The distinct body paints a kind can wear (street/mix.js agentPaint over the ids' cycle). */
-export function paintsOf(kind) {
-  const out = [];
-  for (let id = 0; id < 60; id++) { const p = agentPaint(kind, id)[0]; if (!out.includes(p)) out.push(p); }
-  return out;
-}
 
 function catalogOpts(a) {
   const d = a.domain;
@@ -71,13 +65,23 @@ async function catalogEntries(jsonFetch) {
   return { kitItems, charItems: [...charItems.values()] };
 }
 
+/** Every colour the street's vehicles are met in (street/fleet.js): their far copy → [hex, …], the one it was photographed in first. */
+export function fleetColours(info = kitInfo) {
+  const out = new Map();
+  for (const [kind, svc] of [...Object.keys(FLEET).map((k) => [k, null]), ...Object.keys(SERVICE_FLEET).map((s) => ["suv", s]), ["sedan", "police"]]) for (let n = 0; n < 4000; n++) {
+    const { model, hex } = lookOf(kind, n, info, svc), name = `st_${model}`;
+    if (info(name)) (out.get(name) || out.set(name, new Set()).get(name)).add(hex || "#ffffff");
+  }
+  return new Map([...out].map(([name, s]) => { const own = info(name).colours?.[0]; return [name, s.has(own) ? [own, ...[...s].filter((h) => h !== own)] : [...s]]; }));
+}
+
 /** The models a map figure can be (models.js: every sheet; the shared-sim vehicle kinds), all landmark models, and all
  *  catalog archetypes (kit models + rigged chars): [{name, headings, paints, pxPerM, ...}]. */
 export function bakeList(landmarks = [], extra = []) {
   const out = new Map();
   const add = (name, o) => { const e = out.get(name); if (!e) out.set(name, { name, ...o }); else e.law ||= o.law; };
-  VEH.forEach((k, kind) => add(`veh_${k.id}`, { headings: HEADINGS, paints: paintsOf(kind), pxPerM: VEH_PX_M, law: true }));
-  for (const kinds of Object.values(MODELS)) for (const m of Object.values(kinds)) for (const name of [m.asset].flat()) {
+  for (const [name, paints] of fleetColours()) add(name, { headings: HEADINGS, paints, pxPerM: VEH_PX_M, law: true });
+  for (const kinds of Object.values(MODELS)) for (const m of Object.values(kinds)) for (const name of m.fleet ? [] : [m.asset].flat()) {
     const pp = m.paints || kitInfo(name)?.life?.paints?.[0] || null, paints = [pp?.[0] ?? null], paintB = pp?.[1];
     if (m.unit === "h" || m.still) add(name, { headings: 1, paints, paintB, pxPerM: H_PX_M, law: m.unit !== "h" });
     else add(name, { headings: HEADINGS, paints, paintB, pxPerM: m.unit === "len" ? BOAT_PX_M : m.unit === "moto" ? VEH_PX_M : FIG_PX_M, law: true });
@@ -262,12 +266,11 @@ export async function bake({ landmarks = [], mip = 0, prev = 0, only = null } = 
   const jobs = [];
   const addJobs = (o, pts, maxY) => {
     const e = (index.models[o.name] = { headings: o.headings, paints: o.paints, pxPerM: o.pxPerM, size: sizes.get(o.name) || null, cells: [] });
-    const kind = VEH.findIndex((k) => `veh_${k.id}` === o.name);
     o.paints.forEach((paint, pi) => {
       for (let hk = 0; hk < o.headings; hk++) {
         const h = o.headings === 1 ? -Math.PI / 2 : (hk * 2 * Math.PI) / o.headings;
         const b = screenBox(pts, maxY, o.pxPerM, h + Math.PI / 2);
-        const pp = paint ? [paint, kind >= 0 ? agentPaint(kind, pi)[1] : o.paintB ?? "#5b3a24"] : null;
+        const pp = paint ? [paint, o.name.startsWith("st_") ? agentPaint(0, pi)[1] : o.paintB ?? "#5b3a24"] : null;
         jobs.push({ name: o.name, chars: o.chars || null, h, paint: pp, s: o.pxPerM, b, out: (c) => { e.cells[pi * o.headings + hk] = c; } });
       }
     });

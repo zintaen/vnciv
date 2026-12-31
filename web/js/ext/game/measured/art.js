@@ -181,6 +181,7 @@ function plate(g, b, w, h) {
 }
 /** The prints of a hoarding: a brick foot, a menu, or a plain picture of river, hills, houses and lotus. */
 function picture(g, r, b, w, h) {
+  if (!(w > 0 && h > 0)) return; // (a street sent in may hold a counter of 0.2 m, its board without a height: the strokes below go on by a share of it, for ever)
   if (b.picture === "brick") { g.fillStyle = b.bg || "#9c5a44"; g.fillRect(-2, -2, w + 4, h + 4); const k = h / 9; for (let j = 0; j < 9; j++) for (let i = -1; i < w / (k * 3) + 1; i++) { g.fillStyle = `rgba(${r() < 0.5 ? "60,20,12" : "255,210,180"},${0.05 + r() * 0.16})`; g.fillRect((i + (j % 2) / 2) * k * 3, j * k, k * 3 - 1.5, k - 1.5); } return; }
   if (b.picture === "poster") { // a food shop's menu: rows of names and prices, pictures of the dishes, or one dish large (by its seed)
     const P = ["#8f2f24", "#23262a", "#1f4a3a", "#e9e2d0", "#5a3420", "#c79a3a", "#f2efe6", "#1d2f45"], bg = b.bg || P[(r() * 8) | 0], v = [1, 3, 5].reduce((q, i, n) => q + parseInt(bg.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][n], 0), pale = v > 125, ink = pale ? "rgba(40,30,24,0.85)" : "rgba(240,232,214,0.88)", hot = pale ? "#a8321f" : "#e5b94a", F = ["#b5652f", "#7d8f3e", "#c9a35a", "#a83a2a", "#5d3a22", "#d8c7a0"], k = Math.min(w, h);

@@ -28,6 +28,7 @@ SHOT = """(o) => { const G = __game, W = G.world, R = W.renderer, T = __T, S = W
   cam.up.copy(V(o.up)); cam.position.copy(V(o.eye)); cam.lookAt(V(o.look)); cam.updateMatrixWorld(true); cam.updateProjectionMatrix(); if (o.shear) { cam.projectionMatrix.multiply(new T.Matrix4().set(1, 0, o.shear, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
   const re = o.only && new RegExp(o.only), off = [], bg = S.background, fog = S.fog, om = S.overrideMaterial, tgt = R.getRenderTarget(), cc = new T.Color(); R.getClearColor(cc); const ca = R.getClearAlpha();
   const bad = (m) => m.isSprite || m.isPoints || m.isLine || m.isLineSegments || (m.material && [].concat(m.material).every((k) => k.transparent && k.depthWrite === false)) || m.renderOrder > 1;
+  S.traverse((m) => { const L = m.name === 'street-trees' && m.userData.list; if (!L) return; L.forEach((q, i) => m.instanceMatrix.array.set(q[2], 16 * i)); m.count = L.length; m.visible = L.length > 0; m.instanceMatrix.needsUpdate = true; m.userData.seen = null; }); // (the game lists only the crowns its own camera sees)
   if (!o.colour) S.traverse((m) => { if ((m.isMesh || m.isSprite || m.isPoints || m.isLine) && m.visible && (bad(m) || (re && !re.test(m.name)))) { m.visible = false; off.push(m); } });
   const rt = new T.WebGLRenderTarget(nx, ny, { depthBuffer: true }), shadow = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
   if (!o.colour) { S.overrideMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); S.background = null; S.fog = null; }
@@ -133,27 +134,39 @@ def built(g, s, D, go, out):
     ao = lambda t: (t["a"], t["o"])
     STAND = [(k, *ao(t), t.get("sp") or t.get("code") or t.get("kind") or t.get("t") or "") for k in ("trees", "lamps", "signs", "lights", "furniture") for t in D.get(k, []) if "a" in t and "o" in t and t.get("on") not in ("wall", "door")]
     W = lambda side, a: min((abs(f["o"]) for f in D["fronts"] if f["side"] == side and f["a0"] - 1 < a < f["a1"] + 1), default=9)
-    blobs = []
+    blobs, dots = [], []
     for a in range(10, int(D["length"]) + 9, 20):
         z0 = go(min(a, D["length"] - 1))
         q, u = s.at(a)
         n = np.array([-u[1], u[0]])
-        Z = g.shot([*q, z0 + 2.7], [*q, z0], [*n, 0], 22, 32, .5, 25, shear=.6)  # what stands between 2.2 and 2.7 m: over heads, under crowns; leaning, else upright walls of poles have no face
-        M = np.zeros((640, 440), bool)
-        y, x = np.nonzero(Z)
-        M[(y * .8).astype(int), np.clip(((x / 25 + .6 * Z[y, x]) * 20).astype(int), 0, 439)] = True
-        M = ndimage.binary_closing(M, iterations=2)
+        def cut(only=None):
+            Z = g.shot([*q, z0 + 2.7], [*q, z0], [*n, 0], 22, 32, .5, 25, only, shear=.6)
+            M = np.zeros((640, 440), bool)
+            y, x = np.nonzero(Z)
+            M[(y * .8).astype(int), np.clip(((x / 25 + .6 * Z[y, x]) * 20).astype(int), 0, 439)] = True
+            return ndimage.binary_closing(M, iterations=2)
+        y, x = np.nonzero(cut())
+        dots.append(q + np.outer(x / 20 - 11, u) + np.outer(16 - y / 20, n))  # (a tree is there where anything of it is: the leaves of a weeping one, a leaning trunk)
+        M = cut("^(?!street-trees)")  # what stands between 2.2 and 2.7 m: over heads, under crowns; leaning, else upright walls of poles have no face
         L, k = ndimage.label(M)
         for i, b in enumerate(ndimage.find_objects(L), 1):
             h, w = (b[0].stop - b[0].start) / 20, (b[1].stop - b[1].start) / 20
             y, x = ndimage.center_of_mass(L == i)
             blobs.append((a + x / 20 - 11, 16 - y / 20, w, h, *(q + u * (x / 20 - 11) + n * (16 - y / 20))))
+    dots = np.concatenate(dots)
+    low = {ao(t): t["h"] for t in D.get("trees", []) if t.get("h", 9) < 3}
     at = [s.at(a, o)[0] for _, a, o, _ in STAND]  # (compared as places in the scene: the axis has corners)
     for (k, a, o, t), c in zip(STAND, at):
         if not 1 < a < D["length"] - 1 or abs(o) > 15 or (k == "furniture" and not (min((x.get("h", 1) for x in D["furniture"] if x.get("a") == a and x.get("o") == o), default=1) > 2.4)):
             continue
         kinds.setdefault(k, [0, 0])[0] += 1
-        near = any(math.dist(b[4:6], c) < max(b[2:4]) / 2 + (1.2 if k == "trees" else .6) for b in blobs)
+        if k == "trees" and (a, o) in low:  # (a clipped shrub, a young palm: anything higher than a quarter of it)
+            z0, h = go(a), low[a, o]
+            near = bool((g.shot([*c, z0 + h + .5], [*c, z0], [0, 1, 0], 1, 1, .75 * h + .5, 25) > 0).any())
+        elif k == "trees":
+            near = bool((np.hypot(*(dots - c).T) < 1.2).any())
+        else:
+            near = any(math.dist(b[4:6], c) < max(b[2:4]) / 2 + .6 for b in blobs)
         if near:
             kinds[k][1] += 1
         else:
@@ -217,12 +230,13 @@ def built(g, s, D, go, out):
 def main(argv):
     from PIL import Image, ImageDraw
     from playwright.sync_api import sync_playwright
-    D, C = json.loads(Path(argv[0]).read_text()) | {"sha": seal(Path(argv[0]).read_text())}, json.loads(Path(argv[1]).read_text())["origin"]
+    D, C = json.loads(Path(argv[0]).read_text()) | {"sha": seal(Path(argv[0]).read_text())}, json.loads(Path(argv[1]).read_text())
+    town, C = C.get("id", "hcm"), C["origin"]
     out = Path(argv[3])
     out.mkdir(parents=True, exist_ok=True)
     s = Street(D, C, (111194.93 * math.cos(math.radians(C["lat"])), 111194.93) if "--sphere" in argv else None)
     with sync_playwright() as p:
-        b, pg = open_game(p, argv[2], "hcm", s.at(D["length"] / 2)[0])
+        b, pg = open_game(p, argv[2], town, s.at(D["length"] / 2)[0])
         for _ in range(180):  # (a street of the street tiles is there once its tile and all its fronts are)
             if pg.evaluate("(i) => __game.C.measured?.streets.some((s) => s.doc.id === i && (s.done || !s.root))", D["id"]):
                 break

@@ -65,7 +65,7 @@ test("sky.js's edits of three's shaders still find their text (a new three.js wo
   const L = ShaderChunk.lights_fragment_begin, S = ShaderChunk.shadowmap_pars_fragment;
   const lit = skipDark(L), sun = oneCascade(steadyPcf(S));
   assert.equal(lit.split("if ( directLight.visible ) RE_Direct(").length, L.split("RE_Direct( directLight,").length);
-  assert.ok(lit.includes("dot( geometryNormal, directLight.direction ) > 0.0 ) ? getSunShadow("));
+  assert.ok(lit.includes("dot( geometryNormal, directLight.direction ) > DARK_SIDE ) ? getSunShadow("));
   assert.ok(steadyPcf(S).includes("shadow = 0.25 * ("));
   assert.ok(!/for \( int i = SUN_LIGHT_CASCADES/.test(sun) && sun.includes("if ( viewDepth > cascade.z )"));
 });

@@ -1,0 +1,55 @@
+{
+ "what": "Does a small road come nearer to its true place when it steps out of the house in its carriageway (pipeline/build/road_room.py nudge)? By province: cases drawn at random, how far the middle of the photo tracks there (two photos or more within 20 m along and 8 m across) lies from the road's line before and after the step: medians and the mean gain with its 90 % range, metres. Roads move only where low is over 0; nothing was tuned on these cases. Ho Chi Minh City: 300 fresh places in 64 squares round Binh Thanh, on the roads as they were really drawn after the step; the first 65 cases, worked out from the outlines alone, had said 0.36 (0.16 to 0.56), and that did not hold. So no road moves in any province yet.",
+ "source": "Mapillary photo positions, used to measure only",
+ "made": "2026-12-29",
+ "provinces": {
+  "DNA": {
+   "cases": 39,
+   "before": 3.11,
+   "after": 2.37,
+   "gain": -0.19,
+   "low": -0.49,
+   "high": 0.11
+  },
+  "DNI": {
+   "cases": 57,
+   "before": 1.74,
+   "after": 2.16,
+   "gain": -0.2,
+   "low": -0.41,
+   "high": -0.0
+  },
+  "HCM": {
+   "cases": 300,
+   "before": 1.44,
+   "after": 1.44,
+   "gain": 0.07,
+   "low": -0.02,
+   "high": 0.17
+  },
+  "HN": {
+   "cases": 167,
+   "before": 1.99,
+   "after": 2.19,
+   "gain": -0.16,
+   "low": -0.3,
+   "high": -0.02
+  },
+  "LDO": {
+   "cases": 22,
+   "before": 2.1,
+   "after": 1.74,
+   "gain": 0.17,
+   "low": -0.21,
+   "high": 0.56
+  },
+  "TNI": {
+   "cases": 18,
+   "before": 1.88,
+   "after": 1.49,
+   "gain": -0.06,
+   "low": -0.47,
+   "high": 0.36
+  }
+ }
+}

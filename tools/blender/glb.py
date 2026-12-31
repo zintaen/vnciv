@@ -144,12 +144,20 @@ def write_glb(records, path, extras=None, materials=None, textures=None, images=
 
         meshes.append({"name": r["name"], "primitives": mesh_prims})
         nodes.append({"name": r["name"], "mesh": len(meshes) - 1, "translation": ctr, "scale": [h / 32767 for h in half],
-                      "extras": {k: r[k] for k in ("size", "min", "tint", "note", "rail", "hide", "impostor") if r.get(k) not in (None, "")}})
+                      "extras": {k: r[k] for k in ("size", "min", "tint", "note", "rail", "hide", "impostor", "ref", "measured", "part", "hangs", "pieces", "piece", "kg") if r.get(k) not in (None, "")}})
         r["verts"], r["tri_count"] = tot_verts, tot_tris
+        r["_half"] = [h / 32767 for h in half]
+    for i, r in enumerate(records):  # docs/MODEL_STANDARD.md: what it is as a body, empty nodes under it (they undo its node's scale)
+        k = r.pop("_half")
+        for s in r.get("shapes") or ():
+            at = s.get("at", (0, 0, 0))
+            nodes[i].setdefault("children", []).append(len(nodes))
+            nodes.append({"name": f"{r['name']}_{s['collide']}{len(nodes[i]['children'])}", "translation": [(at[a] - nodes[i]["translation"][a]) / k[a] for a in range(3)],
+                          "scale": [1 / v for v in k], "extras": {a: v for a, v in s.items() if a != "at"}})
 
     gl = {"asset": {"version": "2.0", "generator": "vnciv tools/blender/vnkit.py"},
           "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
-          "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": meshes,
+          "scene": 0, "scenes": [{"nodes": list(range(len(records)))}], "nodes": nodes, "meshes": meshes,
           "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(bin_)}]}
     if samplers:
         gl["samplers"] = list(samplers)
@@ -214,6 +222,8 @@ def read_kit(data):
     js, bin_ = read_glb(data)
     out = []
     for node in js["nodes"]:
+        if "mesh" not in node:  # (a body's shape: write_glb "shapes")
+            continue
         prims = js["meshes"][node["mesh"]]["primitives"]
         t, s = node.get("translation", [0, 0, 0]), node.get("scale", [1, 1, 1])
         if len(prims) == 1:

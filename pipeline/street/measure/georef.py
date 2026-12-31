@@ -37,6 +37,8 @@ z0=c[0]; C[:,2]-=z0; P[:,2]-=z0; t=np.r_[t,-z0]
 Rs=[i[1]@W.T for i in I]
 if Path("joint/up.json").exists() and json.load(open("joint/up.json")):  # a short street has few places: the curve stays stiff. the strip is bowed: turn each stretch so that house edges stand upright (upright.py), heights then follow from the integral of the lean
     up_=json.load(open("joint/up.json")); from axis import A as AX,U,CUM as CU; ua=np.array([u["a"] for u in up_]); ix=np.clip(np.searchsorted(CU,ua)-1,0,len(U)-1); nn=np.c_[-U[:,1],U[:,0]]; lean=np.array([u["along"]*U[k]+u["across"]*nn[k] for u,k in zip(up_,ix)])
+    from altitude import fall; al=fall([(i[0]["seq"],i[0]["date"],float(x),M[i[0]["id"]].get("altitude")) for i,x in zip(I,ca)],E); way=np.polyfit(ca[pano],C[pano,2],1)[0]+np.mean([u["along"] for u in up_])
+    if al is not None and abs(al-way)>.006: print(f"the uprights make the street fall {way*100:+.2f} %, the cameras' own altitudes {al*100:+.2f} %: the altitudes are taken"); lean=lean+(al-way)*U[ix]
     ga=np.arange(-30,E+31,1.); cf=[np.polyfit((ua-MD)/100,lean[:,k],min(4,(len(ua)-1)//2)) for k in (0,1)]; gl=np.c_[[np.polyval(c,(np.clip(ga,10,E-5)-MD)/100) for c in cf]].T; gi=np.clip(np.searchsorted(CU,ga)-1,0,len(U)-1)
     print("lean fit leaves",np.round([np.std(lean[:,k]-np.polyval(cf[k],(ua-MD)/100))*100 for k in (0,1)],2),"%")
     dz=np.r_[0,np.cumsum((gl*U[gi]).sum(1)[:-1])]; dz-=np.interp(MD,ga,dz)

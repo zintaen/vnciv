@@ -537,7 +537,6 @@ def vehmix():
         "former_provinces": former,
         "states": states,
         "tet_months": [1, 2],
-        "rain_mm": 0.5,
         "raincoat_share": 0.85,
         "sources": [VS],
         "rules": [
@@ -550,7 +549,7 @@ def vehmix():
             "the countryside of the north, centre and highlands; pack horses in the northern mountains; ba gác more common "
             "in the Mekong countryside; ride-hail and couriers mostly urban.",
             "moto_tet (kumquat / peach trees) only in January–February (the weeks before Tết; illustrative).",
-            "Raincoats: when the GFS rain rate is at least rain_mm (as street/mix.js lookFor), raincoat_share of riders wear "
+            "Raincoats: when it rains (core/clock.js rainLevel, as street/mix.js lookFor), raincoat_share of riders wear "
             "one (illustrative, the share people/index.js uses for walkers).",
         ],
     }

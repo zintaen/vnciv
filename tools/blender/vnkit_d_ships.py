@@ -13,7 +13,11 @@ part files share one namespace). Proportions, typical published values for each 
 * regional fishing boats: Quảng Ngãi/Bình Định offshore boats 15-20 m, painted blue with red/white bands and eyes;
   Hải Phòng/Thái Bình inshore boats ~10-12 m; Kiên Giang/Cà Mau trawlers ~15-18 m, white with blue, tall wheelhouse.
 * bè vó (lift-net raft): bamboo raft ~4 x 4 m with a ~6 x 6 m net on a cross of bent bamboo at a lever's tip.
-* sà lan chở cát: 30 x 6.5 m steel, laden to ~0.4 m freeboard (sand barges of the Red River / Mekong).
+* sà lan tự hành (vnkit.py river_barge; lengths and beams of vessels sold at auction): 29.3 x 6.16 m, 207 t
+  (https://baodauthau.vn/ngay-6112026-dau-gia-01-phuong-tien-thuy-noi-dia-nsh-02-tai-tphcm-post210445.html), 60.5 x 8.92 m, 986 t (Hà Nội,
+  https://baodauthau.vn/ngay-06072026-dau-gia-01-tau-hang-kho-tai-tp-ha-noi-post201862.html), 64.24 x 11.8 m, 1,664 t (Vĩnh Long's notice KV10,
+  https://thads.moj.gov.vn/vinhlong). Shape after a whole one aground at La Gi (55.7 x 8.6 m, 865 t, https://tuoitre.vn, 28/10/2026) and close
+  views of cabins (12/12/2026). Depth and draught are reckoned from the tonnage, not measured.
 * ghe chở lúa: 16 x 4 m wooden, arched roof (Mekong rice barges). xuồng ba lá: ~4.5 x 1.1 m.
 * Huế / Mekong dragon tourist boats: ~16 x 3.6 m, a dragon head prow and roof.
 * Tràng An sampans: ~6 x 1.2 m thin steel, a rower and up to 4 passengers in life vests (Tràng An rules).
@@ -354,24 +358,21 @@ def boat_net_raft(A):
 
 
 # ============================================================================================= river
-@asset("boat_barge_loaded", "ships", wear=0.6, note="sà lan chở cát: a 30 m steel sand barge laden low in the water, damp waterline band, "
-       "rubber tyre fenders, a coaming, heaped sand mound and a stern wheelhouse; paint A = hull")
+@asset("boat_barge_loaded", "ships", wear=0.6, note="sà lan nhỏ miền Nam chở cát: a 29.3 x 6.2 m self-propelled barge laden low in the water, one heap of sand, "
+       "damp waterline band, truck tyres, coaming and a small stern house; paint A = hull")
 def boat_barge_loaded(A):
-    L, Wd = 30.0, 6.5
-    A.add(loft([rsec(Wd * 0.9, -1.4, 0.4, -L / 2, 0.4), rsec(Wd, -1.4, 0.4, -L / 2 + 1, 0.5), rsec(Wd, -1.4, 0.4, L / 2 - 2.5, 0.5),
-                rsec(Wd * 0.85, -0.9, 0.6, L / 2, 0.4)]), "paint", tint=1)
-    A.add(box(Wd + 0.04, 0.22, L * 0.96), "hull_damp", M(0, 0.05, 0))
-    for sx in (1, -1):  # coaming, tyre fenders & aft bollards
-        A.add(box(0.15, 0.6, L - 6), "rust", M(sx * (Wd / 2 - 0.4), 0.7, 0.8))
-        for kz in (-11, -7, -3, 1, 5, 9):
-            A.add(cyl(0.24, 0.24, 0.16, 10), "tyre", M(sx * (Wd * 0.51), 0.24, kz, 0, 0, pi / 2))
-        A.add(cyl(0.08, 0.09, 0.26, 8), "steel_dark", M(sx * (Wd * 0.44), 0.53, -L * 0.42))
-    A.add(lathe([(2.9, 0), (2.5, 0.6), (1.5, 1.4), (0.4, 1.8), (0, 1.85)], 10), "#c9a46a", M(0, 0.4, 1.5, 0, 0, 0, 1, 1, 4.0), rough=0.88)
-    A.add(box(3.0, 2.2, 2.6), "#e8e4da", M(0, 1.5, -L / 2 + 2.0), bev=0.08, rough=0.68)
-    A.add(box(3.04, 0.6, 2.64), "#ffffff", M(0, 2.0, -L / 2 + 2.0), trim="khung_kinh_nhom", sheet="modern")
-    A.add(box(3.4, 0.12, 3.0), "#2f6db5", M(0, 2.65, -L / 2 + 2.0), trim="ton_chong_nong", sheet="modern")
-    A.add(cyl(0.1, 0.1, 1.4, 6), "steel_dark", M(1.0, 3.2, -L / 2 + 1.2))
-    LIGHTS["boat_barge_loaded"] = {"head": [[0, 3.4, -L / 2 + 2.0]], "tail": [], "left": [], "right": []}
+    river_barge(A, 29.3, 6.16, 2.2, 1.85, load=1, house=(3.8, 4.0), number="VC-2930", wall="#e8d9a4", trim_c="#2a56b0", roof="#2f6db5")
+    LIGHTS["boat_barge_loaded"] = {"head": [[0, 5.6, -8.9]], "tail": [], "left": [], "right": []}
+
+
+MADE["boat_barge_64"] = {"by": "recipe", "licence": "MIT", "link": "LICENSE"}
+
+
+@asset("boat_barge_64", "ships", wear=0.6, note="sà lan tự hành chở cát: a 64.2 x 11.8 m self-propelled barge, the size met most on the Tiền, Hậu and Đồng Nai rivers, "
+       "laden to half a metre of freeboard with three heaps of sand, two-storey house at the stern; paint A = hull")
+def boat_barge_64(A):
+    river_barge(A, 64.24, 11.8, 3.6, 3.1, load=3, house=(6.4, 7.8), bridge=True, number="VC-6424", wall="#efe6c6", trim_c="#2a56b0", roof="#2f6db5")
+    LIGHTS["boat_barge_64"] = {"head": [[0, 7.5, -23.4]], "tail": [], "left": [], "right": []}
 
 
 @asset("boat_barge_rice", "ships", wear=0.5, note="ghe chở lúa: a 16 m Mekong wooden rice barge, an arched plank roof over "
@@ -611,6 +612,7 @@ LIFE.update({
     "boat_net_raft": {**_SEA, "regions": ["mekong", "central_coast", "red_river"], "where": ["wetland", "river", "coast"], "group": [1, 6], "share": 0.2},
     "boat_barge_loaded": {**_SEA, "regions": ["red_river", "mekong", "south_east"], "where": ["river", "port"], "group": [1, 3], "share": 0.3,
                           "sticker": ["main", "sandbarge", 0]},
+    "boat_barge_64": {**_SEA, "regions": ["red_river", "mekong", "south_east"], "where": ["river", "port"], "group": [1, 3], "share": 0.5},
     "boat_barge_rice": {**_SEA, "regions": ["mekong"], "where": ["river", "port", "market"], "group": [1, 4], "share": 0.2},
     "boat_xuong": {**_SEA, "regions": ["mekong"], "where": ["river", "market", "wetland"], "hours": [4, 17], "group": [1, 10], "share": 0.4},
     "boat_tourist_river": {**_SEA, "regions": ["central_coast", "mekong"], "where": ["river"], "hours": [7, 22], "group": [1, 6], "share": 0.2},
@@ -625,7 +627,8 @@ for _n, _p in {  # instance paints [A, B] for the tinted parts (first = default)
     "ship_bulk": [["#2b2f36", "#000000"], ["#7a3328", "#000000"], ["#2f4f7f", "#000000"], ["#3d6a4a", "#000000"]],
     "boat_motor": [["#f2efe6", "#2f6db5"], ["#f2efe6", "#d8cfb8"], ["#c8231c", "#f2efe6"], ["#2f4f7f", "#d8cfb8"]],
     "boat_squid": [["#2f6db5", "#000000"], ["#3d8a5a", "#000000"], ["#f2efe6", "#000000"]],
-    "boat_barge_loaded": [["#3a3f48", "#000000"], ["#5a4a3a", "#000000"], ["#2f4f6a", "#000000"]],
+    "boat_barge_loaded": [["#2f5f9a", "#000000"], ["#6e3b2a", "#000000"], ["#8d9499", "#000000"]],
+    "boat_barge_64": [["#2f5f9a", "#000000"], ["#a8322a", "#000000"], ["#8d9499", "#000000"]],
     "boat_xuong": [["#3d5a7a", "#000000"], ["#a8322a", "#000000"], ["#e8e4da", "#000000"], ["#4f7a3a", "#000000"]],
     "boat_trang_an": [["#2a2a2c", "#000000"], ["#3d5a7a", "#000000"], ["#8a7a5a", "#000000"]],
     "boat_tug": [["#2b2f36", "#000000"], ["#a8322a", "#000000"], ["#2f4f7f", "#000000"]],

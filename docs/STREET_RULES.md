@@ -204,8 +204,12 @@ the game nor in the repository. Shop names, traffic signs and house numbers are 
 
 Sources: Mapillary, KartaView, OpenStreetMap, Overture, Open Buildings, open pictures (Wikimedia Commons) with their
 licence. Public pages of shops and other pages: facts only (name, number, hours, that a board is lit), with address and
-day of reading; no picture, logo file or text copied. Google Maps, Street View and Google Earth stay out: their terms
-forbid making data from them, for free projects too. A picture search only finds pages; open the page itself. No logins;
+day of reading; no picture, logo file or text copied. Google Maps, Street View and Google Earth may be looked at,
+measured, compared and built from, and come first where they are newer (the owner, 30 December 2026): source `google_look`, with
+the picture's date; on conflict the newer date wins, a measurement on the spot and official texts stand above it. None of
+Google's pictures, cuts or 3D meshes goes in, and nothing from it goes back to OpenStreetMap. Its terms restrict making data
+from its services: each contributor decides for themselves; Mapillary and own photographs remain welcome. What only Google shows
+gets no second reader: `check` and the street's level list it openly, and nobody counts it as confirmed. A picture search only finds pages; open the page itself. No logins;
 stop at 401, 403, 429 or a captcha.
 
 ## 8. Order of work
@@ -260,6 +264,8 @@ version it was checked with; `check` refuses an older one and names what changed
 streets done before stand as "check again" on the progress map until they were.
 
 ### Changes
+- 2026-12-30, Google Maps, Street View and Earth may be looked at (part 7). No new demand on a street: files checked by the version before stand
+  (`NO_NEW_DEMAND` in rules.py names such versions).
 - 2026-12-26, a place that changed: `looked`, `changes`, `gone`, `waiting` ("Several sources of one street, and a place that changed"). The reason: the
   photos of one street come from several years, and in 2026 streets of Ho Chi Minh City were widened, cleared and dug up for the metro.
 - 2026-12-25, one light for the whole game: colours are balanced photo by photo, in fixed ranges for each material, and compared

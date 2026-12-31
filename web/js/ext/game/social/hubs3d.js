@@ -146,9 +146,9 @@ export function createCityHubs3d(scene, world, hubs, from = () => null) {
         const s = new Sprite(m); g.add(s); puffs.push({ s, at: info.steam, phase: i / 5 });
       }
     }
-    for (const [id, x, z, yaw] of info?.ride || []) rideTurn(h).then(loadChars).then(() => loadCatalogVehicle(id)).then((ok) => {
+    for (const [id, x, z, yaw] of info?.ride || []) rideTurn(h).then(loadChars).then(() => loadCatalogVehicle(id, true)).then((ok) => {
       if (gone || !ok) return;
-      const v = vehicle(id, { forceBadge: false }), far = new LOD();
+      const v = vehicle(id, { light: true, forceBadge: false }), far = new LOD();
       if (!v) return; // (the characters' pack did not come: no vehicles either, as elsewhere)
       v.setKickstand?.(true, true); v.update?.(0, 0, 0);
       { const p = toScene(h, x, z); v.object.position.set(x, world.surface(p.x, p.y) - g.position.y, z); } v.object.rotation.y = yaw;

@@ -33,7 +33,11 @@ assert.deepEqual(a.items.map((i) => [i.id, i.x, i.y]), b.items.map((i) => [i.id,
 const doms = new Set(a.items.map((i) => i.id.split(".")[0]));
 for (const d of ["building", "flora", "animal", "person"]) assert.ok(doms.has(d), `has ${d}`);
 assert.ok(a.items.some((i) => i.house != null && /ba_gian|cap4|tube_new/.test(i.id)), "delta houses");
-assert.ok(!a.items.some((i) => /rice_paddy/.test(i.id)) && a.items.some((i) => /fish_pond|lotus/.test(i.id)), "paddies painted on the ground (ground.js), ponds and lotus as stands");
+assert.ok(!a.items.some((i) => /rice_paddy/.test(i.id)) && !a.items.some((i) => /fish_pond|shrimp_pond/.test(i.id)), "paddies and ponds are painted on the ground (ground.js), none stands on it");
+{ // salt pans stand on salt fields alone (class 10), while salt is made (January to July); nothing else is built on ponds (9), wetland (11) or among mangroves (12): that is painted ground
+  const built = (c, d) => planTile({ ...t, cls: new Uint8Array(G * G).fill(c), lines: [], houses: { x: [], y: [], size: [], angle: [] } }, env, { ms: Date.parse(d + "T02:00:00Z"), near }).items.filter((i) => i.id.startsWith("structure."));
+  const salt = built(10, "2027-02-15"); assert.ok(salt.length > 20 && salt.every((i) => i.id === "structure.aquaculture.salt_field"), `salt pans ${salt.length}`);
+  for (const [c, d] of [[10, "2026-12-15"], [9, "2027-02-15"], [11, "2027-02-15"], [12, "2027-02-15"]]) assert.equal(built(c, d).length, 0, `class ${c}, ${d}`); }
 { // a wood with one field in it: its farmers stand within a cell of the field or a house
   const wood = new Uint8Array(G * G).fill(4); for (let j = 24; j < 28; j++) for (let i = 24; i < 28; i++) wood[j * G + i] = 3;
   const w = S / G, few = { ...env, rules: { ...env.rules, life: env.rules.life.map((L) => (L.id === "farm" ? { ...L, per_km2: 100 } : L)) } }, ps = planTile({ ...t, cls: wood, lines: [], houses: { x: [], y: [], size: [], angle: [] } }, few, { ms, near }).items.filter((i) => i.id.startsWith("person."));

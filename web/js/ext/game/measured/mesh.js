@@ -50,6 +50,8 @@ export class Mesh3 {
 export const tag = (m, id) => { for (const g of Object.values(m)) g.tag?.(id); };
 /** The index runs [first, end] of `id` and of what hangs on it ("id/…") in a built geometry. */
 export const runsOf = (g, id) => (g.userData.ids || []).flatMap(([k, n], i, all) => (k === id || k.startsWith(`${id}/`) ? [[n, all[i + 1]?.[1] ?? g.index.count]] : []));
+/** Takes the index run [a, b] out of what a mesh draws; → what puts it back. */
+export function takeOut(m, a, b) { const ix = m.geometry.index, kept = ix.array.slice(a, b); ix.array.fill(ix.array[a], a, b); ix.needsUpdate = true; return () => { ix.array.set(kept, a); ix.needsUpdate = true; }; }
 /** The unit normal of a quad's corners [x, y, h]. */
 export function normal(A, B, C, D) {
   const ux = C[0] - A[0], uy = C[1] - A[1], uz = C[2] - A[2], vx = D[0] - B[0], vy = D[1] - B[1], vz = D[2] - B[2];

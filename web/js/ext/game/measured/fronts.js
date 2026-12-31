@@ -178,12 +178,12 @@ function sign(f, x, p, sg, a, b) {
   }
 }
 
-/** A house that is new since the last photos (`waiting`): a plain block of its true place and size, hatched at the foot like the stand-in blocks (geom.js massing). */
+/** A house that is new since the last photos (`waiting`): a plain block of its true place and size, with the plate "not measured yet" of the stand-in blocks (geom.js massing). */
 function plain(f, { q, W, m }) {
   const T = topOf(q), D = q.depth || 10, c = col(KIND.house.wall), n = Math.max(1, q.storeys || 1), S0 = S.plaster;
   f.box(m.mass, 0, W, -0.3, T, -D, 0, c, S0, "bK");
   for (let k = 1; k < n; k++) f.rect(m.mass, 0, W, (T * k) / n - 0.05, (T * k) / n + 0.02, 0.012, mul(c, 0.62), S0);
-  for (let u = 0; u + 0.62 < W; u += 0.25) m.mass.quad(f.p(u, 0, 0.012), f.p(u + 0.12, 0, 0.012), f.p(u + 0.62, 0.5, 0.012), f.p(u + 0.5, 0.5, 0.012), mul(c, 0.62), S0);
+  f.rect(m.mass, 0.05, 0.27, 0.42, 0.57, 0.012, [0.42, 0.41, 0.37], S0); for (const u of [0.05, 0.09, 0.13]) m.mass.quad(f.p(u, 0.42, 0.018), f.p(u + 0.02, 0.42, 0.018), f.p(u + 0.14, 0.57, 0.018), f.p(u + 0.12, 0.57, 0.018), [0.12, 0.12, 0.11], S0);
 }
 function building(f, x) {
   const { q, W, m, r } = x, K = KIND[q.kind] || KIND.house, T = topOf(q), n = Math.max(1, q.storeys || 1), D = Math.max(3, q.depth || 10);
@@ -421,22 +421,22 @@ function ground(f, x, { wall, trim, s, h0, K, D }) {
   for (const [i, { p, a, b, sg, h }] of parts.entries()) {
     const no = p.no ?? (i === main ? q.no : null), seen = (t) => /^number/.test(t.t) && x.U((t.a0 + t.a1) / 2) > a - 0.5 && x.U((t.a0 + t.a1) / 2) < b + 0.5;
     if (no && (no.a != null || !(q.parts || []).some(seen))) no.on === "board" && sg ? houseNo(f, x, no, b - 0.25, Math.max(LOOK[sg.look] === "box" ? 0.24 : 0.05, sg.out) + 0.004, sg.y0 + 0.14) : houseNo(f, x, no, h ? (p.t === "door" ? h.u1 + 0.25 : b - 0.12) : (a + b) / 2, 0.012);
-    if (h) {
+    let panes = null, room = null; if (h) {
       const t = p.t || "glass", R = ROOM[Object.keys(ROOM).find((k) => String(p.trade).includes(k))] || ROOM.shop, back = Math.max(-D + 0.4, -h.r - (t === "arcade" ? 3 : 4.2));
       if (t === "gate") { f.rect(m.mass, h.u0, h.u1, h.y0, h.y1, -h.r - 0.5, mul(col("#2c2b2a"), 0.5)); const g = col(p.col || "#7f8b92"); for (let u = h.u0; u < h.u1; u += 0.11) f.box(m.fine, u, u + 0.03, h.y0, h.y1, -h.r, -h.r + 0.03, g, S.metal, "tb"); const w = 0.44; for (let u = h.u0; u + w < h.u1 + 0.01; u += w) for (let y = h.y0; y < h.y1 - 0.6; y += 0.7) for (const [p0, p1] of [[u, u + w], [u + w, u]]) m.fine.quad(f.p(p0, y, 0.035 - h.r), f.p(p0 + 0.03, y, 0.035 - h.r), f.p(p1 + 0.03, y + 0.7, 0.035 - h.r), f.p(p1, y + 0.7, 0.035 - h.r), mul(g, 0.9), S.metal); }
       else if (t === "door") f.rect(m.mass, h.u0, h.u1, h.y0, h.y1, -h.r, col(p.col || TIMBER), S.wood);
       else {
-        shopRoom(f, x, h, back, R, p.trade);
+        room = shopRoom(f, x, h, back, R, p.trade); if (p.doors || p.piers || p.columns) room = null; // (something of the house's own stands in the way)
         if (p.doors) f.wall(m.mass, h.u0, h.u1, h.y0, h.y1, -h.r, mul(wall, 0.16), s, p.doors.map(([a, w, y]) => ({ u0: x.U(a) - w / 2, u1: x.U(a) + w / 2, y0: h.y0, y1: y, r: 0.35, arch: true }))); // (the house's own wall behind its porch)
         for (const a of p.columns || []) { const u = x.U(a), k = col(p.column || "#b08a78"); column(f, m, u, h.y0 + 0.25, h.y1 - 0.2, -0.22, 0.13, k); for (const [y, w] of [[h.y0, 0.19], [h.y1 - 0.2, 0.19]]) f.box(m.mass, u - w, u + w, y, y + (y > 1 ? 0.2 : 0.25), -0.4, -0.03, mul(wall, 0.95), s); }
         for (const [a, w] of p.piers || []) { const u = x.U(a); f.box(m.mass, u - w / 2, u + w / 2, h.y0, h.y1, -0.42, -0.02, wall, s); for (const [y, e, k] of [[h.y0, 0.05, 0.3], [h.y1 - 0.42, 0.04, 0.1], [h.y1 - 0.26, 0.08, 0.26]]) f.box(m.mass, u - w / 2 - e, u + w / 2 + e, y, y + k, -0.42 - e, e, wall, s); }
-        if (t !== "open" && t !== "shutter" && !p.columns) glassFront(f, x, h, p.frame || c.frame || (r() < 0.5 ? "#2e2f31" : "#8d8f90"), p.leaves);
+        if (t !== "open" && t !== "shutter" && !p.columns) panes = glassFront(f, x, h, p.frame || c.frame || (r() < 0.5 ? "#2e2f31" : "#8d8f90"), p.leaves);
       }
     }
     if (h && p.t !== "wall") outside(f, x, p, h);
     if (sg) { tag(m, `${x.id}/sign@${p.a0 ?? q.a0}`); const [u, v] = sg.a0 != null ? [x.U(sg.a0), x.U(sg.a1)].sort((i, j) => i - j) : [a, b]; sign(f, x, p, sg, u, v); tag(m, x.id); }
     // light from an open shop on the footpath; posters; dirt on what stands closed
-    if (h && ["glass", "open", "arcade", "shutter"].includes(p.t || "glass")) (x.doors ||= []).push({ f, h, p, tint: tint(p.trade, r), col: p.col || c.shutter, uv: x.uv, bars: q.kind === "tower" }); // (semi.js: open or shut, by the hour)
+    if (h && ["glass", "open", "arcade", "shutter"].includes(p.t || "glass")) (x.doors ||= []).push({ f, h, p, id: `${x.id}/shop${x.doors.length}`, panes, room, tint: tint(p.trade, r), col: p.col || c.shutter, uv: x.uv, bars: q.kind === "tower" }); // (semi.js: open or shut, by the hour)
     if (h && (p.t || "glass") === "glass" && FOOD.test(p.trade) && r() < 0.6) { const u = h.u0 + 0.3 + r() * Math.max(0, h.u1 - h.u0 - 1.2), w = 0.3 + r() * 0.15; board(f, m, boards, u, u + w, 1.3, 1.3 + w * 1.41, 0.012 - h.r, { picture: "poster", seed: 20 + Math.round(p.a0 * 10) }); } // (a menu on the pane of a place to eat, a sheet or two of paper large)
     const aw = p.awn; if (aw) awning(f, x, a + 0.05, b - 0.05, aw.y ?? (sg ? sg.y0 : h0 - 0.4), aw.out ?? 1.2, aw.col || "#5b6f62", sg?.out > 0.8 ? sg.out - 0.2 : 0);
   }
@@ -456,19 +456,23 @@ function lows(f, { q, m }, W) {
 }
 /** A shop front: panes 1–1.6 m wide, a door, a low plinth. */
 function glassFront(f, x, h, frame, leaves) {
-  const { m, r } = x, c = col(frame), b = -h.r, w = h.u1 - h.u0, n = leaves || Math.max(1, Math.round(w / 1.35)), door = (r() * n) | 0;
-  f.rect(m.clear, h.u0, h.u1, h.y0, h.y1, b, [1, 1, 1]);
+  const { m, r } = x, c = col(frame), b = -h.r, w = h.u1 - h.u0, n = leaves || Math.max(1, Math.round(w / 1.35)), door = (r() * n) | 0, id = `${x.id}/shop${x.doors?.length || 0}`, panes = []; tag(m, id);
+  for (let i = 0; i < n; i++) { const u0 = h.u0 + (w * i) / n, u1 = h.u0 + (w * (i + 1)) / n; panes.push({ id: `${id}/pane${i}`, u0, u1, y0: i === door ? h.y0 : 0.28, y1: h.y1 }); m.clear.tag(panes[i].id); f.rect(m.clear, u0, u1, h.y0, h.y1, b, [1, 1, 1]); } m.clear.tag(x.id);
   for (let i = 0; i <= n; i++) { const u = h.u0 + ((w - 0.06) * i) / n; f.box(m.fine, u, u + 0.06, h.y0, h.y1, b - 0.04, b + 0.05, c, S.metal, "tb"); }
   f.box(m.fine, h.u0, h.u1, h.y1 - 0.06, h.y1, b - 0.04, b + 0.05, c, S.metal, "lr"); f.box(m.fine, h.u0, h.u1, 2.25, 2.3, b - 0.04, b + 0.05, c, S.metal, "lr");
   for (let i = 0; i < n; i++) { const u = h.u0 + (w * i) / n, v = h.u0 + (w * (i + 1)) / n; if (i === door) f.box(m.fine, v - 0.16, v - 0.13, 0.9, 1.4, b, b + 0.08, col("#b9bcbe"), S.metal); else f.box(m.mass, u, v, h.y0 - 0.04, 0.28, b - 0.05, b + 0.06, mul(c, 0.9), S.stone, "b"); }
+  tag(m, x.id); return panes;
 }
 /** The colour of a trade's lamps. */
 const tint = (trade, r) => (/bar|pub|massage/.test(String(trade)) ? [[1, 0.42, 0.55], [1, 0.62, 0.3], [0.62, 0.5, 1.5], [1.1, 0.35, 0.3]][(r() * 4) | 0] : /cafe|restaurant|noodle|banh|inn/.test(String(trade)) ? [1, 0.82, 0.55] : [[0.8, 1, 1.35], [0.95, 1, 1], [0.72, 0.95, 1.5]][(r() * 3) | 0]);
-/** The room behind a shop front: it glows at night. What stands in it follows its trade. */
+export const GRID = 0.1; // m: the cells of what stands in a shop
+/** The room behind a shop front: it glows at night. What stands in it follows its trade. → {back: its far wall's d, n: cells along it, top: how high what one could bump into stands in each cell, dm (from the shop's left front corner on)}: for who steps in (shopfront.js). */
 function shopRoom(f, x, h, back, R, trade) {
   const { r } = x, m = x.m.lit, t = String(trade), is = (e) => e.test(t), bare = is(/empty|to let/), k = (bare ? 0.1 : is(/bar|pub|massage/) ? 0.26 : is(/bank|pharm|conven|market/) ? 0.62 : 0.42) * (0.75 + r() * 0.5), T = tint(trade, r).map((v, i, A) => v * 0.55 + (A[0] + A[1] + A[2]) * 0.15), shade = (c, q = 1) => c.map((v, i) => v * k * T[i] * q), [w, fl, a, b] = R.map((c) => shade(col(c))), d1 = -h.r - 0.02, W = h.u1 - h.u0, y1 = h.y1 + 0.02, y = h.y0, far = back + 0.05;
-  const good = (q = 1) => shade(GOODS[(r() * 8) | 0], q * (0.6 + r() * 0.7)), box = (u0, u1, v0, v1, z0, z1, c, open = "") => { if (u1 - u0 > 0.01 && u1 <= h.u1 + 0.02 && z0 >= back - 0.01) f.box(m, u0, u1, v0, v1, z0, Math.min(z1, d1 - 0.03), c, 0, open); };
-  f.room(m, h.u0 - 0.05, h.u1 + 0.05, h.y0, y1, back, d1, w, fl); if (bare) return;
+  const room = { back, n: Math.ceil(W / GRID), top: null }, rows = Math.ceil((d1 - back) / GRID); room.top = new Uint8Array(room.n * rows);
+  const mark = (u0, u1, v1, z0, z1) => { for (let j = Math.max(0, Math.floor((d1 - z1) / GRID)); j < Math.min(rows, Math.ceil((d1 - z0) / GRID)); j++) for (let i = Math.max(0, Math.floor((u0 - h.u0) / GRID)); i < Math.min(room.n, Math.ceil((u1 - h.u0) / GRID)); i++) room.top[j * room.n + i] = Math.max(room.top[j * room.n + i], Math.round(v1 * 10)); };
+  const good = (q = 1) => shade(GOODS[(r() * 8) | 0], q * (0.6 + r() * 0.7)), box = (u0, u1, v0, v1, z0, z1, c, open = "") => { if (u1 - u0 > 0.01 && u1 <= h.u1 + 0.02 && z0 >= back - 0.01) { f.box(m, u0, u1, v0, v1, z0, Math.min(z1, d1 - 0.03), c, 0, open); if (v0 < 1.75) mark(u0, u1, v1, z0, z1); } };
+  f.room(m, h.u0 - 0.05, h.u1 + 0.05, h.y0, y1, back, d1, w, fl); if (bare) return room;
   // lamps: tubes in rows, or shades hanging over the tables
   const n = Math.max(1, Math.round(W / 1.6)), hang = is(/bar|pub|cafe|restaurant|tailor/);
   for (let i = 0; i < n; i++) for (let z = d1 - 0.8; z > back + 0.4; z -= hang ? 1.5 : 1.3) { const u = h.u0 + ((i + 0.5) * W) / n; if (hang) { const l = Math.min(y1 - 0.4, 2.1 + r() * 0.2); box(u - 0.1, u + 0.1, l, l + 0.14, z - 0.1, z + 0.1, [T[0], T[1] * 0.9, T[2] * 0.75]); box(u - 0.008, u + 0.008, l + 0.14, y1, z, z + 0.016, shade(col("#22201e")), "tb"); } else m.quad(f.p(u - 0.12, y1 - 0.03, z - 0.45), f.p(u + 0.12, y1 - 0.03, z - 0.45), f.p(u + 0.12, y1 - 0.03, z + 0.45), f.p(u - 0.12, y1 - 0.03, z + 0.45), [1, 0.96, 0.88]); }
@@ -503,6 +507,7 @@ function shopRoom(f, x, h, back, R, trade) {
     shelf(h.u0, h.u0 + 0.32, back + 0.1, d1 - 0.5, 2.1, 0.42, 1.2); shelf(h.u0 + 0.4, h.u1 - 0.1, far, far + 0.28, 2.2, 0.38, 1.2); shelf(h.u0 + W * 0.45, h.u1 - 0.25, d1 - 0.75, d1 - 0.35, 0.95, 0.4, 1.4);
     box(h.u1 - 1.1, h.u1 - 0.25, y, 0.95, back + 1, back + 1.45, b); if (is(/souv|gift|handi/)) for (let u = h.u0 + 0.5; u < h.u1 - 0.3; u += 0.42) { const v = y1 - 0.75 - r() * 0.35; box(u - 0.1, u + 0.1, v, v + 0.24, d1 - 0.5, d1 - 0.32, [T[0] * 0.8, T[1] * 0.3 * (0.6 + r()), T[2] * 0.12]); }
   }
+  return room;
 }
 
 function roof(f, x, { wall, trim, s, T, roofY, D }) {

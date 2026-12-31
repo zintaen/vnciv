@@ -190,7 +190,7 @@ _ENTER_ALL = r"""(async () => {
     if (G.near?.p?.id !== id) { out.failed.push([name, 'prompt', G.near?.kind || null, String(G.near?.p?.id)]); return false; }
     G.use();
     const ok = (await until(() => !!L.car, 9000)) && L.car.id === id;
-    if (ok) out.taken[name] = [L.car.st.kind, L.car.variant || '', L.car.visualId]; else out.failed.push([name, 'enter', L.car?.id || null]);
+    if (ok) out.taken[name] = [L.car.st.kind, L.car.variant || '', L.car.visualId]; else out.failed.push([name, 'enter', L.car?.id || null, L.parked.includes(v) ? 'still parked' : 'taken away']);
     return ok;
   };
   if (!(await until(() => L.crowd && L.sim && L.parked.length > 3, 30000))) return { err: 'load' };
@@ -231,25 +231,39 @@ _ENTER_ALL = r"""(async () => {
   return out;
 })()"""
 
+# From E beside it to riding it, W held all the while: how long, by which steps, with a helmet, and nobody leaps (owner 2026-12-30: over 3 s
+# until one may drive off). A car has no door yet: he sits at once. What of him goes into the bike: people/mount.test.mjs, with the true models.
 _LIFT = r"""(async () => {
-  const G = __game, L = G.live, W = G.world; let ts = performance.now() / 1000; dispatchEvent(new Event('blur')); G.applyClock = async () => {};
-  const run = async (n, stop = () => false) => { for (let i = 0; i < n && !stop(); i++) { G.update(1 / 30, (ts += 1 / 30)); if (i % 5 === 0) G.render(); await new Promise((ok) => setTimeout(ok, 10)); } return stop(); };
+  const G = __game, L = G.live, W = G.world, V3 = W.camera.position.constructor, HZ = 30; dispatchEvent(new Event('blur')); G.applyClock = async () => {};
+  const T0 = Date.now(), P0 = performance.now(); let off = 0, ts = P0 / 1000; Date.now = () => T0 + off; performance.now = () => P0 + off; // (one clock for all: the walk to it goes by the day's, the motion by the steps)
+  const step = async (n = 1) => { for (let i = 0; i < n; i++) { off += 1000 / HZ; G.update(1 / HZ, (ts += 1 / HZ)); if (i % 5 === 0) await new Promise((ok) => setTimeout(ok, 5)); } }, key = (t, k) => dispatchEvent(new KeyboardEvent(t, { key: k, code: 'Key' + k.toUpperCase(), bubbles: true }));
   let at = null; for (let r = 0; r < 60 && !at; r += 1.5) for (let a = 0; a < 6.28 && !at; a += 0.5) { const x = G.px + r * Math.cos(a), y = G.py + r * Math.sin(a), z = W.surface(x, y); let ok = true; for (let i = -5; i <= 5 && ok; i++) for (let j = -5; j <= 5 && ok; j++) ok = !W.solid(x + i * 0.6, y + j * 0.6, 0.35) && Math.abs(W.surface(x + i * 0.6, y + j * 0.6) - z) < 0.12; if (ok) at = [x, y]; }
-  if (!at) return { err: 'no room' }; const [x, y] = at, p = { id: 'lies', kind: 'scooter', x, y, h: 0.4, rideable: true, fall: -1.4, asRidden: true /* (the player's: time does not right it for them) */ }; L.parked.push(p); G.px = x - Math.sin(0.4) * 2 ; G.py = y + Math.cos(0.4) * 2; G.vel[0] = G.vel[1] = 0; G.yaw = G.ph = G.face = Math.atan2(x - G.px, y - G.py); await run(90);
-  if (!L.parked.includes(p)) { L.parked.push(p); await run(30); } // (a slow machine: the street's parked vehicles were laid out anew meanwhile, when its roads came in, without this one)
-  const key = (t) => dispatchEvent(new KeyboardEvent(t, { key: 'e', code: 'KeyE', bubbles: true })), out = { phases: [], lay: p.fall }; key('keydown'); key('keyup');
-  await run(600, () => { const h = G.livingData.mountSeq?.hand; if (h) out.kick = !!h.kick; if (h && out.phases.at(-1) !== h.phase) out.phases.push(h.phase); return !!L.car; });
-  await run(5); out.on = L.car?.item?.id ?? L.car?.st?.kind ?? null; out.fall = p.fall; out.hat = G.me.userData.char.hat; return out;
+  if (!at) return { err: 'no room' }; const [x, y] = at, h = 0.4, out = {}, NAMES = ['hips', 'head', 'hand_L', 'hand_R', 'foot_L', 'foot_R'];
+  const one = async (name, kind, fall, side, back) => { // (side: m to its left)
+    if (L.car) L.eject(G.me); await step(20); Object.assign(G.livingData.vitals, { hp: 100, state: 'ok', stateMs: 0 }); G.livingData.playerRagdoll = G.livingData.mountSeq = null; for (let i = L.parked.length; i--;) if (Math.hypot(L.parked[i].x - x, L.parked[i].y - y) < 9) L.parked.splice(i, 1);
+    const p = { id: 'on_' + name, kind, asRidden: kind, x, y, h, rideable: true, ...(fall ? { fall } : {}) }, r = (out[name] = { phases: [], fast: [0], on: null, away: null }); // (asRidden: the player's own, time does not right it for them)
+    for (let i = 0; i < 50; i++) { if (!L.parked.includes(p)) L.parked.push(p); /* (the street's rows are laid out anew when its roads come in) */ G.px = x - Math.sin(h) * side; G.py = y + Math.cos(h) * side; G.vel[0] = G.vel[1] = 0; G.yaw = G.ph = G.face = Math.atan2(x - G.px, y - G.py); await step(); if (i % 10 === 0) G.render(); }
+    G.near = null; G.checkNear(0); r.near = G.near?.p === p; let was = null; const t0 = off; key('keydown', 'e'); key('keyup', 'e'); if (!back) key('keydown', 'w');
+    for (let i = 0; i < 240 && r.away === null; i++) { await step(); const hand = G.livingData.mountSeq?.hand, car = L.car, ph = hand?.phase || car?.tail?.phase; if (ph && r.phases.at(-1) !== ph) r.phases.push(ph); if (back && ph === back) { key('keydown', 's'); await step(3); key('keyup', 's'); await step(20); r.off = !L.car && !G.livingData.mountSeq && L.parked.includes(p); break; }
+      const now = NAMES.map((n) => G.me.getObjectByName(n).getWorldPosition(new V3())), v = Math.abs(car?.st.v || 0); if (was && kind !== 'sedan') NAMES.forEach((n, j) => { const d = now[j].distanceTo(was[j]) * HZ - v; if (d > r.fast[0]) r.fast = [+d.toFixed(1), n, +((off - t0) / 1000).toFixed(2)]; }); was = now;
+      if (car && r.on === null) { r.on = +((off - t0) / 1000).toFixed(2); r.hat = G.me.userData.char.hat; r.kind = car.st.kind; } if (car && Math.hypot(car.st.x - x, car.st.y - y) > 0.1) r.away = +((off - t0) / 1000).toFixed(2); }
+    key('keyup', 'w');
+  };
+  await one('stands', 'scooter', 0, 1.3); await one('stands, from its right', 'scooter', 0, -1.3); await one('lies towards him', 'scooter', -1.4, 2); await one('lies away from him', 'scooter', 1.4, 2); await one('bicycle', 'bicycle', 0, 1.3); await one('car', 'sedan', 0, 1.9); await one('let go of', 'scooter', 0, 1.3, 'board'); return out;
 })()"""
 
 CHECKS = [
     dict(
-        name="living3d: a scooter lying on its side is lifted and ridden: down to it, up, on its stand, on, off, with a helmet",
+        name="living3d: from E to riding it: a scooter in 1.5 s, one that lies lifted and ridden in 3, no leap, with a helmet, W held all the while",
         url="#game=hcm",
         ready="!!window.__app",
         init=_INIT,
         steps=_LOAD + [("save", "r", _LIFT)] + _END,
-        expect="S.r && !S.r.err && ['reach', 'lift', ...(S.r.kick ? ['hold'] : []), 'board', 'off'].every((k) => S.r.phases.includes(k)) && S.r.on && S.r.hat === 'hat_helmet' || (console.log(JSON.stringify(S.r)), false)",
+        expect=(
+            "S.r && !S.r.err && Object.entries({ stands: 1.5, 'stands, from its right': 1.5, 'lies towards him': 3, 'lies away from him': 3, bicycle: 1.5, car: 1.2 }).every(([n, most]) => { const r = S.r[n];"
+            " return r.near && r.on !== null && r.on <= most && r.away - r.on < 0.8 && (n === 'car' || [...(/^lies/.test(n) ? ['reach', 'lift'] : []), 'board', 'rolls'].every((k) => r.phases.includes(k)) && r.fast[0] < 14 && r.hat === (n === 'bicycle' ? r.hat : 'hat_helmet')); })"
+            " && S.r['let go of'].off || (console.log(JSON.stringify(S.r)), false)"
+        ),
     ),
     dict(
         name="living3d: hubs3d, melee combo, motorbike footDown IK, an occupied vehicle is never offered, and one called traffic police motorbike",

@@ -12,16 +12,16 @@ _ODD = ("(async () => { const G = __game, W = G.world, T3 = await import('./js/v
         " W.renderer.compile(never, W.camera, W.scene); W.renderer.properties.get(never.material).currentProgram.isReady = () => false;"
         " const rt = W.renderer.getRenderTarget(); W.renderer.setRenderTarget(W.chain()?.target ?? null); W.renderer.compile(never, W.camera, W.scene); W.renderer.properties.get(never.material).currentProgram.isReady = () => false; W.renderer.setRenderTarget(rt);"
         " for (const [k, m] of [['never', never], ['broken', broken]]) { m.userData.odd = true; m.userData.soon = 1; m.frustumCulled = false; m.position.copy(W.camera.position); m.onAfterRender = () => { __odd[k] ??= Math.round(performance.now() - __odd.t); }; W.scene.add(m); } window.__rm = () => { W.scene.remove(never, broken); W.renderer.debug.onShaderError = null; }; })()")
-# Who is left out of a picture (admit.js: the layers off for that draw), and since when. The street streams in while one looks, so the number that waits may well
+# Who is left out of a picture (admit.js: the layers off for that draw), and since when. (A group of no copies has nothing to leave out: assets.js spread.) The street streams in while one looks, so the number that waits may well
 # never be 0 on a slow machine; what counts is that nobody waits for ever: 8 s (LIMIT_MS), and then the next pictures. held: mesh → [since, the first picture after the limit].
 # (One new pipeline a picture: web/js/ext/game/admit.test.mjs, without a clock.)
 _WATCH = ("(() => { const W = __game.world, R = W.renderer, draw = R.render, held = new Map(), out = window.__watch = { t0: performance.now(), pictures: 0, most: 0, longest: 0, stuck: [] }; let at = -1, now = new Set();"
           " const name = (o) => `${o.name || o.geometry?.name || o.type} (${[o.material].flat().map((m) => m.name || m.type).join('+')})`;"
           " const close = () => { const t = performance.now(); out.pictures++; out.most = Math.max(out.most, now.size); for (const o of held.keys()) if (!now.has(o)) held.delete(o);"
           "   for (const o of now) { const h = held.get(o) || [t, null]; held.set(o, h); if (t - h[0] > 8000) h[1] ??= out.pictures; out.longest = Math.max(out.longest, Math.round(t - h[0])); if (h[1] != null && out.pictures - h[1] > 3 && out.stuck.length < 9 && !out.stuck.includes(name(o))) out.stuck.push(name(o)); } now = new Set(); };"
-          " R.render = function (scene, cam) { if (scene === W.scene) { if (__game.frames !== at) { if (at >= 0) close(); at = __game.frames; } scene.traverseVisible((o) => { if (o.material && !o.layers.mask && !o.userData.odd) now.add(o); }); } return draw.apply(this, arguments); };"
+          " R.render = function (scene, cam) { if (scene === W.scene) { if (__game.frames !== at) { if (at >= 0) close(); at = __game.frames; } scene.traverseVisible((o) => { if (o.material && !o.layers.mask && !o.userData.odd && o.count !== 0) now.add(o); }); } return draw.apply(this, arguments); };"
           " window.__unwatch = () => { R.render = draw; }; })()")
-_STATE = ("(() => { const W = __game.world, off = []; let n = 0; W.scene.traverseVisible((o) => { if (!o.material) return; n++; if (!o.layers.mask) off.push(o.name || o.type); }); __rm(); __unwatch();"
+_STATE = ("(() => { const W = __game.world, off = []; let n = 0; W.scene.traverseVisible((o) => { if (!o.material) return; n++; if (!o.layers.mask && o.count !== 0) off.push(o.name || o.type); }); __rm(); __unwatch();"
           " return { admits: W.admits, watch: __watch, n, off: off.slice(0, 5), me: __game.me.visible && !!__game.me.parent, odd: window.__odd || {}, broke: !!window.__broke }; })()")
 
 CHECKS = [

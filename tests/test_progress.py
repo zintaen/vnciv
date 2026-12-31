@@ -1,4 +1,5 @@
 """HQ's board: numbers, what comes back after it was seen, BUILD's own rows (pipeline/progress.py)."""
+import argparse
 import contextlib
 import io
 import json
@@ -64,6 +65,44 @@ class Progress(unittest.TestCase):
         self.run_("set", "1", "--passed"), self.run_("step", "1", "s", "--doing")
         self.assertNotIn("passed", self.items()[0])
 
+    def test_pictures_belong_to_a_question(self):
+        self.run_("ask", "FEAT", "q", "--context", "c", "--option", "a|b|c", "--option", "d|e|f", "--advice", "a")
+        self.run_("new", "FEAT", "its pictures", "--for", "1")
+        self.assertEqual(self.items()[1]["for"], 1)
+        for n in ("2", "9"):  # not a question; not there
+            with self.assertRaises(SystemExit):
+                self.run_("set", "2", "--for", n)
+        self.run_("set", "2", "--for", "0")
+        self.assertEqual(self.items()[1]["for"], 0)
+
+    def test_a_document_is_a_result(self):
+        p, b = self.d / "a.md", self.d / "a.html"
+        p.write_text("# T"), b.write_text("x")
+        self.run_("new", "FEAT", "people drive as they do", "--state", "later")
+        with self.assertRaises(SystemExit):
+            self.run_("set", "1", "--passed")  # nothing to show yet
+        for f in (b, self.d / "a.jpg"):
+            f.write_text("x")
+            with self.assertRaises(SystemExit):
+                self.run_("set", "1", "--doc", str(f))
+        self.assertIn("--passed", self.run_("set", "1", "--doc", str(p)))
+        self.run_("set", "1", "--passed")  # the work is put off, the document is finished
+        self.assertEqual(self.items()[0]["files"], ["1-1-1.md"])
+        self.assertIn("passed", self.items()[0])
+        self.run_("set", "1", "--state", "doing")
+        self.assertNotIn("passed", self.items()[0])
+
+    def test_a_fault_is_asked_for_its_evidence(self):
+        for a, asked in (([], True), (["--note", "46 of 100"], False)):
+            with contextlib.redirect_stderr(io.StringIO()) as e:
+                n = self.run_("new", "FIX", "roof", *a)
+            self.assertTrue(n.isdigit())
+            self.assertEqual("No evidence" in e.getvalue(), asked)
+
+    def test_a_question_has_no_two_options_of_one_name(self):
+        with self.assertRaises(SystemExit):
+            self.run_("ask", "FIX", "which?", "--context", "c", "--advice", "a", "--option", "a|x|y", "--option", "a|z|w")
+
     def test_versions(self):
         """begun: the version in work; not begun: the next; closed: what is late moves; online: off the page, still known by its number"""
         G = lambda: {x["n"]: x["group"] for x in self.items()}
@@ -91,12 +130,32 @@ class Progress(unittest.TestCase):
         self.run_("version", "2099.12.8", "2100.01.9"), self.run_("new", "FEAT", "y", "--state", "later")
         self.assertEqual((G()[6], G()[7]), ("2099.12.8", "2100.01.9"))
 
+    def test_the_release_in_a_few_lines(self):
+        R = lambda: json.loads((self.d / "board.json").read_text()).get("release")
+        self.run_("version", "2099.12.7"), self.run_("new", "FIX", "x", "--state", "done", "--group", "2099.12.7")
+        for bad in (["release", "2099.12.7"], ["release", "12", "--checks", "1"], ["note", "1", "about the entry"]):
+            with self.assertRaises(SystemExit):
+                self.run_(*bad)
+        self.run_("release", "2099.12.7", "--checks", "404 trên 405", "--block", "một bài"), self.run_("release", "2099.12.7", "--block", "")
+        (words, at), = R()["2099.12.7"].values()
+        self.assertEqual((words, abs(at - time.time()) < 9), ("404 trên 405", True))
+        self.run_("released", "2099.12.7")
+        self.assertEqual(R(), {})
+
+    def test_technical_words_are_told(self):
+        self.assertEqual(progress.technical("Sửa trên nhánh wt/slopes-9, bản b9111ad27, tệp core/geo.js", None), ["b9111ad27", "core/geo.js", "wt/slopes-9"])
+        self.assertEqual(progress.technical("404 trên 405, 5.426.000 nhà, ngày 30/12, 20261230"), [])
+
     def test_a_question_needs_options_with_both_sides(self):
         q = ["ask", "FEAT", "A or B", "--context", "c", "--advice", "A"]
         for o in (["--option", "A|good|bad"], ["--option", "A|good", "--option", "B|good|bad"]):
             with self.assertRaises(SystemExit):
                 self.run_(*q, *o)
         self.assertEqual(self.run_(*q, "--option", "A|good|bad", "--option", "B|good|bad"), "1")
+        with self.assertRaises(SystemExit):
+            self.run_(*q, "--option", "A|good|bad", "--option", "B|good|bad", "--best", "3")
+        self.run_(*q, "--option", "A|good|bad", "--option", "B|good|bad", "--best", "2")
+        self.assertEqual([x.get("best") for x in self.items()], [None, 1])
 
     def test_sessions_side_by_side_and_cut_off(self):
         """A and B are two open sessions; then A's program is gone."""
@@ -151,6 +210,28 @@ class Progress(unittest.TestCase):
         progress.sweep(B, P)
         self.assertEqual(B["sessions"]["codex-5"]["state"], "cut")
 
+    def test_an_agent_that_cannot_be_made_out_has_a_name(self):
+        """found later by the watcher, it keeps that name; never found, it is gone after two silent hours; two of them do not take each other's words"""
+        x = lambda **kw: {"tool": "Agent", "cwd": "/r", "pid": 0, "born": "", "state": "working", "seen": int(time.time()), "named": "blind", **kw}
+        B = {"_ps": {}, "sessions": {"ab12": x()}, "items": []}
+        with mock.patch("pipeline.progress.me", return_value=None), mock.patch.dict(os.environ):
+            os.environ.pop("VNCIV_SESSION", None)
+            self.assertEqual(progress.asker(B)[0], "ab12")
+            B["sessions"]["cd34"] = x(cwd="/other")
+            self.assertIsNone(progress.asker(B))
+            os.environ["VNCIV_SESSION"] = "cd34"
+            self.assertEqual(progress.asker(B)[0], "cd34")
+            os.environ["VNCIV_SESSION"] = "none"
+            with self.assertRaises(SystemExit):
+                progress.asker(B)
+        P = {5: (1, "t", "codex", 1.0)}
+        progress.look(B, P, {}, 15, ["/r"], {5: "/r"}.get)
+        progress.touch(B, {}, ("ab12", 0, "agent"), "working")
+        self.assertEqual({k: (v["tool"], v["pid"]) for k, v in B["sessions"].items()}, {"ab12": ("Codex", 5), "cd34": ("Agent", 0)})
+        B["sessions"]["cd34"]["seen"] -= 7300
+        progress.sweep(B, P)
+        self.assertEqual([v["state"] for v in B["sessions"].values()], ["working", "ended"])
+
     def start(self, level, *a, code=0):
         with mock.patch("pipeline.rights.level", return_value=level), mock.patch("pipeline.progress.address", return_value="page"), mock.patch("webbrowser.open"), contextlib.redirect_stdout(io.StringIO()) as o:
             self.assertEqual(progress.start(list(a)), code)
@@ -159,7 +240,7 @@ class Progress(unittest.TestCase):
     def test_start_knows_owner_member_and_outside(self):
         self.assertNotIn("never change them", self.start("owner"))
         out = self.start("member")
-        self.assertIn("what they want done", out)
+        self.assertIn("FEAT: ", out)
         self.assertIn("never change them", out)
         self.assertIn("docs/agents/FIX.md", self.start("member", "fix"))
         self.assertIn("docs/agents/FEATURE.md", self.start(None, "feat"))  # no net: as last time
@@ -229,12 +310,65 @@ class Progress(unittest.TestCase):
         self.assertIsNone(progress.lies({"home": x["dir"]}, x))
         self.assertIn("not recorded", progress.trail({"home": x["dir"]}, x))
         self.assertEqual(progress.lies({"home": x["dir"]}, {**x, "sure": True}), x["dir"])
+        self.assertEqual(progress.told({"home": x["dir"]}, {**x, "state": "open", "note": "long " * 99}), "1 roof (open, no folder recorded)")
+        self.assertLess(len(progress.told({"home": x["dir"]}, {**x, "sure": True, "note": "long " * 99})), 600)
         self.assertIn("not here either", progress.trail({}, {**x, "dir": str(self.d / "gone"), "branch": "wt/none-such"}))
         as_("C", self.run_, "take", "1")
         with self.assertRaises(SystemExit):
             as_("B", self.run_, "take", "1")
         as_("B", self.run_, "take", "1", "--over")
         self.assertEqual(self.items()[0]["session"], "B")
+
+    def test_a_new_day_goes_on_at_each_level(self):
+        """a session ends without a goodbye; a new one types START and has the entry, its folder and branch, the files not committed, the next step and what the person wrote meanwhile"""
+        repo = self.d / "repo"
+        repo.mkdir()
+        for a in (["init", "-qb", "wt/cau"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "piers stand", "--allow-empty"]):
+            subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
+        (repo / "half.txt").write_text("x")
+        for i, level in enumerate(("owner", "member", "outside")):
+            P = {1: (0, "t1", "claude", 0), 2: (0, "t2", "codex", 0)}
+
+            def as_(s, f, *a, **kw):
+                pid = 1 if s.startswith("old") else 2
+                with mock.patch("pipeline.progress.processes", return_value=P), mock.patch("pipeline.progress.me", return_value=(s, pid, P[pid][2])):
+                    return f(*a, **kw)
+            as_(f"old{i}", self.start, level)
+            as_(f"old{i}", self.run_, "new", "BUILD", f"cầu {i}", "--dir", str(repo))
+            n = self.items()[-1]["n"]
+            as_(f"old{i}", self.run_, "step", str(n), "dây văng", "--doing")
+            with progress.board() as B:
+                talk.add(B, "person", n, f"Nhớ lan can {i}", f"old{i}", got=1)
+            del P[1]
+            out = as_(f"new{i}", self.start, level)
+            for w in (f"{n} cầu {i}", str(repo), "branch wt/cau", "piers stand", "1 files changed and not committed: half.txt", "RESTART EMPTIES", "dây văng", f"Nhớ lan can {i}", "hq take NUMBER"):
+                self.assertIn(w, out, level)
+
+    def test_a_choice_in_the_terminal_is_a_choice_on_the_page(self):
+        for t in "xy":
+            self.run_("ask", "FEAT", t, "--context", "c", "--advice", "A", "--option", "Đỏ|good|bad", "--option", "Xanh|good|bad")
+        for s in ("doing", "done", "mended"):
+            with self.assertRaisesRegex(SystemExit, "hq answer 1 OPTION"):
+                self.run_("set", "1", "--state", s)
+        self.run_("take", "1")
+        self.assertEqual(self.items()[0]["state"], "open")  # (taken, and still asked)
+        for bad in ("3", "C", "0", "Vàng"):
+            with self.assertRaisesRegex(SystemExit, "no such option"):
+                self.run_("answer", "1", bad)
+        self.run_("answer", "1", "b", "--from", "terminal"), self.run_("answer", "2", "đỏ"), self.run_("answer", "1", "2")
+        with self.assertRaisesRegex(SystemExit, "answered already"):
+            self.run_("answer", "1", "A")
+        self.run_("set", "1", "--state", "doing")
+        self.assertEqual([x["answer"] for x in self.items()], ["Xanh", "Đỏ"])
+        c = progress.talk.rules()
+        c = next(c for c in json.loads(c)["conflicts"] if c["say"])
+        self.run_("answer", c["id"], "A"), self.run_("answer", "mau-thuan-" + c["id"], "1")
+        with self.assertRaisesRegex(SystemExit, "no question or contradiction"):
+            self.run_("answer", "nothing", "1")
+        B = progress.read()
+        self.assertEqual(list(B["rules"]), ["mau-thuan-" + c["id"]])
+        self.assertEqual([(m["by"], m["n"], "Bạn đã chọn ở cửa sổ lệnh: " in m["text"]) for m in B["talk"]], [("person", n, True) for n in (1, 2, 0)])
+        self.assertEqual((progress.talk.unread(B, lambda *_: False, "x"), progress.talk.owed(B, lambda *_: False)), ([], []))  # nobody is told a second time
 
     def test_the_person_writes_and_the_right_session_hears(self):
         P = {1: (0, "t1", "claude", 0), 2: (0, "t2", "codex", 0)}
@@ -247,6 +381,7 @@ class Progress(unittest.TestCase):
                 return self.run_(*a)
         as_("A", "new", "FIX", "roof")
         as_("B", "ask", "FEAT", "A or B", "--context", "c", "--advice", "A", "--option", "A|good|bad", "--option", "B|good|bad")
+        talk.PORTS = (0,)  # (a server lives as long as the tests: ten of them would leave START no address)
         url = talk.serve(progress.board, progress.home, progress.live)
 
         def post(path, v, code=204, **h):
@@ -398,6 +533,46 @@ class Progress(unittest.TestCase):
         as_("B", "set", "2", "--of", "8")
         self.assertIn("0/8", as_("B", "show"))
 
+    def test_a_fault_names_its_cause_and_one_is_folded_into_another(self):
+        r = self.run_
+        r("new", "FIX", "Trước khi có nguyên nhân", "--note", "n")  # (nothing is asked while no cause is recorded)
+        self.assertEqual(r("cause", "new", "Đường gãy ở chỗ nối", "--where", "core/profile.js"), "1. Đường gãy ở chỗ nối")
+        B = lambda: json.loads((self.d / "board.json").read_text())
+        with self.assertRaisesRegex(SystemExit, "Đường gãy ở chỗ nối"):
+            r("new", "FIX", "Bậc ở Huế", "--note", "n")
+        self.assertEqual(len(self.items()), 1)
+        r("new", "FIX", "Bậc ở Huế", "--note", "n Huế", "--cause", "1")
+        r("new", "FIX", "Áo choàng", "--note", "n", "--cause", "none")
+        r("new", "FEAT", "Việc mới", "--note", "n")
+        self.assertEqual([x.get("cause") for x in self.items()], [None, 1, 0, None])
+        for bad in (["--left", "5"], ["--left", "x", "--unit", "chỗ", "--how", "h"], ["--left", "9", "--of", "5", "--unit", "chỗ", "--how", "h"], ["--of", "5"]):
+            with self.assertRaises(SystemExit):
+                r("cause", "1", *bad)
+        r("cause", "1", "--left", "273", "--of", "9000", "--unit", "chỗ", "--how", "h", "--met")
+        r("cause", "1", "--left", "12.5")
+        c = B()["causes"][0]
+        self.assertEqual((c["left"], c["was"][0], "of" in c, "met" in c), (12.5, 273, False, False))
+        r("cause", "1", "--left", "none")
+        self.assertNotIn("left", B()["causes"][0])
+        r("cause", "1", "--left", "none", "--unit", "đang đếm lại")
+        self.assertEqual((B()["causes"][0]["unit"], "left" in B()["causes"][0]), ("đang đếm lại", False))
+        r("cause", "new", "Ánh sáng"); r("cause", "2", "--place", "1")
+        self.assertEqual([c["id"] for c in B()["causes"]], [2, 1])
+        # folded: off the list, still found, its words in the other
+        r("fold", "2", "--into", "1")
+        x = self.items()[0]
+        self.assertEqual(([i["n"] for i in self.items()], x["folded"][0]["note"], x["cause"]), ([1, 3, 4], "n Huế", 1))
+        self.assertIn('"folded into": 1', r("show", "2"))
+        for bad in (["set", "2", "--title", "x"], ["fold", "1", "--into", "1"], ["fold", "3", "--into", "2"]):
+            with self.assertRaises(SystemExit):
+                r(*bad)
+        r("fold", "1", "--into", "3")  # (what it had taken goes along)
+        self.assertEqual([y["n"] for y in self.items()[0]["folded"]], [1, 2])
+        r("fold", "2", "--out")
+        self.assertEqual([i["n"] for i in self.items()], [3, 4, 2])
+        r("version", "2026.12.8"); r("set", "3", "--group", "2026.12.8", "--state", "done"); r("released", "2026.12.8")
+        self.assertIn('"online": "2026.12.8"', r("show", "1"))
+
     def test_steps_and_talks(self):
         """a task's steps move it as far as they can say; a talk has its own number, begins with the person's words, ends with its outcome"""
         self.run_("new", "FIX", "bridge")
@@ -514,6 +689,29 @@ class Progress(unittest.TestCase):
             self.assertEqual((x["at"], x["state"]), (8, "mended"))
             with mock.patch("pipeline.progress.board", side_effect=OSError("disk full")), mock.patch("pipeline.street.check.main", return_value=0):
                 self.assertEqual(street.main(["check", "hcm-01-02"]), 0)  # the page never stops the work
+
+    def test_start_waits_for_the_page_as_long_as_its_program_lives(self):
+        for lives, up, page in ((None, 30, "http://x/"), (0, 30, "file:"), (None, 99, "file:"), (0, 3, "http://x/")):  # (seconds until the page answers)
+            clock = [0]
+
+            def tick(s=0):
+                clock[0] += 1
+                return clock[0]
+            with mock.patch("pipeline.progress.time.monotonic", tick), mock.patch("pipeline.progress.time.sleep"), \
+                    mock.patch("pipeline.progress.read", lambda: {"url": "http://x/", "watch": time.time()} if clock[0] > up else {}):
+                self.assertTrue(progress.address(mock.Mock(poll=lambda: lives)).startswith(page), (lives, up))
+
+class Ways(unittest.TestCase):
+    def test_help_is_no_area(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, VNCIV_PROGRESS=t):
+            progress.street("measure", ["--help"])
+            self.assertEqual(progress.read()["items"], [])
+
+    def test_a_link_leads_to_a_place_of_this_page_only(self):
+        self.assertEqual(progress.way("Danh sách xe|#m/danhmuc/x=m&p=body,outfit"), ["Danh sách xe", "m/danhmuc/x=m&p=body,outfit"])
+        for bad in ("x|https://example.org", "x|javascript:1", "|m/kho", "x|m/a b", 'x|m/"onx'):
+            with self.assertRaises(argparse.ArgumentTypeError, msg=bad):
+                progress.way(bad)
 
 
 if __name__ == "__main__":

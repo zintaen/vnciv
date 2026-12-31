@@ -6,7 +6,7 @@
 import { free } from "../../../core/util.js";
 
 const MAX_INFLIGHT = 2;
-let R = null, ok = null, ld = null, busy = 0, idle = 0, works = false, dead = null, rendererKnown = false, epoch = 0;
+let R = null, ok = null, ld = null, ldR = null, busy = 0, idle = 0, works = false, dead = null, rendererKnown = false, epoch = 0;
 let inflight = 0;
 const queue = [];
 const waiters = [], onReset = new Set();
@@ -41,7 +41,7 @@ export function setKtxRenderer(r) {
   const changed = !!R && R !== next;
   R = next; ok = null; rendererKnown = !!next;
   while (waiters.length) waiters.shift()();
-  if (changed) { epoch++; for (const fn of onReset) fn(); }
+  if (changed) { if (!busy) forget(); epoch++; for (const fn of onReset) fn(); }
 }
 
 /** Resolves with ktxOK() once setKtxRenderer() has run (or after timeoutMs for standalone callers). */
@@ -167,12 +167,20 @@ export async function twinned(ktx, bare, get, url) {
 }
 
 function ensureLoader() {
+  if (!ld) ldR = R;
   return (ld ??= import("../../../vendor/three/addons/loaders/KTX2Loader.js").then(({ KTX2Loader }) =>
     new KTX2Loader().setTranscoderPath(new URL("assets/game/basis/", document.baseURI).href).setWorkerLimit(2).detectSupport(R)));
 }
 
+function forget(p = ld) {
+  p?.then((l) => l.dispose(), () => {}); // (the game closed while it loaded: there was no renderer to ask)
+  if (ld === p) ld = null;
+}
+
+// Idle: the worker goes with its wasm memory. The transcoder's two files stay (0.6 MB): fetched anew for every burst of
+// pictures they were 6 MB of one visit. A loader whose files did not come, or that was made for another renderer, is let go whole, so that the next burst asks again.
 function scheduleIdleDispose() {
-  if (!--busy) idle = setTimeout(() => { if (!busy && ld) { ld.then((l) => l.dispose(), () => {}); ld = null; /* (the game closed while it loaded: there was no renderer to ask) */ } }, 3000);
+  if (!--busy) idle = setTimeout(() => { const p = ld; if (!busy) p?.then((l) => { if (l.transcoderBinary && ldR === R) l.workerPool.dispose(); else forget(p); }, () => forget(p)); }, 3000);
 }
 
 /** Pre-initialize KTX2 transcoder WASM in parallel during city load so first compressed texture arrives without startup stall. */
@@ -201,12 +209,12 @@ export async function loadKTX2(url, opts = {}) {
     // the scene build (regress 130: the wasm held 25 s, the ground arrays came as WebP). Once one load has finished the
     // transcoder works, and slow loads are waited for: one worker, its replies queued behind the scene build's long tasks
     const L = await ensureLoader();
-    if (!works) dead ??= L.init().then(() => new Promise((_, no) => setTimeout(() => { if (!works) { ok = false; no(new Error("KTX2: the transcoder did not start")); } }, 60000)),
+    const clock = works ? null : dead ??= L.init().then(() => new Promise((_, no) => setTimeout(() => { if (!works) { ok = false; no(new Error("KTX2: the transcoder did not start")); } }, 60000)),
       () => { dead = null; return new Promise(() => {}); }); // (a failed download: its loads reject on their own; a later loader's clock starts afresh)
-    dead?.catch(() => {}); // (handled here too: it may fire with nothing pending)
+    clock?.catch(() => {}); // (handled here too: it may fire with nothing pending)
     await acquireSlot(opts?.priority ?? 0);
     try {
-      const t = await (works ? L.loadAsync(url) : Promise.race([L.loadAsync(url), dead]));
+      const t = await (clock ? Promise.race([L.loadAsync(url), clock]) : L.loadAsync(url)); // (clock, not dead: a failed download empties that while this load waits for its place, and a race with null is won by null: the asphalt lost its colour)
       works = true;
       return t;
     } finally {

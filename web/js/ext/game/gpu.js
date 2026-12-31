@@ -187,12 +187,12 @@ const lmFbm = (p) => lmN2(p).mul(0.55).add(lmN2(p.mul(2.07).add(3.1)).mul(0.3)).
 
 const groundWet = (vLu, p, y, nw, uMirror, uGeo) => {
   const slope = float(1).sub(clamp(nw.y, 0, 1));
-  const blk = floor(p.div(190.0)), a = lmH(blk).mul(1.57);
+  const pb = p.add(sin(p.yx.div(53)).mul(14)).add(sin(p.yx.div(17)).mul(5)), blk = floor(pb.div(190.0)), a = lmH(blk).mul(1.57);
   const ca = cos(a), sa = sin(a);
   const q = vec2(ca.mul(p.x).sub(sa.mul(p.y)), sa.mul(p.x).add(ca.mul(p.y)));
   const sz = vec2(float(24).add(lmH(blk.add(3)).mul(10)), float(15).add(lmH(blk.add(7)).mul(6)));
   const cell = floor(q.div(sz)), h0 = lmH(cell.add(blk.mul(17)));
-  const e = abs(fract(p.div(190)).sub(0.5)).mul(190);
+  const e = abs(fract(pb.div(190)).sub(0.5)).mul(190);
   const canal0 = smoothstep(93.0, 94.2, max(e.x, e.y));
   const band = y.div(1.6), seg = lmH(vec2(floor(band), floor(dot(p, vec2(0.7, 0.7)).div(30))));
   const terr = smoothstep(0.015, 0.05, slope).mul(float(1).sub(uGeo));
@@ -467,7 +467,7 @@ function build(m, one = false) {
   const vLm1 = (g.lm || g.surface?.kind === "lm") ? varyingProperty("vec4", "vGmLm1") : null; // x:Top, y:Fade, z:pos0.y
   const vMaskDrop = /^(inst|wood)$/.test(g.masked?.how) ? varyingProperty("float", "vGmMaskDrop") : null;
   const vChar = (g.people || g.char) ? varyingProperty("vec2", "vGmChar") : null; // x:mat, y:fab
-  const vLu = g.ground ? varyingProperty("vec4", "vGmLu") : null;
+  const vLu = g.ground ? varyingProperty("vec4", "vGmLu") : null, vPl = g.ground ? varyingProperty("float", "vGmPl") : null;
   const vW0 = g.ground ? varyingProperty("vec4", "vGmW0") : null;
   const vW1 = g.ground ? varyingProperty("vec4", "vGmW1") : null;
   const vLamp = g.lamp ? varyingProperty("vec2", "vGmLamp") : null; // x:lamp, y:side
@@ -604,7 +604,7 @@ function build(m, one = false) {
 
     // 5. Country ground attributes
     if (vLu) {
-      vLu.assign(builder.hasGeometryAttribute("lu") ? attribute("lu", "vec4") : vec4(0));
+      vLu.assign(builder.hasGeometryAttribute("lu") ? attribute("lu", "vec4") : vec4(0)); vPl.assign(builder.hasGeometryAttribute("pd") ? attribute("pd", "vec2").y : float(0));
       vW0.assign(builder.hasGeometryAttribute("gw0") ? attribute("gw0", "vec4") : vec4(0));
       vW1.assign(builder.hasGeometryAttribute("gw1") ? attribute("gw1", "vec4") : vec4(0));
     }
@@ -736,7 +736,7 @@ function build(m, one = false) {
     if (vGone) {
       const on = uniform(1).onObjectUpdate(({ object: o }) => (o?.userData?.see === false ? 0 : 1));
       const im = object?.isInstancedMesh && object.instanceMatrix ? instMatrixAt(builder).mul(vec4(0, 0, 0, 1)) : vec4(0, 0, 0, 1);
-      vGone.assign(object?.isBatchedMesh ? float(0) : [[g.see.uEye.value, g.see.uFocus.value, () => g.see.uClear.value], ...g.see.uPast.value.map((q, k) => [q, g.see.uPastTo.value[k], () => q.w])].map(([eye, to, clear]) => seeAt(modelWorldMatrix.mul(im).xyz, uniform(eye).xyz, uniform(to), live(clear), vec4(...(g.leafy || g.wind ? SEE_TREE : g.slim ? SEE_SLIM : SEE_R)))).reduce((a, b) => a.add(b)).mul(0.25).mul(on));
+      const part = object?.isBatchedMesh ? float(0) : [[g.see.uEye.value, g.see.uFocus.value, () => g.see.uClear.value], ...g.see.uPast.value.map((q, k) => [q, g.see.uPastTo.value[k], () => q.w])].map(([eye, to, clear]) => seeAt(modelWorldMatrix.mul(im).xyz, uniform(eye).xyz, uniform(to), live(clear), vec4(...(g.leafy || g.wind ? SEE_TREE : g.slim ? SEE_SLIM : SEE_R)))).reduce((a, b) => a.add(b)).mul(0.25); vGone.assign(mix(part, step(0.5, part), live(() => g.see.uHoleRest?.value ?? 0)).mul(on));
     }
 
     return out;
@@ -834,7 +834,7 @@ function build(m, one = false) {
           const ab = focus.sub(eye), L = length(ab), d = ab.div(max(L, 0.001)), tp = dot(positionWorld.sub(eye), d), tp0 = max(tp, 0.0);
           const line = select(tp.greaterThan(0).and(tp.lessThan(L.sub(1))), float(1).sub(smoothstep(tp0.mul(0.06).add(1.8), tp0.mul(0.08).add(2.8), length(positionWorld.sub(eye).sub(d.mul(tp))))).mul(float(1).sub(smoothstep(L.sub(2.2), L.sub(1), tp))).mul(float(1).sub(clear)), float(0));
           const over = select(positionWorld.y.greaterThan(eye.y.add(0.25)), float(1).sub(smoothstep(3.2, 4.8, length(positionWorld.xz.sub(eye.xz)))).mul(smoothstep(eye.y.add(0.25), eye.y.add(1.4), positionWorld.y)), float(0));
-          const gone = max(max(float(1).sub(smoothstep(clear.mul(6.4).add(2.6), clear.mul(10).add(4), distance(positionWorld, eye))), line), over);
+          const gone0 = max(max(float(1).sub(smoothstep(clear.mul(6.4).add(2.6), clear.mul(10).add(4), distance(positionWorld, eye))), line), over), gone = mix(gone0, step(0.5, gone0), live(() => H.uHoleRest?.value ?? 0)); // (settled at rest, as world/materials.js LEAFY)
           const ign = interleavedGradientNoise(screenCoordinate.xy);
           const isLeafOrPlant = leafFlag.greaterThan(0.5).or(plantFlag.greaterThan(0.5));
           keep.assign(keep.and(not(isLeafOrPlant.and(gone.greaterThan(ign)))));
@@ -1224,18 +1224,18 @@ function build(m, one = false) {
       const uCover = live(() => U.uCover.value);
       const uRows = uniform(G.rows);
       const uRowSoil = uniform(new Color(G.rowSoil));
-      const uGeo = uniform(G.geo ? 1 : 0);
+      const uGeo = uniform(G.geo ? 1 : 0), R4 = (G.corners?.rows || [1, 1, 1, 1]).map(Number), wq = clamp(positionLocal.xz.div(6400 * (G.corners?.s || 1)), 0, 1), rowsAt = mix(mix(float(R4[0]), float(R4[1]), wq.x), mix(float(R4[2]), float(R4[3]), wq.x), wq.y); // (ground.js groundMaterial corners)
 
       const nw = normalize(normalWorldGeometry);
       const slope = float(1).sub(clamp(nw.y, 0, 1));
-      const blk = floor(p.div(190.0)), a = lmH(blk).mul(1.57);
+      const pb = p.add(sin(p.yx.div(53)).mul(14)).add(sin(p.yx.div(17)).mul(5)), blk = floor(pb.div(190.0)), a = lmH(blk).mul(1.57);
       const ca = cos(a), sa = sin(a);
       const q = vec2(ca.mul(p.x).sub(sa.mul(p.y)), sa.mul(p.x).add(ca.mul(p.y)));
       const sz = vec2(float(24).add(lmH(blk.add(3)).mul(10)), float(15).add(lmH(blk.add(7)).mul(6)));
       const cell = floor(q.div(sz)), f = fract(q.div(sz)).mul(sz);
       const h0 = lmH(cell.add(blk.mul(17)));
       const bund0 = float(1).sub(smoothstep(0.12, 0.45, min(min(f.x, sz.x.sub(f.x)), min(f.y, sz.y.sub(f.y)))));
-      const e = abs(fract(p.div(190)).sub(0.5)).mul(190);
+      const e = abs(fract(pb.div(190)).sub(0.5)).mul(190);
       const canal0 = smoothstep(93.0, 94.2, max(e.x, e.y));
       const band = positionWorld.y.div(1.6), bf = fract(band);
       const seg = lmH(vec2(floor(band), floor(dot(p, vec2(0.7, 0.7)).div(30))));
@@ -1253,11 +1253,11 @@ function build(m, one = false) {
       const rice0 = mix(mix(riceB, waterC.mul(float(0.9).add(h.mul(0.2))), flood), vec3(0.62, 0.52, 0.34).mul(float(0.78).add(h2.mul(0.4))), cut);
       const rice = mix(mix(rice0, bundC, bund.mul(bw)), waterC.mul(0.8), canal);
       const field0 = c.mul(float(0.78).add(lmH(cell.mul(1.3).add(5)).mul(0.44)));
-      const field = mix(mix(field0, field0.mul(float(0.72).add(step(0.5, fract(positionWorld.y.div(0.9))).mul(0.28))), terr), bundC, bund.mul(0.5));
+      const plots = mix(mix(field0, field0.mul(float(0.72).add(step(0.5, fract(positionWorld.y.div(0.9))).mul(0.28))), terr), bundC, bund.mul(0.5)), field = mix(c.mul(lmN2(p.div(19)).mul(0.6).add(lmN2(p.div(6)).mul(0.4)).mul(0.4).add(0.8)), plots, clamp(vPl.div(max(vLu.y, 0.01)), 0, 1));
 
       const cr0 = lmN2(p.div(6)).mul(0.65).add(lmN2(p.div(2.6)).mul(0.35));
       const forest = c.mul(float(0.55).add(smoothstep(0.25, 0.75, cr0).mul(0.75))).mul(float(0.85).add(lmN2(p.div(23)).mul(0.3))).toVar();
-      const rowsW = select(uRows.greaterThan(0), float(1).sub(smoothstep(0.012, 0.035, slope)), float(0));
+      const rowsW = select(uRows.greaterThan(0), float(1).sub(smoothstep(0.012, 0.035, slope)).mul(rowsAt), float(0));
       If(rowsW.greaterThan(0), () => {
         const rq = q.div(uRows), row = floor(rq.y), ay = abs(fract(rq.y).sub(0.5));
         const w = float(0.3).add(lmN2(vec2(rq.x.mul(2.2), row.mul(3.1))).mul(0.13)).sub(step(0.95, lmH(vec2(floor(rq.x.mul(0.7)), row))).mul(0.25));
@@ -1273,7 +1273,7 @@ function build(m, one = false) {
       const forFar = mix(c.mul(mix(0.66, float(0.42).add(st.mul(0.5)), aa2)), mix(uRowSoil, c.mul(0.6), 0.6), rowsW);
       col.assign(mix(col, forFar, vLu.z.mul(farF)));
       const riser = float(1).sub(smoothstep(0.0, 0.22, bf)).mul(terr);
-      col.mulAssign(float(1).sub(riser.mul(0.18).mul(vLu.x.add(vLu.y)).mul(far)));
+      col.mulAssign(float(1).sub(riser.mul(0.18).mul(vLu.x.add(vPl)).mul(far)));
 
       // Near 8-layer DataArrayTexture blend
       If(near.greaterThan(0), () => {

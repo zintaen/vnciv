@@ -3,15 +3,15 @@
 // the country, 2026-12-27): of the two-way trunk outside towns that has the tag 79 % has two lanes, and Mapillary's signs stand as near its middle where there is no tag (median 5.8 m) as
 // where two are tagged (6.1 m). A one-way road without a tag and a town's streets stay as they are.
 import { decodeRoads } from "./roads.js";
-import { rowEdges } from "./space.js";
+import { LANE_W, rowEdges } from "./space.js";
 
-/** m a lane, and m of paved shoulder, both sides together: an expressway (closed to motorbikes: flag 512), then classes 0, 1, 2. Two lanes come to 11, 9, 8 and 8 m: illustrative, between
+/** m of paving a lane takes, and m of paved shoulder, both sides together: an expressway (closed to motorbikes: flag 512), then classes 0, 1, 2 (a lane as everywhere, LANE_W, and BESIDE it 0.25 m more). Two lanes come to 11, 9, 8 and 8 m: illustrative, between
  *  what TCVN 4054:2005 has at the least for two lanes and the paved part of their shoulders: 11 m (grade III) and 8 m (IV) in plains and hills (table 6), 8 m (III) and 6.5 m (IV) in
  *  mountains (table 7). One figure for both: a tile's plan knows no slopes. */
-const FAST = [3.75, 3.5], LANE = 3.5, SHOULDER = [2, 1, 1], MOST = 8;
+const FAST = [3.75, 3.5], BESIDE = 0.25, SHOULDER = [2, 1, 1], MOST = 8;
 export function outWidth(e) {
   if (e.width >= 3 && e.width <= 40) return e.width;
-  const n = (e.oneway < 0 ? 0 : e.lanesF) + (e.oneway > 0 ? 0 : e.lanesB) || (e.oneway ? 0 : 2), [lane, side] = e.flags & 512 ? FAST : [LANE, SHOULDER[e.cls]];
+  const n = (e.oneway < 0 ? 0 : e.lanesF) + (e.oneway > 0 ? 0 : e.lanesB) || (e.oneway ? 0 : 2), [lane, side] = e.flags & 512 ? FAST : [LANE_W + BESIDE, SHOULDER[e.cls]];
   return n ? Math.min(n, MOST) * lane + side : 0;
 }
 /** Writes those widths into tile T (its `way`, and the ways of its road graph `core`, so that the drawing and the traffic agree), once; T without either stays as it is. */

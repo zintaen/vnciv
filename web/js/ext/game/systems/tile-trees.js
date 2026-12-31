@@ -1,6 +1,7 @@
 // The country layer's trees of a tile (z9 near; stream.js build; registry "tile"): cheap shapes, instanced in 1.6 km
 // cells; the kit's are for the diorama. pick / put serve tile-houses.js too.
 import { InstancedMesh, Matrix4, MeshLambertMaterial, CylinderGeometry, IcosahedronGeometry, Quaternion, Vector3 } from "../../../vendor/three/three.module.js";
+import { M_PER_UNIT } from "../country.js";
 import { merge } from "../world.js";
 import { masked } from "../detail/mask.js";
 import { MATTE } from "../look/shade.js";
@@ -10,13 +11,15 @@ export const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP =
 // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
 // (up to `cap` outside the square and the landmark sites, every n-th over the whole tile, picked in place: no copies, tiles stream while moving)
 export function pick(tile, st, src, house = false) {
-  const open = tile.open, skipHouse = tile.life?.skipHouse, zone = tile.life?.zone, cap = 9000;
-  const at = [], s = 5 * Math.max(1, Math.ceil(src.length / 5 / cap)); for (let i = 0; i + 4 < src.length && at.length < cap; i += s) if (open(src[i], src[i + 1]) && (house || tile.dry(src[i], src[i + 1])) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at;
+  const { open, life } = tile, cap = 9000;
+  const at = [], s = 5 * Math.max(1, Math.ceil(src.length / 5 / cap)); for (let i = 0; i + 4 < src.length && at.length < cap; i += s) if (open(src[i], src[i + 1]) && (house || tile.dry(src[i], src[i + 1])) && life?.plain(house, src, i) !== false) at.push(i); return at;
 }
-export function put(tile, st, geo0, src, at, f, grey = false) {
-  const { g, mats } = tile;
-  const cnt = at.length; if (!cnt) return;
-  const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); if (geo0 === st.treeG) m.defines = { ...m.defines, ...MATTE }; // (C14: none under a street tile)
+export function put(tile, st, geo0, src, all, f, grey = false) {
+  const to = new Map(); for (const j of all) { const q = tile.life?.plain(geo0 !== st.treeG, src, j) || tile; (to.get(q) || to.set(q, []).get(q)).push(j); }
+  for (const [q, at] of to) stand(tile, q, st, geo0, src, at, f, grey); // (what stands for a model whose pack is on its way has a group of its own: stream.js grow)
+}
+function stand(tile, { g, mats }, st, geo0, src, at, f, grey) {
+  const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); if (mats !== tile.mats) tile.mats.push(m); if (geo0 === st.treeG) m.defines = { ...m.defines, ...MATTE }; // (C14: none under a street tile)
   // (in 1.6 km cells, each its own mesh: the camera's frustum and far plane cull them; one mesh per 6.4 km tile was
   // drawn whole, past the haze too: ~1 M triangles of a desktop frame)
   const cells = new Map();
@@ -39,8 +42,9 @@ register("tile", {
     st.keep.add(st.treeG);
   },
   build(tile, st) {
-    const b = tile.b;
-    put(tile, st, st.treeG, b.trees, pick(tile, st, b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
+    const b = tile.b, { t } = tile, m = tile.side * M_PER_UNIT, own = (j) => { const c = t.cls[Math.min(t.G - 1, Math.floor((-b.trees[j + 1] / m) * t.G)) * t.G + Math.min(t.G - 1, Math.floor((b.trees[j] / m) * t.G))]; return c === 4 || c === 5 || c === 12; };
+    // (none where the slopes have their own canopy, tile-hills.js: until the kit's trees near the player were in, these stood in it as dark green lumps with flat faces, 60 m from the eye at Hạ Long)
+    put(tile, st, st.treeG, b.trees, pick(tile, st, b.trees).filter((j) => t.z !== 9 || !tile.wild || !own(j)), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
   },
   dispose(st) { st.treeG.dispose(); },
 });

@@ -1,9 +1,11 @@
 // node web/js/ext/game/physics/rooted.test.mjs: what the street tiles hold: a stall answers a push; a tree and a post stand
 // against a walk and a slow car, bend, break under a fast one, lie, and stand again as they were
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { Box3, Mesh, Object3D, PerspectiveCamera, Quaternion, Scene, Vector3 } from "../../../vendor/three/three.module.js";
 const web = new URL("../../../../", import.meta.url); if (!fs.existsSync(new URL("assets/game/jolt/jolt-physics.wasm", web))) { console.log("rooted: skipped (no wasm: tools/store.py pull --web)"); process.exit(0); }
+const CLOCK = +(process.env.CLOCK || 1), real = performance.now.bind(performance); performance.now = () => real() * CLOCK; // (a slow computer: it lays its ground in smaller slices, and a tree before a bus went 1.5 m up there)
 globalThis.document = { baseURI: web.href, documentElement: {} }; globalThis.fetch = async (u) => ({ json: async () => JSON.parse(fs.readFileSync(new URL(u))) });
 const { createStreetPhysics } = await import("./street.js"), { occupancy } = await import("../world/place.js");
 const occ = occupancy(), box = (w, h) => new Box3(new Vector3(-w / 2, 0, -w / 2), new Vector3(w / 2, h, w / 2)); let out = 0;
@@ -42,3 +44,4 @@ run(25); assert.equal(all().filter((b) => b.moved).length, 0, "up again"); asser
 { // its street tile leaves while it lies about: what was made for it goes too
   run(30); assert.equal(out, 0); P.struck({ kind: "stall", id: by("stall").id, p: [4, 0, 1], j: [by("stall").h.kg * 2.5, 0, 0], by: "hand" }); run(0.5); assert.equal(out, 1); F[0].alive = () => false; F.shift(); run(0.5); assert.equal(out, 0, "no mesh is left behind"); }
 P.dispose(); console.log(`rooted: ok (the tree keeps ${(keeps * 100).toFixed(0)} % of the car's speed going, leans ${lean.map((c) => Math.round(Math.acos(c) * 57.3)).join("°, ")}°)`);
+if (CLOCK === 1) for (const k of [5, 10]) execFileSync(process.execPath, [new URL(import.meta.url).pathname], { env: { ...process.env, CLOCK: k }, stdio: ["ignore", "ignore", "inherit"] });

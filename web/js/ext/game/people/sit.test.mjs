@@ -9,7 +9,7 @@ import { dress } from "./figure.js";
 import { Follow } from "./follow.js";
 import { kept } from "./keep.js";
 import { loadBase } from "./street.js";
-import { HOLDS, leave, sitBehind } from "./pillion.js";
+import { HOLDS, leave, PACE, sitBehind } from "./pillion.js";
 import { npcLayer } from "../pose.js";
 import { loadCatalogManifest, loadCatalogVehicle } from "../vehicles_catalog.js";
 
@@ -36,6 +36,7 @@ export function out(X, legs, over, deep = 0.06) {
 const skinned = (mesh) => { const P = mesh.geometry.attributes.position, X = new Float32Array(P.count * 3), v = new Vector3(); for (let i = 0; i < P.count; i++) mesh.applyBoneTransform(i, v.fromBufferAttribute(P, i)).applyMatrix4(mesh.matrixWorld).toArray(X, i * 3); return X; };
 const high = (X) => { let y = -9; for (let i = 1; i < X.length; i += 3) y = Math.max(y, X[i]); return y; };
 const area = (X, J, t) => { const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(X, J[t + k] * 3)); return b.sub(a).cross(c.sub(a)).length() * 5e3; };
+PACE.ms = 0; // (a hand is lifted off the cloth in steps by the clock: what is measured must not hang on this machine's speed)
 const base = await loadBase(file), street = async (s) => existsSync(at(`people/street-${s.id}.gz`)) && file(`street-${s.id}.gz`), hand = (A, i) => { let w = 0; for (let h = 0; h < 4; h++) if (/arm|hand|elbow|_\d_/.test(base.D.bones[A.skinIndex.array[i * 4 + h]][0])) w += A.skinWeight.array[i * 4 + h]; return w > 76; };
 let bike = null, front = null; if (existsSync(at("vehicles/veh-honda_sh.glb.gz"))) { await loadCatalogManifest(); await loadCatalogVehicle("honda_sh"); bike = vehicle("honda_sh"); front = character("man", { lod: 1 }); mount(front, bike, "seat"); front.layer = npcLayer(front, rig()); Object.assign(front.layer.st, { pose: "seat", dt: 0.3, living: { vehKind: "scooter", vehSteer: 0, vehSpeed: 8 } }); front.update(0.3); }
 /** c in a clip, or knocked down as pose.js lays people. */
@@ -60,10 +61,10 @@ for (const s of STREET) {
   const say = (x, far) => { const [q, a = q] = x.split(" ").at(-1).split("/").map(Number); if (a > (far ? 15 : 32) || (far && q > ({ m20: 23, w28: 17 }[s.id] || 14))) bad.push(`${s.id} ${far ? "far" : "near"} ${x}`); }; r.forEach((x) => say(x, true)); near.forEach((x) => say(x)); // (points and cm2: a crease of the lap at the hem; before the mend the rider had 15 to 20 points out by up to 57 mm. m20: the soldier's jacket ends above the lap; w28: the first row of the panel lies under the hem, the waistband there)
 }
 assert.deepEqual(bad, [], "trousers through the shirt, or another height"); console.log("sit: ok");
-{ // eight ride past: the six nearest get the whole figure, the one out of the picture and the far one do not (chars.js SEATS)
+{ // eight ride past, all the same man (five get other faces, read one by one: other.js): the six nearest get the whole figure, the one out of the picture and the far one do not (chars.js SEATS)
   const { Crowd } = await import("../chars.js"), { Scene } = await import("../../../vendor/three/three.module.js"), scene = new Scene(), crowd = new Crowd(scene, { near: 4, nearR: 20, farR: 60, shadows: false, impostors: false });
   const all = Array.from({ length: 9 }, (_, i) => { const c = character("man", { lod: 1 }); c.play("ride", 0); c.update(0); scene.add(c.object); return { c, char: "man", clip: "ride", paints: c.pa, phase: 0, x: 0, y: 1, z: i === 8 ? 12 : 2 + i * 0.5 }; }); crowd.sees = (h) => h !== all[0];
-  for (let k = 0; k < 40 && !all.some((h) => h.c.follow); k++) { crowd.riders.push(...all); crowd.update(1 / 60, { x: 0, y: 1, z: 0 }, { x: 0, z: 0 }); await new Promise((ok) => setTimeout(ok, 50)); }
+  for (let k = 0; k < 400 && all.filter((h) => h.c.follow).length < 6; k++) { crowd.riders.push(...all); crowd.update(1 / 60, { x: 0, y: 1, z: 0 }, { x: 0, z: 0 }); await new Promise((ok) => setTimeout(ok, 50)); }
   const full = all.map((h, i) => (h.c.follow && !h.c.follow.off ? i : -1)).filter((i) => i >= 0); assert.deepEqual(full, [1, 2, 3, 4, 5, 6]);
 }
 console.log("riders: ok");

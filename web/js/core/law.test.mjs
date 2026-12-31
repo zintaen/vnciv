@@ -32,6 +32,9 @@ const bind = (...signs) => { const G = g(), r = bindLaw(G, lawRows(signs, table)
   const G = bind(sign(-390, [["P.104", null]])), a = at(G, -200), d = a.east;
   assert.equal(mayEnter(a.e, d, "scooter", 9), false); assert.equal(mayEnter(a.e, d, "sedan", 9), true); assert.equal(mayEnter(a.e, -d, "scooter", 9), true);
 }
+{ // a low bridge ahead, P.117 with its height as the road heights give it: what is taller stays out both ways it is signed, a car and a motorbike go on
+  const G = bind(sign(-390, [["P.117", "2,9"]])), a = at(G, -200), d = a.east; for (const [k, ok] of [["sedan", true], ["scooter", true], ["boxtruck", false], ["container", false], ["bus", false], ["coach", false]]) assert.equal(mayEnter(a.e, d, k, 9), ok, k);
+}
 { // the hours on the plate below
   const G = bind(sign(-390, [["P.103a", null], ["S.508a", "6:00-9:00"]])), a = at(G, -200), d = a.east;
   assert.equal(mayEnter(a.e, d, "sedan", 8), false); assert.equal(mayEnter(a.e, d, "sedan", 12), true);
@@ -55,9 +58,13 @@ assert.equal(vnHour(1798160400), 8);
 const N = law.numbers;
 assert.deepEqual([LIMITS.urban, LIMITS.expressway], [N.speed.urban, N.speed.expressway.max]);
 for (const k of ["car", "bus", "bike"]) assert.deepEqual([LIMITS.rural[k].dual, LIMITS.rural[k].single], N.speed.rural[k]);
-for (const [k, m] of N.gap) assert.equal(safeGap(k / KMH), m);
+for (const [k, m] of [[60, 35], [80, 55], [100, 70], [120, 100]]) assert.equal(safeGap(k / KMH), m);
 for (let k = 65; k <= 120; k += 5) for (let ahead = 30; ahead < k; ahead += 10) for (const c of [100, 80, 60]) if (c < k && c > ahead) { // from the gap it asks for, a driver who eases off at 1.2 m/s² is down at each lesser speed before that one's distance
   let v = k / KMH, gap = easyGap(v, ahead / KMH) + 0.5; while (v > c / KMH) { gap -= (v - ahead / KMH) * 0.1; v -= 0.12; } assert.ok(gap >= safeGap(v) - 1, `${k} behind ${ahead}: ${gap.toFixed(1)} m at ${(v * KMH).toFixed(0)}`);
 }
 const ids = new Set(law.sources.map((s) => s.id)); for (const r of law.rules) for (const s of r.src || []) assert.ok(ids.has(s.split(":")[0]), `${r.id}: ${JSON.stringify(s)}`);
+{ // the limits out of town are those of the law table, kind by kind
+  const { LIMITS } = await import("./graph.js"), { readFileSync } = await import("node:fs"), T = JSON.parse(readFileSync(new URL("../../data/law/traffic.json", import.meta.url), "utf8")).numbers.speed.rural;
+  for (const k of ["car", "heavy", "bus", "bike"]) assert.deepEqual([LIMITS.rural[k].dual, LIMITS.rural[k].single], T[k], k);
+}
 console.log("core/law ok");

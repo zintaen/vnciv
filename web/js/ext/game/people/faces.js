@@ -31,6 +31,15 @@ export const SCANNED = [
 const T = "trousers", soft = { line: -8, flush: 0.4 }, brow = { thick: 1.1, up: -1.5 }, [A, B, C] = SCANNED.map((s) => s.face);
 /** One of the sixteen's differences (k of them), alone or on one of the scanned faces: no two persons of the street have the same face. */
 const like = (id, k = 1, base = {}, look = []) => { const f = { ...base }; ["corners", "eyeopen", "eyetilt"].forEach((n, i) => (f[n] = (f[n] || 0) + (look[i] || 0))); /* (how one looks at rest: mouth, lids, eyes) */ for (const [n, v] of Object.entries(FACES.find((s) => s.id === id).face)) f[n] = +((f[n] || 0) + v * k).toFixed(3); return f; };
+/** How a face lies when nothing is on its mind. Everybody had the same half smile (the mean head's own mouth turned up); these eight are set over a person's own form.
+    corners: the mouth's as a whole (0.35: level); the others are added; open: mm the eyes stand wider; brow: skin.js and hair.js. */
+export const RESTS = {
+  calm: { corners: 0.25 }, kind: { corners: 0.8, cheekup: 0.3, open: -0.3 }, stern: { corners: 0.05, browup: -0.4, browtilt: -0.25, lipup: -0.15, open: -0.4, brow: { up: -0.8, tilt: 0.12 } }, tired: { corners: 0.1, bag: 0.35, open: -1.1, brow: { tilt: -0.12 } },
+  firm: { corners: 0.2, lipup: -0.35, liplow: -0.35, mouthwide: 0.3, chinout: 0.1, brow: { up: -0.4 } }, bright: { corners: 0.55, browup: 0.4, open: 0.6, brow: { up: 1 } }, uneasy: { corners: 0.05, browtilt: 0.25, browup: 0.15, mouthwide: -0.25, brow: { up: 0.4, tilt: -0.25 } }, heavy: { corners: 0.12, liplow: 0.3, liptall: 0.15, cheekup: -0.3, open: -0.5 },
+};
+const MOUTH = 0.3; // (the mean head's own corners, tools/people/face.py)
+/** The person with one of these faces at rest. */
+const rested = (s, kind) => { const { brow: b, open, corners, ...f } = RESTS[kind], face = { ...s.face, corners: +(corners - MOUTH + 0.2 * (s.face?.corners || 0)).toFixed(3) }, look = { ...s.look }; for (const [k, v] of Object.entries(f)) face[k] = +((face[k] || 0) + v).toFixed(3); if (b) { look.brow = { ...look.brow }; for (const k in b) look.brow[k] = (look.brow[k] || 0) + b[k]; } return { ...s, rest: kind, open: open || 0, face, look }; };
 export const STREET = [
   { id: "w23", as: ["woman"], sex: "f", age: 23, height: 158, hair: "tail", wear: [T, "tee"], face: like("f6", 0.6, B, [0.4, 0.1, 0.3]), look: { ...soft, brow, tone: "#a48673", seed: 0.11 } },
   { id: "w34", as: ["office_f", "teacher_f", "bank_staff"], sex: "f", age: 34, height: 155, build: 0.35, hair: "bob", wear: [T, "shirt"], face: like("f1", 0.7, A, [0.7, 0.1, 0.4]), look: { ...soft, brow, tone: "#9f8270", seed: 0.23 } },
@@ -77,7 +86,14 @@ export const STREET = [
   { id: "w35", as: ["cham_f"], sex: "f", age: 35, height: 156, feet: "sandals", hair: "tail_low", khan: "cham", wear: ["cham"], own: ["#8c2638", "#e9e4da"], face: like("f6", 0.8, A, [0.5, -0.3, 0.2]), look: { ...soft, brow, tone: "#af8f7b", seed: 0.91 } },
   { id: "m40", as: ["hmong_m"], cut: "wide", sex: "m", age: 40, height: 163, hair: "crop", wear: [T, "hmongm"], own: ["#1b1c26", "#1b1c26"], face: like("m3", 0.8, {}, [0.4, -0.1, 0.3]), look: { tone: "#d0ac94", seed: 0.96 } },
   { id: "m51", as: ["dao_m"], cut: "wide", sex: "m", age: 51, height: 162, build: -0.1, hair: "crop", khan: "daom", wear: [T, "daom"], own: ["#1b1c26", "#1b1c26"], face: like("m7", 0.4, {}, [0.1, 0.2, 0.2]), look: { tone: "#a48673", seed: 0.07 } },
-];
+].map((s, i) => rested(s, s.rest || Object.keys(RESTS)[(i * 3) % 8]));
+/** Faces with no figure of their own, for the bodies there are too few persons of: whoever meets their like near by wears another's (other.js). */
+export const HEADS = [
+  { id: "h1", sex: "f", age: 9, height: 132, hair: "bob", face: like("f1", 0.6), look: { tone: "#c19e86", seed: 0.12 } }, { id: "h2", sex: "m", age: 11, height: 136, hair: "fringe", face: like("m2", 0.7), look: { tone: "#c19e86", seed: 0.24 } },
+  { id: "h3", sex: "f", age: 10, height: 134, hair: "pixie", face: like("f5", 0.7), look: { tone: "#c19e86", seed: 0.38 } }, { id: "h4", sex: "m", age: 9, height: 132, hair: "crop", face: like("m8", 0.7), look: { tone: "#c19e86", seed: 0.44 } }, { id: "h5", sex: "f", age: 11, height: 136, hair: "bun", face: like("f3", 0.7), look: { tone: "#c19e86", seed: 0.58 } },
+  { id: "h6", sex: "f", age: 66, height: 151, hair: "bun", cut: "wide", face: like("f4", 0.8), look: { tone: "#c19e86", seed: 0.62 } }, { id: "h7", sex: "f", age: 74, height: 150, hair: "pixie", cut: "wide", face: like("f1", 0.8), look: { tone: "#c19e86", seed: 0.68 } },
+  { id: "h8", sex: "m", age: 70, height: 162, hair: "crop", cut: "wide", face: like("m1", 0.8), look: { tone: "#c19e86", seed: 0.74 } }, { id: "h9", sex: "m", age: 74, height: 161, hair: "back", cut: "wide", face: like("m4", 0.8), look: { tone: "#c19e86", seed: 0.82 } },
+].map((s, i) => rested({ ...s, wear: [T, "tee"] }, Object.keys(RESTS)[(i * 3 + 1) % 8]));
 // The player: two bodies in three builds (LOOK.build), every garment of LOOK.outfit and every style of LOOK.hair (logic.js), kept in pieces
 // (tools/people/player.js): pl-SEXBUILD-GARMENT, its head pl-SEXBUILD and its hair pl-SEXBUILD-STYLE, put together by player.js.
 export const BUILDS = [-0.15, 0.2, 0.55], TOPS = { m: ["aodai", "baba", "tee", "uniform", "jacket", "coat", "police"], f: ["aodai", "baba", "tee", "aodai", "jacket", "coat", "police"] };

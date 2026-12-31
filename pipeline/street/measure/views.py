@@ -1,12 +1,16 @@
 """Pictures with a ruler in them, for places and heights read by eye. Frame of the data file: a metres along, o metres left of the axis.
 views.py ground OUT.jpg A0 A1 O0 O1 [M_PER_PX]     the ground from straight above (0.02 m a pixel), each spot from the nearest round photo: kerbs, crossings,
                                                    covers, the mouth of a side street. Also past both ends of the axis: a T is measured from its mouth.
+views.py side OUT.jpg A0 A1 O...          one side seen straight across: a runs to the right, height upwards, each metre from the round photo right before it, so a trunk
+                                                   or a post stands at its true a. One strip for each O (metres left of the axis): what stands on that plane is unbroken and
+                                                   its heights are true. For planted rows, where the finder misses half the trees.
 views.py fronts OUT.jpg SIDE,A[,O] ...             the house nearest A with a line every metre of height on its front line, from the two round photos that see
                                                    its top best. O: another plane. A wall behind a balcony stands further back than the front line and reads too low
                                                    there: give the O of that wall.
 views.py marks OUT.jpg O HEIGHT FOV A0 A1 PHOTO .. a red post every metre on the plane O; PHOTO is a part of its id, or DAY@A: the photo of that day nearest A.
                                                    A thing stands where its foot meets the same post in photos from both sides; one photo is not enough."""
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -88,6 +92,35 @@ def ground(out, a0, a1, o0, o1, px=.02):
     print(out, g.shape[1::-1], f"{(best >= 0).mean():.0%} seen; along {a0:g} to {a1:g}, left is up")
 
 
+def side(out, a0, a1, *planes, px=1 / 42, top=11.):
+    a0, a1, R = float(a0), float(a1), []
+    A, Z = np.arange(a0, a1, px), np.arange(top, -.6, -px)
+    C = [where(c)[0] for c in CAMS]
+    near = np.array([min(range(len(C)), key=lambda i: abs(C[i] - a)) for a in np.arange(a0, a1 + .5, .25)])[(np.arange(len(A)) * px / .25).astype(int)]
+    for o in map(float, planes):
+        X = np.array([world(a, o) for a in np.arange(a0, a1 + .5, .5)])
+        X = np.stack([np.interp(A, np.arange(a0, a1 + .5, .5), X[:, i]) for i in range(3)], 1)
+        g = np.zeros((len(Z), len(A), 3), np.uint8)
+        for i in set(near):
+            k = near == i
+            q = np.broadcast_to(X[k], (len(Z), k.sum(), 3)).copy()
+            q[..., 2] += Z[:, None]
+            x, y, _ = CAMS[i].px(q.reshape(-1, 3))
+            g[:, k] = bil(photo(CAMS[i].name), x[:, None], y[:, None], True).reshape(len(Z), -1, 3)
+        im = Image.fromarray(g)
+        d = ImageDraw.Draw(im)
+        for a in range(math.ceil(a0), int(a1) + 1):
+            x = (a - a0) / px
+            d.line([x, 0, x, 8 if a % 5 else im.height], fill="yellow")
+            a % 5 or say(d, x + 3, 2, str(a))
+        for z in range(0, int(top), 2):
+            d.line([0, (top - z) / px, 14, (top - z) / px], fill="lime", width=3)
+            say(d, 16, (top - z) / px - 10, str(z), "lime")
+        say(d, 60, im.height - 26, f"o {o:g}", "cyan")
+        R.append(im)
+    sheet(R, out, 1)
+
+
 def fronts(out, *Q):
     D, I = json.load(open("street.json")), []
     for q in Q:
@@ -137,5 +170,5 @@ def marks(out, o, h, fov, a0, a1, *W):
 
 
 if __name__ == "__main__":
-    f = dict(ground=ground, fronts=fronts, marks=marks).get(sys.argv[1] if len(sys.argv) > 3 else "")
+    f = dict(ground=ground, side=side, fronts=fronts, marks=marks).get(sys.argv[1] if len(sys.argv) > 3 else "")
     f(*sys.argv[2:]) if f else sys.exit(__doc__)

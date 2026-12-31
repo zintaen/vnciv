@@ -78,6 +78,19 @@ def F_card(A, base, up, side, cell, col, nrm=None, tint=0, fl=(0.15, 1.0), rough
     A.add((V, [(0, 1, 2, 3)]), col, tint=tint, uv=UV, flutter=[fl[0], fl[0], fl[1], fl[1]], nrm=[n] * 4, rough=r)
 
 
+def F_shade(col, h_rel, tint=0):
+    """A leaf mass's colour by its height in the crown (h_rel -1 .. 1): lighter and warmer towards the top."""
+    if not tint and isinstance(col, str) and col.startswith("#") and len(col) == 7:
+        gain = 1.0 + 0.10 * h_rel
+        warm = 0.03 * h_rel
+        r, g, b = (int(col[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+        rr = max(0, min(255, round(255 * r * (gain + warm))))
+        gg = max(0, min(255, round(255 * g * (gain + warm * 0.4))))
+        bb = max(0, min(255, round(255 * b * (gain - warm))))
+        return f"#{rr:02x}{gg:02x}{bb:02x}"
+    return col
+
+
 def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=3, aspect=1.0, tilt=0.35, vol=False, rough=None):
     """n crossed cards centred on p, leaning out of the crown (out 0 = upright, 1 = along the outward direction); vol:
     any orientation around the crown volume (only a lean outward and up), so the crown reads as a mass, not a fan."""
@@ -89,21 +102,36 @@ def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=3, aspect=1.0
     a = rnd.uniform(0, 6.283)
     s1 = F_n(F_x(d, (sin(a), 0.3, cos(a))))  # noqa: F821
     nrm = F_n(F_v(o, F_UP, 0.72))
-    c_out = col
     h_rel = max(-1.0, min(1.0, (p[1] - centre[1]) * 0.35))
-    if not tint and isinstance(col, str) and col.startswith("#") and len(col) == 7:
-        gain = 1.0 + 0.10 * h_rel
-        warm = 0.03 * h_rel
-        r, g, b = (int(col[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
-        rr = max(0, min(255, round(255 * r * (gain + warm))))
-        gg = max(0, min(255, round(255 * g * (gain + warm * 0.4))))
-        bb = max(0, min(255, round(255 * b * (gain - warm))))
-        c_out = f"#{rr:02x}{gg:02x}{bb:02x}"
+    c_out = F_shade(col, h_rel, tint)
     r_base = (0.42 if (tint == 1 and cell in ("feathery", "broad_small")) else F_CELL_ROUGH.get(cell, 0.50)) if rough is None else rough
     r_val = max(0.28, min(0.88, r_base - 0.03 * h_rel))
     for k in range(n):
         s = s1 if k == 0 else F_n(F_x(d, s1)) if k == 1 else F_n(F_v(s1, F_x(d, s1)))
         F_card(A, F_v(p, d, -size * 0.5 * aspect), F_s(d, size * aspect), F_s(s, size * 0.5), cell, c_out, nrm, tint, rough=r_val)
+
+
+def F_sprays(A, rnd, p, size, cell, col, centre, n=4, droop=0.75, rough=None, tint=0):
+    """n leafy twig ends round p, each a card bent over half way: the leaves rise from the twig and hang at their tips, on all sides,
+    each at its own slope. (Two big flat crossed cards, seen from the foot of the tree, were two boards at a slant.)"""
+    o = F_n((p[0] - centre[0], 0.0, p[2] - centre[2])) if abs(p[0] - centre[0]) + abs(p[2] - centre[2]) > 0.05 else (0.0, 0.0, 0.0)
+    r = F_CELL_ROUGH.get(cell, 0.50) if rough is None else rough
+    col, up = F_shade(col, max(-1.0, min(1.0, (p[1] - centre[1]) * 0.35)), tint), F_n(F_v(F_n(F_v(p, centre, -1)), F_UP, 0.72))
+    a0 = rnd.uniform(0, 6.283)
+    F_twig(A, p, 0.35 * size)
+    for k in range(n):
+        a, z = a0 + 6.283 * k / n + rnd.uniform(-0.3, 0.3), size * rnd.uniform(0.85, 1.15)
+        h = F_n(F_v((F_sin(a), 0.0, F_cos(a)), o, 0.45))
+        tall = k % 2  # (every second one climbs: all of them spread sideways, a crown seen from the street was a stack of thin layers)
+        d1 = F_n(F_v(h, F_UP, rnd.uniform(1.3, 2.4) if tall else rnd.uniform(0.5, 1.2)))
+        d2 = F_n(F_v(h, F_UP, rnd.uniform(0.2, 0.9) if tall else rnd.uniform(-droop, -0.1)))
+        s = F_n(F_v(F_x(h, F_UP), F_UP, rnd.uniform(-0.6, 0.6)))
+        b = F_v(F_v(p, h, -0.12 * z), F_UP, -0.3 * z * tall)
+        m = F_v(b, d1, 0.55 * z)
+        V = [q for c in (b, m, F_v(m, d2, 0.5 * z)) for q in (F_v(c, s, -0.5 * z), F_v(c, s, 0.5 * z))]
+        UV = [F_uv(cell, u, v) for v in (1.0, 0.48, 0.0) for u in (0.0, 1.0)]
+        N = [F_n(F_v(up, h, e)) for e in (-0.1, 0.05, 0.25) for _ in (0, 1)]
+        A.add((V, [(0, 1, 3, 2), (2, 3, 5, 4)]), col, tint=tint, uv=UV, flutter=[0.15, 0.15, 0.5, 0.5, 1.0, 1.0], nrm=N, rough=r)
 
 
 def F_add_bark(A, part, col, bark="smooth", m=None, tint=0, flat=False, rough=None):
@@ -164,6 +192,35 @@ def F_frangipani(A, rnd, p, size):
 def F_limb(A, pts, r0, r1, col=F_BARK, seg=5, bark="smooth"):
     n = len(pts)
     F_add_bark(A, sweep(pts, [r0 + (r1 - r0) * i / (n - 1) for i in range(n)], seg), col, bark=bark)  # noqa: F821
+    F_wood(A, pts, r0, r1, col, bark)
+
+
+def F_wood(A, pts, r0, r1, col, bark):
+    """Remember where a limb runs (every 0.15 m: its middle and radius), for the twigs that leave it (F_twig)."""
+    A.limbs, n = getattr(A, "limbs", []), len(pts) - 1
+    for i in range(n):
+        d = F_v(pts[i + 1], pts[i], -1)
+        k = max(1, round(F_sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2) / 0.15))
+        A.limbs += [(F_v(pts[i], d, j / k), r0 + (r1 - r0) * (i + j / k) / n, col, bark) for j in range(k + (i == n - 1))]
+
+
+def F_twig(A, p, reach=0.4):
+    """A tuft of leaves at p grows on something: a thin twig to it from the nearest limb (or twig), where that is farther than `reach` m,
+    the share its own leaves hide. (Tufts strewn through the crown hung up to 3 m from any wood, loose in the air.)"""
+    if not getattr(A, "limbs", None):
+        return
+    q, r, col, bark = min(A.limbs, key=lambda w: (w[0][0] - p[0]) ** 2 + (w[0][1] - p[1]) ** 2 + (w[0][2] - p[2]) ** 2)
+    d = F_v(p, q, -1)
+    L = F_sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2)
+    if L > reach:
+        r = min(r * 0.8, 0.008 + 0.007 * L)
+        tip, t = F_v(q, d, 0.96), max(range(3), key=lambda k: -abs(d[k]))  # (a spike of 4 triangles: its point is among the leaves)
+        u = F_x(d, [float(k == t) for k in range(3)])
+        u = F_n(u)
+        w = F_x(F_n(d), u)
+        ring = [tuple(q[k] + r * (u[k] * F_cos(2.0944 * i) + w[k] * F_sin(2.0944 * i)) for k in range(3)) for i in range(3)]
+        F_add_bark(A, (ring + [tuple(tip)], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (2, 1, 0)]), col, bark=bark)
+        F_wood(A, [q, F_v(q, d, 0.5)], r, 0.5 * r, col, bark)  # (its thin half carries nothing)
 
 
 # Organic branching helpers (Murray/pipe-model radius tapering, curved multi-segment limbs,
@@ -279,7 +336,7 @@ def F_shell(rnd, crown, inner=0.55, below=0.6):
 
 
 def F_broadleaf(A, rnd, trunk, fork, crown, nlimb, nclump, size, cell, cols, bark=F_BARK, tint=0, inner=0.55, out=0.5,
-              limb_r=0.14, cards=2, vol=False, bark_kind="smooth"):
+              limb_r=0.14, cards=2, vol=False, bark_kind="smooth", leafy=0):
     """A trunk (pts, radii) forking at `fork` into curved multi-order limbs and twigs, with nclump leaf clumps
     over the crown (vol: through the whole crown volume at any orientation, F_clump)."""
     F_add_bark(A, sweep(trunk[0], trunk[1], 8), bark, bark=bark_kind)  # noqa: F821
@@ -297,7 +354,12 @@ def F_broadleaf(A, rnd, trunk, fork, crown, nlimb, nclump, size, cell, cols, bar
         )
     c = (cx, cy, cz)
     for _ in range(nclump):
-        F_clump(A, rnd, F_shell(rnd, crown, 0.2 if vol else inner, 0.85 if vol else 0.6), size * rnd.uniform(0.8, 1.2), cell,
+        if leafy:  # (bent sprays, as F_street's)
+            F_sprays(A, rnd, F_shell(rnd, crown, 0.2, 0.85), leafy * size * rnd.uniform(0.85, 1.1), cell, "#ffffff" if tint else rnd.choice(cols), c, n=3, tint=tint)
+            continue
+        p = F_shell(rnd, crown, 0.2 if vol else inner, 0.85 if vol else 0.6)
+        F_twig(A, p, 0.3 * size)
+        F_clump(A, rnd, p, size * rnd.uniform(0.8, 1.2), cell,
                 "#ffffff" if tint else rnd.choice(cols), c, tint, out, cards, vol=vol)
 
 
@@ -356,8 +418,11 @@ def F_coconut(A, seed, H, r, lean, fronds, L, nuts=11, dead=2):
         F_frond_v(A, F_v(top, (0, -0.2, 0)), 0.8 + 2.8 * k, 2.4, 1.6, 0.42, "#a08a5a", -0.4, fold=0.6)
     for i in range(nuts):
         a = i * 0.58
-        A.add(sphere(0.135, 7, 5), "#7a9a3a" if i % 3 else "#b0892f",
-              M(top[0] + sin(a) * 0.42, top[1] - 0.42 - 0.14 * (i % 3), top[2] + cos(a) * 0.42, 0, 0, 0, 1, 1.15, 1), rough=0.45)  # noqa: F821
+        out, y = 0.8 * r + 0.06, top[1] - 0.4 - 0.21 * (i % 3)  # (the bunch lies against the stem, where it is at that height: hung 0.4 m from it, each nut stood in the air)
+        j = max(k for k in range(9) if pts[k][1] <= y)
+        c = F_v(pts[j], F_v(pts[j + 1], pts[j], -1), (y - pts[j][1]) / (pts[j + 1][1] - pts[j][1]))
+        A.add(sphere(0.125, 7, 5), "#7a9a3a" if i % 3 else "#b0892f",
+              M(c[0] + sin(a) * out, y, c[2] + cos(a) * out, 0, 0, 0, 1, 1.15, 1), rough=0.45)  # noqa: F821
 
 
 # Palms and the highland's, the delta's and the dry forest's trees where a street has them. Heights: the species' own ranges as the notes give them; the
@@ -463,24 +528,24 @@ def F_bang(A, seed, r, tiers):
     rnd = F_random.Random(seed)
     bark, H = "#8c8071", tiers[-1][0]
     F_trunk(A, [(0, 0, 0), (0.06, 0.24 * H, -0.02), (-0.02, 0.48 * H, 0.06), (0.02, 0.76 * H, 0.02), (0, H + 0.05, 0)],
-            [r * q for q in (1.06, 0.88, 0.74, 0.47, 0.14)], bark, seg=15, bark="fissured", roots=5, flare=1.35, h=0.7, sharp=1.6)
+            [r * q for q in (1.06, 0.88, 0.74, 0.47, 0.3)], bark, seg=15, bark="fissured", roots=5, flare=1.35, h=0.7, sharp=1.6)
     leaf_cols = ["#5f9a45", "#6aa64c", "#558f3e", "#68a24a"]
     for t_idx, (y, R, count, forks, sub_tip) in enumerate(tiers):
         # Golden-angle stagger across tiers prevents aligned 5-arm starfish spokes
         tier_off = t_idx * 2.39996
         for i in range(count):
             a = 6.283 * i / count + tier_off + rnd.uniform(-0.16, 0.16)
-            p0 = (0.02 * F_sin(a), y - 0.28, 0.02 * F_cos(a))
+            p0 = (-0.04 * F_sin(a), y - 0.28, -0.04 * F_cos(a))  # (from the far side of the stem's axis: through it at every level)
             q = R * rnd.uniform(0.86, 1.1)
             p1 = (F_sin(a) * q, y + 0.22 + rnd.uniform(-0.08, 0.12), F_cos(a) * q)
             tips = F_branch_node(A, rnd, p0, p1, 0.11 * R / 4.0 + 0.032, 0.024, col=bark, order=1, max_order=3, arch=-R * 0.05, lift=0.22 + R * 0.03,
                                  bend=rnd.uniform(-0.18, 0.18), forks=forks, seg=4 if R > 1.5 else 3, tip_fork=True, sub_tip_fork=sub_tip, bark="fissured")
             centre = (0, y - 1.3, 0)
             for tip_p, _ in tips:
-                F_clump(A, rnd, F_v(tip_p, (0, 0.08, 0)), rnd.uniform(1.45, 1.90), "broad_large", rnd.choice(leaf_cols), centre, out=0.85, tilt=0.25, n=2)
+                F_sprays(A, rnd, F_v(tip_p, (0, 0.05, 0)), rnd.uniform(0.95, 1.2), "broad_large", rnd.choice(leaf_cols), centre, n=3)
             if R > 2.2:  # (a pad half way along: the storey reads whole from below and from the side)
                 mid_p = (p1[0] * 0.56 + rnd.uniform(-0.25, 0.25), y + 0.22, p1[2] * 0.56 + rnd.uniform(-0.25, 0.25))
-                F_clump(A, rnd, mid_p, rnd.uniform(1.35, 1.75), "broad_large", rnd.choice(leaf_cols), centre, out=0.85, tilt=0.25, n=2)
+                F_sprays(A, rnd, mid_p, rnd.uniform(0.95, 1.15), "broad_large", rnd.choice(leaf_cols), centre, n=3)
 
 
 @replace("tree_bang", "trees", note="cây bàng (Terminalia catappa), a street's grown tree: storeys of level boughs from ~5.4 m, 1-2 m apart, with layered "
@@ -499,13 +564,14 @@ def tree_bang_s3(A):
     F_bang(A, 13, 0.11, [(4.7, 2.2, 5, 1, True), (6.0, 1.8, 4, 1, True), (7.1, 1.2, 4, 1, False), (7.8, 0.6, 3, 1, False)])
 
 
-def F_street(A, seed, H, r, fork, crown, boughs, clumps, size, cell, cols, bark, kind="smooth", lead=1.0, flare=1.26, tint=0, puff=0.7, forks=2):
+def F_street(A, seed, H, r, fork, crown, boughs, clumps, size, cell, cols, bark, kind="smooth", lead=1.0, flare=1.26, tint=0, puff=0.7, forks=2, leafy=0.8, droop=0.75):
     """A tree as it stands in a street, any species: a stem that hardly swells at the ground (no forest buttress: the radius half a metre up
     at most 1.25 x that at 1.3 m, tools/tree_feet.py), no bough under what a street keeps clear (assets.js clearStem: 4.5 m, of a small
     tree 55 % of its height), boughs that carry their leaves in masses with sky between them.
     H: height, r: radius at 1.3 m, fork: the lowest bough's height, crown: (half width, height of its middle, half height),
     lead: how far up the crown the stem goes on (1: to the top, as a dầu or a sao; near 0: it parts at the fork, as a phượng), puff: how
-    thick a mass of leaves is for its width (an umbrella's are flat)."""
+    thick a mass of leaves is for its width (an umbrella's are flat), leafy: a spray's size for `size` (0.8: a mass as dense as two crossed cards of
+    `size`; less: an airy crown, sky between its leaves), droop: how far its tips hang."""
     rnd = F_random.Random(seed)
     R, cy, ry = crown
     lean = [(q * rnd.uniform(-1, 1), q * rnd.uniform(-1, 1)) for q in (0.04, 0.09, 0.12, 0.12, 0.12)]  # (nearly straight where one walks by)
@@ -538,8 +604,8 @@ def F_street(A, seed, H, r, fork, crown, boughs, clumps, size, cell, cols, bark,
     for i in range(clumps):  # the leaves sit in masses at the boughs' ends, sky between them
         p = tips[i % len(tips)][0]
         m = 1.25 if H > 10 else 0.95
-        F_clump(A, rnd, F_shell(rnd, (p[0] * 0.94, p[1] + 0.35 * puff / 0.7, p[2] * 0.94, m, m * puff * 0.8, m), 0.1, 0.95), size * rnd.uniform(0.75, 1.15), cell,
-                "#ffffff" if tint else rnd.choice(cols), c, tint, 0.5, 2, vol=puff >= 0.5, tilt=0.3)
+        F_sprays(A, rnd, F_shell(rnd, (p[0] * 0.94, p[1] + 0.35 * puff / 0.7, p[2] * 0.94, m, m * puff * 0.8, m), 0.1, 0.95), leafy * size * rnd.uniform(0.85, 1.05), cell,
+                 "#ffffff" if tint else rnd.choice(cols), c, n=3, droop=droop, tint=tint)
     return rnd
 
 
@@ -568,7 +634,7 @@ def tree_dau_s3(A):
     F_street(A, 29, 18.0, 0.27, 8.2, (3.6, 12.3, 5.3), 11, 100, 1.6, "broad_large", F_DAU, "#c4bbad")
 
 
-F_PHUONG = dict(cell="feathery", cols=None, bark="#ab9f90", lead=0.22, tint=1, puff=0.32, forks=3)  # (a few great limbs, each parting again: not a broom)
+F_PHUONG = dict(cell="feathery", cols=None, bark="#ab9f90", lead=0.22, tint=1, puff=0.32, forks=3, leafy=0.72, droop=0.35)  # (a few great limbs, each parting again: not a broom)
 
 
 @replace("tree_phuong", "trees5", note="phượng vĩ (Delonix regia), a street's grown tree: a stem that parts at ~5 m into long level boughs, a flat umbrella "
@@ -742,7 +808,7 @@ def tree_sau_s3(A):
     F_street(A, 102, 12.0, 0.19, 5.4, (3.4, 8.7, 3.1), 9, 115, 1.5, **F_SAU)
 
 
-F_ME = dict(cell="feathery", cols=["#6a9444", "#5f8a3e", "#78a04e", "#668f40"], bark="#857766", kind="fissured", lead=0.3, puff=0.7)
+F_ME = dict(cell="feathery", cols=["#6a9444", "#5f8a3e", "#78a04e", "#668f40"], bark="#857766", kind="fissured", lead=0.3, puff=0.7, leafy=0.72)
 
 
 @replace("tree_me", "trees6", note="me (Tamarindus indica), a street's grown tree: a stem that parts at ~5 m, a rounded crown of fine feathery light-green "
@@ -790,6 +856,7 @@ def F_eucalyptus(A, rnd, x=0.0, z=0.0, h=22.0):
                     rnd.choice(cols), c, out=0.75, n=2, aspect=1.35, tilt=0.45)
     for _ in range(36):
         p = F_shell(rnd, (c[0], c[1], c[2], 3.8, 2.8, 3.8), 0.45, 0.65)
+        F_twig(A, p, 0.5)
         F_clump(A, rnd, p, rnd.uniform(1.4, 1.9), "broad_small", rnd.choice(cols), c, out=0.75, n=2, aspect=1.3, tilt=0.45)
 
 
@@ -855,7 +922,7 @@ def tree_su(A):
         bough((-0.02, 1.42, 0.02), 6.283 * i / 4 + rnd.uniform(-0.25, 0.25), rnd.uniform(1.0, 1.25), rnd.uniform(1.0, 1.35), 0.125, 1)
 
 
-F_BL = dict(cell="broad_glossy", cols=["#4f8a3c", "#5c9845", "#47803a", "#558f3e"], bark="#c0b09a", lead=0.45, puff=0.8)
+F_BL = dict(cell="broad_glossy", cols=["#4f8a3c", "#5c9845", "#47803a", "#558f3e"], bark="#c0b09a", lead=0.45, puff=0.8, leafy=0.72)
 
 
 def F_panicles(A, rnd, n, crown, size=1.0):
@@ -863,6 +930,7 @@ def F_panicles(A, rnd, n, crown, size=1.0):
     R, cy, ry = crown
     for _ in range(n):
         p = F_shell(rnd, (0, cy + 0.2, 0, R * 0.95, ry * 0.95, R * 0.95), 0.78, 0.35)
+        F_twig(A, p, 0.2)
         F_clump(A, rnd, F_v(p, (0, 0.35, 0)), size * rnd.uniform(0.85, 1.15), "feathery", "#ffffff", (0.0, cy - 0.5 * ry, 0.0), tint=1, out=0.18, n=2, aspect=1.45, tilt=0.2)
 
 
@@ -888,11 +956,11 @@ def tree_ban(A):
     rnd = F_random.Random(29)
     F_broadleaf(A, rnd, ([(0, 0, 0), (0.12, 1.1, 0.05), (0, 2.4, 0)], [0.26, 0.20, 0.16]), (0, 2.2, 0),
                 (0, 5.4, 0, 3.1, 1.6, 3.1), 5, 58, 1.35, "broad_glossy",
-                ["#6a9a4a", "#76a454", "#5c8c40"], "#7a6a5a", limb_r=0.12, vol=True)
+                ["#6a9a4a", "#76a454", "#5c8c40"], "#7a6a5a", limb_r=0.12, leafy=0.72)
     c = (0.0, 4.4, 0.0)
     for _ in range(85):
         p = F_shell(rnd, (0, 5.6, 0, 3.3, 1.75, 3.3), 0.55, 0.55)
-        F_clump(A, rnd, p, rnd.uniform(1.05, 1.45), "broad_small", "#ffffff", c, tint=1, out=0.55, n=2, tilt=0.35)
+        F_sprays(A, rnd, p, rnd.uniform(0.75, 1.0), "broad_small", "#ffffff", c, tint=1, n=3)
 
 
 def F_tram(A, rnd, x=0.0, z=0.0, h=13.0, cheap=False, girth=1.0, wide=1.0):
@@ -900,21 +968,24 @@ def F_tram(A, rnd, x=0.0, z=0.0, h=13.0, cheap=False, girth=1.0, wide=1.0):
     pts = [(x, 0.0, z), (x + rnd.uniform(-0.15, 0.2), h * 0.42, z + rnd.uniform(-0.1, 0.1)),
            (x + rnd.uniform(-0.1, 0.15), h * 0.78, z + rnd.uniform(-0.1, 0.15)), (x, h * 0.96, z)]
     F_add_bark(A, sweep(pts, [q * girth for q in (0.16, 0.12, 0.08, 0.035)], 9 if not cheap else 5), "#d8ccb4", bark="fissured")  # noqa: F821
+    F_wood(A, pts, 0.14 * girth, 0.035 * girth, "#d8ccb4", "fissured")
     cols = ["#6e8a5e", "#5e7b52", "#7a956a"]
     c = (x, h * 0.72, z)
     n_b = 4 if cheap else 6
     for i in range(n_b):
         f = 0.48 + 0.42 * i / max(1, n_b - 1)
         by = h * f
+        k = 1 if by > pts[2][1] else 0  # (a twig starts in the stem where the stem is at that height, not over its foot)
+        p0 = F_v(pts[k + 1], F_v(pts[k + 2], pts[k + 1], -1), (by - pts[k + 1][1]) / (pts[k + 2][1] - pts[k + 1][1]))
         a = 2.399 * i + rnd.uniform(-0.3, 0.3)
         end = (x + F_sin(a) * rnd.uniform(0.75, 1.25) * wide, min(h * 0.98, by + rnd.uniform(1.2, 2.0)), z + F_cos(a) * rnd.uniform(0.75, 1.25) * wide)
-        tips = F_branch_node(A, rnd, (x, by, z), end, 0.045, 0.015, col="#d8ccb4", order=1, max_order=2,
+        tips = F_branch_node(A, rnd, p0, end, 0.045, 0.015, col="#d8ccb4", order=1, max_order=2,
                              arch=0.08, lift=0.25, forks=1 if cheap else 2, seg=3, tip_fork=not cheap, sub_tip_fork=False)
         for tp, _ in tips:
-            F_clump(A, rnd, tp, rnd.uniform(1.0, 1.45), "broad_small", rnd.choice(cols), c, out=0.45, n=2, aspect=1.25)
+            F_sprays(A, rnd, tp, rnd.uniform(0.8, 1.05), "broad_small", rnd.choice(cols), c, n=2 if cheap else 3, droop=0.9)
     for _ in range(10 if cheap else 28):
         p = F_shell(rnd, (x, h * 0.74, z, 1.35 * wide, h * 0.22, 1.35 * wide), 0.35, 0.75)
-        F_clump(A, rnd, p, rnd.uniform(1.0, 1.45), "broad_small", rnd.choice(cols), c, out=0.45, n=2, aspect=1.2)
+        F_sprays(A, rnd, p, rnd.uniform(0.8, 1.05), "broad_small", rnd.choice(cols), c, n=2 if cheap else 3, droop=0.9)
 
 
 @replace("tree_tram", "trees8", note="tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m")
@@ -947,10 +1018,10 @@ def F_dipterocarp(A, rnd, x=0.0, z=0.0, h=14.0, cheap=False, girth=1.0, wide=1.0
                              arch=0.18, lift=0.15, bend=rnd.uniform(-0.2, 0.2), forks=1 if cheap else 2,
                              seg=4 if not cheap else 3, tip_fork=True, sub_tip_fork=not cheap, bark="fissured")
         for tp, _ in tips:
-            F_clump(A, rnd, tp, rnd.uniform(1.65, 2.2) * (h / 14.0), "broad_large", "#ffffff", c, tint=1, out=0.65, n=2, tilt=0.4)
+            F_sprays(A, rnd, tp, rnd.uniform(1.3, 1.65) * (h / 14.0), "broad_large", "#ffffff", c, tint=1, n=3)
     for _ in range(8 if cheap else 24):
         pt = F_shell(rnd, (x, h * 0.80, z, h * 0.32 * wide, h * 0.16, h * 0.32 * wide), 0.5, 0.7)
-        F_clump(A, rnd, pt, rnd.uniform(1.5, 2.1) * (h / 14.0), "broad_large", "#ffffff", c, tint=1, out=0.65, n=2, tilt=0.4)
+        F_sprays(A, rnd, pt, rnd.uniform(1.2, 1.6) * (h / 14.0), "broad_large", "#ffffff", c, tint=1, n=3)
 
 
 @replace("tree_dipterocarp", "trees8", note="cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse "

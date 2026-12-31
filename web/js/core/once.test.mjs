@@ -1,0 +1,32 @@
+// node web/js/core/once.test.mjs: a rule's number stands in one place (HQ 185, 187): who needs it reads it there. A new second copy is red here.
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { LANE_W, STOREY_M } from "./space.js";
+import { safeGap } from "./law.js";
+import { WALK } from "../ext/game/live.js";
+import { WALK_V } from "./util.js";
+import { rainLevel, RAIN_MM } from "./clock.js";
+import * as graph from "./graph.js";
+import { KINDS } from "../ext/game/drive/vehicle.js";
+import { VEHICLE_SPECS } from "../ext/game/drive/specs.js";
+
+const ROOT = new URL("../", import.meta.url), files = readdirSync(ROOT, { recursive: true }).filter((f) => f.endsWith(".js") && !f.startsWith("vendor"));
+const said = (re) => files.filter((f) => re.test(readFileSync(new URL(f, ROOT), "utf8")));
+assert.deepEqual(said(/\bLANE_W\s*=\s*[\d.]/), ["core/space.js"], "the width of a lane");
+assert.deepEqual(said(/\bLANE_MIN\s*=\s*[\d.]|min_lane_m/), ["core/space.js"], "the narrowest lane");
+assert.deepEqual(said(/\b(STOREY(_M)?|FLOOR_M)\s*=\s*[\d.]/), ["core/space.js"], "the height of a storey");
+assert.deepEqual(said(/\bscooter: \{[^}]*\bvmax: [\d.]/), ["ext/game/drive/specs.js"], "the top speeds");
+assert.deepEqual(said(/\bCOLD_C\s*=\s*[\d.]/), ["core/clock.js"], "when it is cold");
+assert.deepEqual(said(/\bWALK_V\s*=\s*[\d.]/), ["core/util.js"], "the walking speed");
+assert.deepEqual(said(/\bRAIN_MM\s*=\s*[\d.]/), ["core/clock.js"], "when it rains");
+assert.deepEqual(said(/(const|function) rainLevel\b/), ["core/clock.js"], "how hard it rains"); assert.deepEqual(said(/\brain >= (0\.5|\(doc)|\bmm >= 0\.5/), [], "when it rains, by hand");
+assert.ok(rainLevel(RAIN_MM) === 0 && rainLevel(RAIN_MM + 0.01) > 0, "the map's key says where rain begins");
+assert.equal(graph.LANE_W, LANE_W); assert.equal(KINDS, VEHICLE_SPECS);
+const py = readFileSync(new URL("../../pipeline/build/game_city.py", ROOT), "utf8"); assert.equal(+/^LEVEL_M = ([\d.]+)/m.exec(py)[1], STOREY_M, "the heights in the data are made of the same storey");
+assert.equal(WALK, WALK_V); assert.deepEqual(said(/\bWALK = [\d.]+, RUN/), [], "the player's walk"); assert.deepEqual(said(/\bGAPS\s*=\s*\[/), ["core/law.js"], "the safe distance");
+const data = (f) => JSON.parse(readFileSync(new URL(`../data/${f}`, ROOT), "utf8"));
+assert.ok(!data("law/traffic.json").numbers.gap && safeGap(60 / 3.6) === 35, "the safe distance is core/law.js's alone");
+for (const r of data("catalog/infer.json").height) if (!["h.hut", "h.hall"].includes(r.id)) assert.equal(r.level_m, STOREY_M, `${r.id}: a storey is a storey (only a hut and a hall have their own)`);
+assert.ok(!("rain_mm" in data("vehmix.json"))); assert.deepEqual(said(/new Set\("pagoda church/), [], "what never breaks: data/game/physics.json never");
+assert.deepEqual(said(/\b(plate|bumper|mirror): \d/), [], "when a part comes off: data/game/hurt.json");
+console.log("ok once");

@@ -1,7 +1,7 @@
 // Pure JS GHSL height de-biasing (OpenGeoWorld MIT mesh.js unmappedShare & estimateHeight), no DOM / WebGL.
 import { free } from "../../core/util.js";
+import { STOREY_M as FLOOR_M } from "../../core/space.js";
 
-const FLOOR_M = 3.2;
 const DEFAULT_CELL_M = 100;
 const ATTACH_PAD_M = 0.8;
 const ATTACH_GRID_M = 40;

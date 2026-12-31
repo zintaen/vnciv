@@ -16,8 +16,16 @@ const KIND = {
   breadfruit: { dense: 3.2, fork: 0.3, reach: 0.42, flat: 0.55, n: 5, deep: 3, card: 0.17, k: 9, spray: 1, droop: 0.5, leaf: "#335035", bark: "#837a6c", thick: 0.016, lean: 0.06 },
   barringtonia: { dense: 2.4, fork: 0.32, reach: 0.4, flat: 0.6, n: 5, deep: 4, card: 0.075, k: 16, spray: 1, droop: 0.6, leaf: "#3c5235", bark: "#75695a", thick: 0.016, lean: 0.08 },
   mango: { dense: 2.4, fork: 0.24, reach: 0.42, flat: 0.6, n: 5, deep: 4, card: 0.09, k: 16, spray: 1, droop: 0.9, leaf: "#335035", bark: "#5f574c", thick: 0.018, lean: 0.06 },
+  casuarina: { dense: 2.2, fork: 0.24, reach: 0.26, flat: 0.4, n: 7, deep: 4, card: 0.085, k: 12, spray: 0, droop: 0.6, leaf: "#2b3a2c", bark: "#594e45", thick: 0.012, lean: 0.05 },
+  bottlebrush: { fork: 0.26, reach: 0.5, flat: 1, n: 5, deep: 4, card: 0.13, k: 11, spray: 0, droop: 1.6, gaps: 0.15, leaf: "#475a3a", bark: "#6b5e50", thick: 0.02, lean: 0.16 },
+  bougainvillea: { dense: 1.6, fork: 0.3, reach: 0.55, flat: 1, n: 7, deep: 3, card: 0.1, k: 12, spray: 1, droop: 1.3, leaf: "#3c5b34", bark: "#8a8175", thick: 0.018, lean: 0.08, bloom: "#c2477f" },
+  clipped: { ball: 1500, fork: 0.5, reach: 0.5, card: 0.13, spray: 1, leaf: "#3a4d33", bark: "#5a4f45", thick: 0.045, lean: 0.02 }, // (a shrub cut round on its stem)
+  coconut: { palm: 24, blades: 26, frond: 0.4, blade: 0.085, sag: 1.15, reach: 0.36, leaf: "#4d6a35", bark: "#8b8272", thick: 0.014, lean: 0.12 },
+  youngpalm: { palm: 9, blades: 14, frond: 0.75, blade: 0.26, sag: 0.8, reach: 0.5, leaf: "#5c7a38", bark: "#a59b86", thick: 0.05, lean: 0.03 }, // (planted low: a swollen foot, few fronds)
+  fanpalm: { palm: 26, fan: 11, frond: 0.13, blade: 0.085, sag: 0.9, skirt: 14, reach: 0.17, leaf: "#48623a", bark: "#7a6a58", thick: 0.016, lean: 0.02 },
   bush: { fork: 0.05, reach: 0.4, flat: 1.6, n: 7, deep: 3, card: 0.13, k: 6, spray: 1, droop: 0.6, leaf: "#335537", bark: "#5a4f45", thick: 0.012, lean: 0.1 },
 };
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 /** Of the three shapes of a species, the one that carries its first leaves nearest to `base` (a share of the height). */
 export const shapeOf = (sp, base, i) => (base ? (base < 0.36 ? 0 : base < 0.43 ? 1 : 2) : i % 3);
 export const reachOf = (sp) => (KIND[sp] || KIND.dipterocarp).reach;
@@ -36,6 +44,32 @@ export function treeMesh(sp, seed, far = false) {
     for (let i = 0; i < n; i++) for (let j = 0; j < sides; j++) { m.tri(R[i][j], R[i][j + 1], R[i + 1][j + 1]); m.tri(R[i][j], R[i + 1][j + 1], R[i + 1][j]); }
     return P;
   };
+  if (K.ball) { // a dome of leaves over a short stem, flat below, its shade darker towards the inside
+    limb([0, 0, -0.02], [0, 0, 1], K.fork, K.thick, K.thick * 0.8, 3, 8, 0.05, 0, 1.3); m.leaf = m.count; const u0 = K.spray / 3;
+    for (let i = 0, n = far ? K.ball / 4 : K.ball; i < n; i++) {
+      const w = i * 2.39996, z = 1 - (1.35 * (i + 0.5)) / n, q = Math.sqrt(Math.max(0, 1 - z * z)), N = unit([Math.cos(w) * q, Math.sin(w) * q, z]), k = r() < 0.3 ? 0.86 : 0.98, p = [N[0] * 0.46 * k, N[1] * 0.46 * k, 0.58 + N[2] * 0.4 * k], s0 = unit(cross(N, [0.3, 0.1, 1])), a = r() * 6.28, s = add(s0.map((v) => v * Math.cos(a)), cross(N, s0), Math.sin(a)), d = unit(add(cross(N, s), N, 0.45)), h = K.card * (far ? 1 : 0.5), c = mul(green, (k < 0.9 ? 0.5 : 0.95) * (0.75 + r() * 0.45) * (0.62 + 0.38 * Math.max(0, z)));
+      m.quad(add(p, s, -h), add(p, s, h), add(add(p, d, h * 1.6), s, h), add(add(p, d, h * 1.6), s, -h), c, 0, [[u0 + 0.004, 0.01], [u0 + 0.329, 0.01], [u0 + 0.329, 0.99], [u0 + 0.004, 0.99]], N);
+    }
+    return m;
+  }
+  if (K.palm) return palm();
+  /** A palm: one stem, no limbs; its fronds spring from the top, each a rib that bends under its weight, with a row of narrow blades on both sides (coconut) or a fan of them at the end; skirt: the dead ones that hang on the stem. */
+  function palm() {
+    const lean = unit([K.lean * [0.2, 1, 0.55][seed], 0, 1]), reach = K.fan ? K.frond + K.blade * 1.3 : K.frond, T = limb([0, 0, -0.02], lean, 1 - reach * 0.55, K.thick, K.thick * 0.7, 7, 10, K.lean * 0.15, 0.06, 1.7), [top] = T[7], dead = col("#7d6a4c"), n = K.palm + (K.skirt || 0); m.leaf = m.count;
+    const leafy = (p, d, l, w, c, up) => { const s = unit(cross(d, up)), q = add(p, d, l * 0.5), e = add(add(p, d, l), [0, 0, -l * 0.22]), U = [0.7, 0.72], N = unit(add(up, [0, 0, 1], 0.6)); m.quad(p, add(q, s, w), e, add(q, s, -w), [mul(c, 0.8), c, mul(c, 1.15), c], 0, [[U[0], 0.1], [U[1], 0.2], [U[0], 0.3], [U[1], 0.4]], N); m.quad(p, add(q, s, -w), e, add(q, s, w), [mul(c, 0.7), mul(c, 0.85), c, mul(c, 0.85)], 0, [[U[0], 0.1], [U[1], 0.2], [U[0], 0.3], [U[1], 0.4]], N); };
+    for (let i = 0; i < n; i++) {
+      const old = i >= K.palm, k = old ? 1 : i / K.palm, w = i * 2.39996 + r() * 0.3, el = old ? -1.1 - r() * 0.3 : 1.35 - 1.75 * k + (r() - 0.5) * 0.2, c = mul(old ? dead : mix(green, dead, k > 0.9 ? 0.45 : 0), 0.75 + r() * 0.4), L = K.frond * (old ? 0.75 : 0.8 + r() * 0.25), J = 7;
+      let p = old ? add(top, lean, -0.05 - r() * 0.12) : top, d = unit([Math.cos(w) * Math.cos(el), Math.sin(w) * Math.cos(el), Math.sin(el)]); const P = [[p, d]];
+      for (let j = 1; j <= J; j++) { p = add(p, d, L / J); d = unit(add(d, [0, 0, -K.sag * 0.14 * (0.4 + j / J)])); P.push([p, d]); }
+      const side = unit(cross(P[0][1], [0, 0, 1])), rib = K.thick * 0.16;
+      for (let j = 0; j < J; j++) { const [a, da] = P[j], [b] = P[j + 1], o = rib * (1 - j / J), up = cross(side, da), cc = mul(c, 1.2); for (const f of [1, -1]) m.quad(add(a, side, -o * f), add(a, side, o * f), add(b, side, o * f * 0.8), add(b, side, -o * f * 0.8), cc, 0, [[0.7, 0], [0.72, 0], [0.72, 0.1], [0.7, 0.1]], up); }
+      if (K.fan) { const [e, de] = P[J], up = cross(side, de), F = far ? 7 : K.fan; for (let j = 0; j < F; j++) { const a = (j / (F - 1) - 0.5) * 4.2, v = unit(add(de.map((x) => x * Math.cos(a)), side, Math.sin(a))); leafy(e, v, K.blade * (0.8 + 0.4 * Math.cos(a * 0.7)), K.blade * (far ? 0.2 : 0.13), c, up); } continue; }
+      const B = far ? 12 : K.blades; for (let j = 0; j < B; j++) { const t = 0.16 + (0.84 * j) / B, g = t * J, i0 = Math.min(J - 1, g | 0), a = add(P[i0][0], P[i0][1], (L / J) * (g - i0)), de = P[i0][1], up = cross(side, de), l = K.blade * (0.55 + 0.75 * Math.sin(Math.PI * Math.min(1, 0.22 + 0.72 * t))); for (const s of [1, -1]) leafy(a, unit(add(add(side.map((x) => x * s), de, 0.75), [0, 0, -0.35 - 0.3 * r()])), l, l * (far ? 0.12 : 0.065), mul(c, 0.85 + r() * 0.3), up); }
+    }
+    let H = 0; for (let i = 1; i < m.p.length; i += 3) H = Math.max(H, m.p[i]);
+    for (let i = 0; i < m.p.length; i++) m.p[i] /= H;
+    return m;
+  }
   const split = (p, d, l, t, depth) => {
     const P = limb(p, d, l, t, t * 0.64, 3, depth > 2 ? (far ? 4 : 6) : far && depth < 2 ? 0 : 3, 0.4, 0.07 * (1 - K.flat) - (depth ? 0 : K.droop * 0.25)), [q, e] = P[3];
     if (depth <= 1) twigs.push(...P.slice(1));
@@ -54,7 +88,7 @@ export function treeMesh(sp, seed, far = false) {
   const want = (K.gaps ? 1250 : K.deep > 3 ? 4200 : 1900) * (K.dense || 1) * (far ? (K.gaps ? 0.4 : 0.24) : 1), big = far ? (K.gaps ? 1.25 : 1.6) : 0.95, k = Math.max(far ? 0 : 1, Math.min(K.k * (K.dense || 1), want / twigs.length)); // (as many cards whatever the splits gave)
   for (const [p, e] of twigs) { const hang = Math.min(1, Math.hypot(p[0] - C[0], p[1] - C[1]) / wide), thin = r() < (K.gaps || 0), tone = K.gaps ? 0.62 + 0.62 * r() : 1; for (let i = 0; i < Math.floor((thin ? 0.15 * k : k) + r()); i++) { // (gaps: the share of twigs that are nearly bare: the sky shows)
     const a = r() * 6.28, side = unit([Math.cos(a), Math.sin(a), 0]), d = unit(add(add([e[0] * 0.8, e[1] * 0.8, e[2] * 0.4], side, 0.9), [0, 0, -K.droop * (0.3 + r()) * (K.gaps ? 0.7 + 0.8 * hang : 1)])), s0 = unit(cross(d, [0, 0, 1])), up = cross(s0, d), t = (r() - 0.5) * 1.7, s = add(s0.map((v) => v * Math.cos(t)), up, Math.sin(t));
-    const rim = Math.min(1, Math.hypot((p[0] - C[0]) / wide, (p[1] - C[1]) / wide, (p[2] - C[2]) / (hi - lo + 0.01) / 0.7)), c = big * K.card * (0.75 + r() * 0.55) * (1.15 - 0.4 * rim), h = c * 0.5, q = add([p[0] + (r() - 0.5) * 0.07, p[1] + (r() - 0.5) * 0.07, p[2] + (r() - 0.5) * 0.06], d, -c * 0.3), out = unit(add([p[0] - C[0], p[1] - C[1], (p[2] - C[2]) * 1.2], [0, 0, 0.12])), g = mul(green, tone * (0.3 + 0.62 * rim) * (0.78 + r() * 0.44)), warm = r() * 0.12, cc = [g[0] * (1 + warm), g[1], g[2] * (1 - warm * 0.5)], tip = mul(cc, 1.18), N = unit(add(out, up, 0.35));
+    const rim = Math.min(1, Math.hypot((p[0] - C[0]) / wide, (p[1] - C[1]) / wide, (p[2] - C[2]) / (hi - lo + 0.01) / 0.7)), c = big * K.card * (0.75 + r() * 0.55) * (1.15 - 0.4 * rim), h = c * 0.5, q = add([p[0] + (r() - 0.5) * 0.07, p[1] + (r() - 0.5) * 0.07, p[2] + (r() - 0.5) * 0.06], d, -c * 0.3), out = unit(add([p[0] - C[0], p[1] - C[1], (p[2] - C[2]) * 1.2], [0, 0, 0.12])), g = mul(K.bloom && r() < 0.1 ? col(K.bloom) : green, tone * (0.3 + 0.62 * rim) * (0.78 + r() * 0.44)), warm = r() * 0.12, cc = [g[0] * (1 + warm), g[1], g[2] * (1 - warm * 0.5)], tip = mul(cc, 1.18), N = unit(add(out, up, 0.35));
     if (K.gaps && !far) { // (a frond bends under its own weight: its outer half hangs)
       const half = add(q, d, c * 0.5), d2 = unit(add(d, [0, 0, -1.1])), end = add(half, d2, c * 0.55), md = mul(cc, 1.09), uv = (v0, v1) => [[u0 + 0.004, v0], [u0 + 0.329, v0], [u0 + 0.329, v1], [u0 + 0.004, v1]];
       m.quad(add(q, s, -h), add(q, s, h), add(half, s, h), add(half, s, -h), [cc, cc, md, md], 0, uv(0.01, 0.5), N); m.quad(add(half, s, -h), add(half, s, h), add(end, s, h), add(end, s, -h), [md, md, tip, tip], 0, uv(0.5, 0.99), N); continue;

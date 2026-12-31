@@ -1,14 +1,14 @@
 // node tools/people/mask.mjs — one face mask for every head of the street (js/ext/game/people/mask.js): its shape is the outermost of all
 // heads once each is brought to the same nose, chin and cheeks, and each head's own way back is stored with it. → web/assets/game/people/mask.json
 import { readFileSync, writeFileSync } from "node:fs";
-import { STREET } from "../../web/js/ext/game/people/faces.js";
+import { HEADS, STREET } from "../../web/js/ext/game/people/faces.js";
 import { crown } from "../../web/js/ext/game/people/follow.js";
 import { kept } from "../../web/js/ext/game/people/keep.js";
 
 const A = new URL("../../web/assets/game/people/", import.meta.url), D = JSON.parse(readFileSync(new URL("bones.json", A))).bones.findIndex(([n]) => n === "head");
 const Z0 = 0.02, GAP = 0.0025, NU = 16, NV = 8, SIDE = 1.12; // m: the axis the rays start from, the air under the cloth; half the cloth's columns' count, rows; rad: where it ends at the side
 const med = (v) => v.sort((a, b) => a - b)[v.length >> 1];
-const heads = []; for (const s of STREET) { const f = await kept(new Response(readFileSync(new URL(`street-${s.id}.gz`, A)))), pick = (k) => f.parts.find((x) => x[0] === k)?.[2], g = pick("head"), o = f.body.rig.pos[D]; heads.push({ id: s.id, P: g.attributes.position.array.map((x, i) => x - o.getComponent(i % 3)), I: g.index.array, crown: crown(["head", "hair"].map(pick).filter(Boolean).map((x) => [x]), o) }); }
+const heads = []; for (const s of [...STREET, ...HEADS]) { const f = await kept(new Response(readFileSync(new URL(`street-${s.id}.gz`, A)))), pick = (k) => f.parts.find((x) => x[0] === k)?.[2], g = pick("head"), o = f.body.rig.pos[D]; heads.push({ id: s.id, P: g.attributes.position.array.map((x, i) => x - o.getComponent(i % 3)), I: g.index.array, crown: crown(["head", "hair"].map(pick).filter(Boolean).map((x) => [x]), o) }); }
 
 /** How far out head h (points Q) reaches from the axis at angle t (0: ahead) and height y. */
 const caster = (Q, I) => { const cells = new Map(), key = (b, c) => b * 1000 + c, B = 0.012; for (let t = 0; t < I.length; t += 3) { const y = [0, 1, 2].map((k) => Q[I[t + k] * 3 + 1]); if (Q[I[t] * 3 + 2] < -0.05) continue; for (let c = Math.floor(Math.min(...y) / B); c <= Math.floor(Math.max(...y) / B); c++) (cells.get(c) || cells.set(c, []).get(c)).push(t); }

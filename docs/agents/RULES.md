@@ -16,6 +16,8 @@ the owner's approval on GitHub. An agent of the owner writes a new rule here as 
 - Nothing is left out silently: what is missing, guessed or not measured is written down.
 - Independent pieces go side by side; heavy ones through `tools/heavy.sh`. Clean up after each job; end only programs you started, by
   their number, never by name (`pkill`, `killall`).
+- "Khi dựng mẫu, luôn giữ nguyên, không cắt bớt bất kỳ chi tiết nào, để giống thực nhất; tên và số thì hư cấu, minh hoạ.
+  Pháp lý do chủ dự án lo riêng." (owner's rule, 2026-12-29)
 - What the world must look like (true places, the newest source first, nothing passes through anything, one definition per
   entity) stands in [COMMON.md](COMMON.md), [STREET_RULES.md](../STREET_RULES.md) and [MODEL_STANDARD.md](../MODEL_STANDARD.md).
 
@@ -38,6 +40,8 @@ A version that is online is closed: it gets no patch and leaves HQ (`hq released
 next when it would be late; the agent decides. Each release has a fixed list. What somebody begins now belongs to the version in work and goes in if
 it is ready before that version's last tests start (`hq close`); what is late or not begun goes to the next number, also while the owner has named
 no date. Always write the version's number, never "version 1" or "version 2".
+Every release has release notes (owner's rule, 2026-12-30): what changed for players, in plain Vietnamese, with what they should know, in
+`docs/releases/<number>.md`; the same text is published with the tag. No notes, no release (`tests/test_release_notes.py`).
 
 ## Reports to the owner (owner's rule, 2026-12-28)
 

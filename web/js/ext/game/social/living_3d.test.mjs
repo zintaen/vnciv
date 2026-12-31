@@ -13,9 +13,11 @@ import { JOBS } from "../npc/persona.js";
 import { VEH } from "../../street/mix.js";
 import { createSound } from "../sound.js";
 import { KINDS, createVehicle, exit as exitParked, stepLivingVehicle } from "../drive/vehicle.js";
-import { canPlayerMountVehicle, doBorrowOrBail, liesOn, ridesOn, roundIt } from "../features/living.js";
+import { canPlayerMountVehicle, doBorrowOrBail, dragsOn, fallenAbout, liesOn, ridesOn, roundIt, trafficBy, offWay } from "../features/living.js";
 import { registered } from "../registry.js";
 import { createSocialWorld, stepSocialWorld, syncBubble } from "./bubble.js";
+import { bodyDiscs } from "../world/place.js";
+import { BODY } from "../drive/crash.js";
 import { createVitals, createRagdollBody } from "./combat.js";
 
 function makeRigCharacter() {
@@ -510,7 +512,8 @@ test("living feature keeps one hat a person through the fall, the way up and the
   livingFeat.livingMove(S, 0.05); assert.ok(!list.length && charHatVisible && one === 1 && S.px > 0.8, "he went to it and put it on"); for (let k = 0; k < 30; k++) livingFeat.livingMove(S, 0.05);
   S.live.car = { st: { kind: "scooter", h: 0, x: 0, y: 0 } }; livingFeat.livingMove(S, 0.05); assert.equal(c.hat, "hat_helmet"); S.live.car = null; S.livingData.vitals.state = "knockdown"; S.livingData.vitals.hatOff = true;
   livingFeat.livingMove(S, 0.05); assert.ok(c.hat === "hat_helmet" && charHatVisible && !list.length, "the strapped helmet stays on, and no hat flies"); S.livingData.vitals.state = "getup"; livingFeat.livingMove(S, 0.05); assert.equal(c.hat, "hat_helmet");
-  Object.assign(S.livingData.vitals, { hatOff: false, state: "ok" }); livingFeat.livingMove(S, 0.05); assert.ok(c.hat === "hat_nonla" && charHatVisible, "once up it is his own hat"); S.px = S.py = 0;
+  Object.assign(S.livingData.vitals, { hatOff: false, state: "ok" }); for (let k = 0; k < 200; k++) livingFeat.livingMove(S, 0.05); assert.ok(c.hat === "hat_helmet" && charHatVisible, "up again he keeps on what he wears");
+  S.live.car = { st: { kind: "scooter", h: 0, x: 0, y: 0 } }; livingFeat.livingMove(S, 0.05); S.live.car = null; livingFeat.livingMove(S, 0.05); assert.ok(c.hat === "hat_nonla" && charHatVisible, "ridden again and got off as one does: his own hat"); S.px = S.py = 0;
 
   // Scooter mountSeq walks cleanly beside saddle first (no mid-air leg swing) then enters mount_bike & aligns to targetYaw
   doBorrowOrBail(S, cand);
@@ -594,12 +597,26 @@ test("a rider on the far side of the lying bike walks round its end, never over 
 });
 test("nobody pulls a bike up while somebody lies on or in it", () => {
   const p = { kind: "scooter", x: 10, y: 5, h: 0.4, fall: 1.4 };
+  { const b = { kind: "scooter", x: 30, y: 5, h: 0, fall: 0, pose: {} }, S = { live: { parked: [b], asLies: () => ({ ...p, x: 10, y: 5 }) } }; assert.ok(fallenAbout(S, 10, 5).length >= 5, "one the physics has lies where its body is"); assert.equal(fallenAbout(S, 30, 5).length, 0); }
   assert.equal(liesOn([[10, 5, 0.11]], p), true); assert.equal(liesOn([[10, 7.5, 0.11]], p), false); assert.equal(liesOn([], p), false); assert.equal(liesOn([[10, 5, 0.11]], { ...p, fall: 0 }), false);
 });
 
 // who came on one motorbike lets it go together (one rode off alone, and he who had given up stood there and sat on it too); and nobody gives up while somebody still lies there
 { const mk = (id, more) => [id, { id, rides: "ai_1", x: 0, y: 5, yaw: 0, vitals: { state: "ok" }, ...more }], S = { live: { rideOn: () => ({ x: 0, y: 0, h: 0, p: { id: "ai_1", kind: "underbone", x: 0, y: 0, h: 0, fall: 1.4 } }) } };
   const w = { npcs: new Map([mk("a", { rides: null, left: "ai_1" }), mk("b"), mk("c", { rides: "ai_2" })]) }; ridesOn(S, w, 1000); assert.deepEqual([...w.npcs.values()].map((n) => n.rides), [null, null, "ai_2"]); assert.equal(w.npcs.get("a").left, null);
+{ // the rider lifts one that lies alone while the other cannot get to their side of it (both waited, and time put it up); but not into somebody who stands there
+  const mk = (id, i, x) => [id, { id, rides: "ai_1", sits: { i }, x, y: 0, yaw: 0, vitals: { state: "ok" } }], p = { id: "ai_1", kind: "underbone", x: 0, y: 0, h: 0, fall: 1.4 }, board = () => ({ bike: { down: true }, P: { hips: 0, yaw: 0 }, th: 0, side: 1, step() {}, at: () => ({ x: 0, y: 0, z: 0 }) });
+  for (const taken of [false, true]) { const w = { npcs: new Map([mk("a", 0, 0), mk("b", 1, 1.9)]) }, S = { live: { rideOn: () => ({ x: 0, y: 0, h: 0, on: {}, p }), handsOn: board, handled() {}, blocked: () => false, inStand: () => taken } }; ridesOn(S, w, 1000); const [a, b] = w.npcs.values(); assert.deepEqual([!!a.board, !!b.board], [!taken, false], `the rider ${taken ? "waits" : "lifts"}`); assert.ok(!b.inVehicleId, "who is still on the way walks on"); } }
+{ // the bike left the drawing while its rider walked to it: no wheel to take, and the frame of everybody else goes on (it threw, Hà Nội, 30 December 2026)
+  const p = { id: "v", kind: "scooter", x: 0, y: 0, pose: {}, hook: [1, 0], fall: 0 }, n = { x: 0, y: 0, to: { x: 0, y: 0, p }, vitals: { state: "ok" } }, S = { live: { dragFrom: () => ({ x: 0, y: 0, key: "0" }), dragBy: () => undefined } };
+  assert.equal(dragsOn(S, n, "v", p, 1000), false); assert.ok(!n.drag && !n.board && !n.inVehicleId); }
   const go = (who) => { const w = createSocialWorld(), me = { id: "me", x: 30, y: 9, yaw: 0, speed: 0, vitals: createVitals() }; let now = 1000; syncBubble(w, me, [{ id: "a", x: 0, y: 0, yaw: 0, char: "worker", seed: 3 }, { id: "b", x: 3, y: 1.4, yaw: 0, char: "worker", seed: 4 }], [], now); const a = w.npcs.get("a"), b = w.npcs.get("b"); Object.assign(a, { rides: "ai_1", dynamic: true });
-    for (let k = 0; k < 60 * 20; k++) { now += 1000 / 60; if (a.rides) a.homing = { x: 3, y: 0 }; if (who) Object.assign(b.vitals, { state: "knockdown", stateMs: 5000, hard: 0.5, hitDir: "front" }); stepSocialWorld(w, me, 1 / 60, now, { ground: () => 0, solid: (x, y, r) => Math.hypot(x - 3, y) < 1 + r }); } return a.rides; };
+    for (let k = 0; k < 60 * 50; k++) { now += 1000 / 60; if (a.rides) a.homing = { x: 3, y: 0 }; if (who) Object.assign(b.vitals, { state: "knockdown", stateMs: 5000, hard: 0.5, hitDir: "front" }); stepSocialWorld(w, me, 1 / 60, now, { ground: () => 0, solid: (x, y, r) => Math.hypot(x - 3, y) < 1 + r }); } return a.rides; };
   assert.deepEqual([go(false), go(true)], [null, "ai_1"]); }
+
+// who runs back to what they fell off, the ambulance's crew and an officer on foot go round a car that stands in the way with its people in it, and round the player, not through them (clip 64, 2026-12-29)
+for (const [who, more, me0] of [["rider", { rides: "ai_1" }, [30, 9]], ["crew", { crewOf: "ems_1", crewTo: { x: 6, y: 0 } }, [30, 9]], ["crew past the player", { crewOf: "ems_1", crewTo: { x: 6, y: 0 } }, [1.2, 0]], ["officer", { dispatchedOfficer: true }, [6, 0]]]) {
+  const go = (seen) => { const w = createSocialWorld(), me = { id: "me", x: me0[0], y: me0[1], yaw: 0, speed: 0, vitals: createVitals() }, S = { px: me.x, py: me.y, live: { nearAgents: [{ id: 7, kind: 8, x: 3, y: 0, h: Math.PI / 2, v: 0 }] } }, [l, b] = BODY.sedan, body = bodyDiscs(3, 0, Math.PI / 2, b, l); let now = 1000, near = 9, by = 9; syncBubble(w, me, [{ id: "a", x: 0, y: 0, yaw: 0, char: "worker", seed: 3 }], [], now); const a = w.npcs.get("a"); Object.assign(a, { dynamic: true }, more); if (more.dispatchedOfficer) a.profile.isOfficer = true;
+    for (let k = 0; k < 60 * 14; k++) { now += 1000 / 60; if (more.rides) a.homing = { x: 6, y: 0 }; if (more.dispatchedOfficer) w.reminders.calling = true; stepSocialWorld(w, me, 1 / 60, now, { ground: () => 0, bikes: seen ? trafficBy(S, w.npcs.values()) : [] }); for (const [x, y, r] of body) near = Math.min(near, Math.hypot(a.x - x, a.y - y) - r); by = Math.min(by, Math.hypot(a.x - me.x, a.y - me.y)); } return [near, by, a.x]; };
+  const [n0, , x0] = go(false), [n1, by, x1] = go(true); assert.ok((n0 < 0 || x0 < 1) /* (through it, or for ever before the player) */ && n1 > 0.2 && by > 0.4 && x1 > 4.4, `${who}: through it ${n0.toFixed(2)}, round it ${n1.toFixed(2)}, past the player ${by.toFixed(2)}, got to ${x1.toFixed(1)}`); }
+for (const [why, n, told] of [["on her way", {}, false], ["lying", { v: "knockdown" }, true], ["up, brushing her clothes", { dust: 900 }, true], ["walking back to her way", { homing: { x: 1, y: 1 } }, true], ["in the lane, his bike given up", { dynamic: true, on: true }, true], ["thrown off, now on the pavement", { dynamic: true }, false], ["who crosses by himself", { on: true }, false]]) assert.equal(offWay({ vitals: { state: n.v || "ok", dustMs: n.dust || 0 }, homing: n.homing || null, dynamic: n.dynamic }, n.on), told, `the traffic knows of one ${why}`); // (the car that had struck a woman set off as soon as she stood, and struck her again)

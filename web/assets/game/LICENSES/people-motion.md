@@ -40,3 +40,14 @@ tools/people/ict.py. A person of `SCANNED` (faces.js) is a blend of many forms w
 > WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
 > BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 > CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+# Near people from pictures (web/assets/game/people/near-*, tools/people/near/)
+
+| Used for | Source | Licence | Credit |
+|---|---|---|---|
+| the shape of heads (a shape of our own mixing, no scanned person) | GNM Head v3, Google | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | "GNM Head", Copyright Google LLC |
+| pictures of a face that nobody has, drawn over renders of our own head and laid on it | FLUX.2 [klein] 4B, Black Forest Labs | Apache 2.0 | "FLUX.2 [klein] 4B by Black Forest Labs" |
+| the skin of the body | MakeHuman system assets | CC0 1.0 | none asked |
+| finding eyes, nose and mouth in those pictures (a tool, not shipped) | MediaPipe Face Landmarker, Google | Apache 2.0 | "MediaPipe", Copyright Google LLC |
+
+Hair, clothes, their patterns and pictures: own work.

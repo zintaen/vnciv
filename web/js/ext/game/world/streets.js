@@ -344,9 +344,19 @@ function coreRowsClipped(coreEdges, H, clsMin = 6, clsMax = 6) {
  *  head; narrow: fitRoads'; edges: Map(scene row → its world-core edge) or null; each piece's `src` is its scene row); drive: the scene rows wide
  *  enough all along for the illustrative f(t) vehicles (logic.js planVehicles: lanes 3.2 m out on classes ≤ 1, 1.8 m
  *  on the others, plus half a car). */
+/** The land of C without the strips laid under a street (pipeline/build/game_city.py banks) that OpenStreetMap puts on a level over the ground without calling it a bridge: over water that is one
+ *  (Huế's Trường Tiền, layer 2: its street lay on a bank in the river, under the water). Any other street on such a strip is a causeway. The islands stay. */
+export function noStripsUnder(C) {
+  const E = C.isles && C.land?.length > C.isles.length && (C.coreRoads?.edges || []).filter((e) => e.layer > 0 && !(e.flags & 16)); if (!E?.length) return C.land;
+  const G = polyGrid(C.land), over = (e) => { const m = new Map(); for (let i = 0; i + 3 < e.pts.length; i += 2) { const dx = e.pts[i + 2] - e.pts[i], dy = e.pts[i + 3] - e.pts[i + 1], L = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(L / 4)); for (let k = 0; k < n; k++) { const at = G.inside(e.pts[i] + (dx * (k + 0.5)) / n, e.pts[i + 1] + (dy * (k + 0.5)) / n); if (at >= 0) m.set(at, (m.get(at) || 0) + L / n); } } return m; };
+  const off = new Set(); for (const e of E) for (const [k, m] of over(e)) if (m >= 12 && !C.isles.includes(C.land[k])) off.add(k); if (!off.size) return C.land;
+  for (const e of C.coreRoads.edges) if (!(e.layer > 0) && !(e.flags & 16)) for (const [k, m] of over(e)) if (m >= 12) off.delete(k);
+  return C.land.filter((_, k) => !off.has(k));
+}
 export function fitScene(C) { const g = fitSlices(C); let r; do r = g.next(); while (!r.done); return r.value; }
 /** The same in slices: a generator that yields between its parts (world.js buildWorld pauses there). */
 export function* fitSlices(C) {
+  const land = noStripsUnder(C); if (land !== C.land) C = { ...C, land };
   const baseRows = [...(C.roads || [])];
   const edges = C.coreRoads ? rowEdges(baseRows, C.coreRoads.edges) : null; // (C.coreRoads: core/roads.js decodeRoads of the scene's file)
   if (C.coreRoads?.edges?.length && C.coreRoads.edges[0]?.pts) {
@@ -366,6 +376,6 @@ export function* fitSlices(C) {
   yield;
   const drive = (C.roads || []).filter((r) => r[0] > 4 || (narrow.get(r) ?? Infinity) >= (r[0] <= 1 ? 8.2 : 5.4));
   const out = { roads, buildings, buildings_ms: yield* keepMs({ ...C, buildings }, sp), drive, narrow, lines: baseRows, space: sp, edges };
-  if (C.rail) out.rail = rail;
+  if (C.rail) out.rail = rail; if (C.land) out.land = C.land;
   return out;
 }

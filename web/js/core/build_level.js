@@ -1,19 +1,11 @@
 // How far a place is built ("mức độ dựng"): the one table of the five levels and the level at a place, for the asset manager
 // (web/dev/assets_streets.js) and the game (ext/game/features/build_level.js). The data: web/data/game/level.json, written
-// by `python -m pipeline street level` from what the repository holds; the level's names, colours and patterns stand here alone.
+// by `python -m pipeline street level` from what the repository holds; the levels' names, colours and patterns stand in level_table.js alone.
 import { lonLatToMap } from "./util.js";
 import { lang } from "../i18n.js";
+import { LEVELS, WAIT } from "./level_table.js";
 
-/** pattern: lines (angle in degrees; gap and width in m on the ground or wall), dots, or none: told apart without colour. */
-export const LEVELS = Object.freeze(/** @type {any[]} */ ([
-  { id: 0, key: "none", vi: "Chưa có dữ liệu nhà", en: "No house data", short_vi: "Chưa có nhà", short_en: "No houses", color: "#8b8f94", pattern: { kind: "none" } },
-  { id: 1, key: "blocks", vi: "Nhà khối tạm: đúng vị trí, chiều cao ước tính", en: "Plain blocks: true place, estimated height", short_vi: "Khối tạm", short_en: "Plain blocks", color: "#c9a227", pattern: { kind: "lines", angle: 45, gap_m: 0.25, width_m: 0.1 } },
-  { id: 2, key: "work", vi: "Đang đo hoặc đang dựng", en: "Being measured or built", short_vi: "Đang dựng", short_en: "In progress", color: "#ea5b0c", pattern: { kind: "lines", angle: 0, gap_m: 0.25, width_m: 0.1 } },
-  { id: 3, key: "built", vi: "Đã dựng, đang kiểm tra lại", en: "Built, still being checked", short_vi: "Đang kiểm tra", short_en: "Being checked", color: "#2b6fd6", pattern: { kind: "dots", gap_m: 0.25, width_m: 0.1 } },
-  { id: 4, key: "approved", vi: "Đã dựng và kiểm tra xong", en: "Built and checked", short_vi: "Hoàn thành", short_en: "Finished", color: "#2a9d57", pattern: { kind: "none" } },
-].map(Object.freeze)));
-/** Level 0 too, for whoever plays: house outlines are at hand, but their square is not in the game yet. Its state is 5. */
-export const WAIT = Object.freeze({ id: 0, key: "data", vi: "Đã có dữ liệu nhà, chưa dựng", en: "House data at hand, not built yet", short_vi: "Chưa dựng", short_en: "Not built yet", color: "#dccfa4", pattern: { kind: "none" } });
+export { LEVELS, WAIT };
 /** By state (what is shown): the level, or 5 = WAIT. SHOWN: their order in a legend. */
 export const STATES = Object.freeze([...LEVELS, WAIT]), SHOWN = Object.freeze([0, 5, 1, 2, 3, 4]);
 /** m above the ground: the mark at the foot of the walls (the plain blocks' hatch, and the levels' line over the same place). */
@@ -93,7 +85,7 @@ const tiles = new Map();
 /** A level's colour with its pattern, a tile of n px for CanvasRenderingContext2D.createPattern. */
 export function swatch(l, n = 12) {
   const k = `${l}/${n}`; if (tiles.has(k)) return tiles.get(k);
-  const c = Object.assign(document.createElement("canvas"), { width: n, height: n }), g = c.getContext("2d"), { color, pattern } = STATES[l];
+  const c = Object.assign(document.createElement("canvas"), { width: n, height: n }), g = c.getContext("2d", { willReadFrequently: true }) /* (kept in the page: toDataURL waited 1 s for all the graphics process had to do) */, { color, pattern } = STATES[l];
   g.fillStyle = color; g.fillRect(0, 0, n, n);
   g.fillStyle = g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = n * 0.22;
   if (pattern.kind === "dots") { g.beginPath(); g.arc(n / 2, n / 2, n * 0.24, 0, 7); g.fill(); }

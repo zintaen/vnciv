@@ -2,7 +2,8 @@
 // in the street's merged meshes (each tagged with its id, mesh.js); one that moves is taken out of them and drawn alone,
 // and put back when it is home. physics/street.js moves them, by data/game/physics.json kinds.
 import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh } from "../../../vendor/three/three.module.js";
-import { runsOf } from "./mesh.js";
+import { pullOne, shatters } from "../world/knock.js";
+import { runsOf, takeOut } from "./mesh.js";
 
 const T = new Matrix4();
 /** → {add(owner, things, meshes), drop(owner), rows(), take(q), give(q), body(q), busy(owner), onDrop}. A thing: {kind, id, x, y, z (its foot), yaw, w, h, d, r}
@@ -16,12 +17,14 @@ export function looseThings(w = {}) {
     drop(owner) { const rows = of.get(owner) || []; for (const q of rows) out.delete(q); of.delete(owner); if (rows.length) api.onDrop?.(rows); },
     /** gone: a vehicle knocked it to pieces (world/knock.js). */
     gone: (q) => !!q.kit && !q.t && !!w.isDown?.(q.kit, q.x, q.y), rows: () => [...of.values()].flat(), busy: (owner) => (of.get(owner) || []).some((q) => out.has(q)),
-    take(q) { if (q.kit || out.has(q)) return; out.set(q, q.runs.map(([m, a, b]) => { const ix = m.geometry.index, kept = ix.array.slice(a, b); ix.array.fill(ix.array[a], a, b); ix.needsUpdate = true; return () => { ix.array.set(kept, a); ix.needsUpdate = true; }; })); },
+    take(q) { if (q.kit || out.has(q)) return; out.set(q, q.runs.map((q1) => takeOut(...q1))); },
     give(q) { if (q.t) { const t = q.t; q.t = null; t.back(); return; } const b = out.get(q); if (!b) return; out.delete(q); for (const f of b) f(); },
+    /** It bursts at v m/s: out of the street for throwThing(), else null. */
+    shatter: (q, v) => (q.kit && !q.t && shatters(q.kit, v) ? pullOne(w, q.kit, q.x, q.y) : null),
     /** Its own mesh (call it before take()), about its foot, turned by its yaw; its geometry is the caller's to dispose. */
     body(q) {
       if (q.kit) { // (the kit takes it out of the street itself; whatever else stands on the spot stays)
-        const got = w.loosen?.({ x: q.x, y: q.y, h: 0, L: 0.02, W: 0.02 }, 99) || [], t = got.find((e) => e.name === q.kit); for (const e of got) if (e !== t) e.back(); if (!t) return null;
+        const t = pullOne(w, q.kit, q.x, q.y); if (!t) return null;
         q.t = t; const x = new Group(), m = t.mesh(t.g); m.scale.setScalar(q.k); m.position.y = t.y - q.z; x.add(m); return x;
       }
       const o = q.runs[0][0].position; T.makeRotationY(q.yaw).setPosition(q.x - o.x, q.z - o.y, -q.y - o.z).invert(); /* (a street of the tiles is drawn round its own middle) */ const top = new Mesh(undefined, q.runs[0][0].material); let first = null;

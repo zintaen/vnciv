@@ -21,8 +21,8 @@ const CSS = `
 .gm-btn:hover, .gm-btn:focus-visible { border-color: var(--gold-bright, #ecd08e); outline: none; box-shadow: 0 0 0 2px #ecd08e55; }
 .gm-primary { background: #6b4f16; border-color: #ecd08e; }
 .gm { --glass: rgba(8,12,22,.42); --glass-line: rgba(246,238,242,.18); --hud-ink: #f6eef2; }
-:is(.gm-gear, .gm-chatbtn, .gm-set) { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); }
-:is(.gm-gear, .gm-chatbtn) { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+:is(.gm-gear, .gm-bug, .gm-chatbtn, .gm-set) { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); }
+:is(.gm-gear, .gm-bug, .gm-chatbtn) { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 .gm-warn { background: #6e2318; }
 .gm-top { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
 .gm-top > * { pointer-events: auto; }
@@ -37,7 +37,7 @@ const CSS = `
 .gm-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
 .gm-chatbtn { position: absolute; right: 8px; bottom: 34px; }
 .gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
-.gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }
+.gm-gear { font-size: 18px; padding: 6px 9px; } .gm-bug { margin-left: auto; }
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
 .gm-set[hidden] { display: none; }
 .gm-set { background: var(--glass); border-color: var(--glass-line); color: var(--hud-ink); border-radius: 14px; padding: 18px 20px; transition: opacity .2s, transform .3s cubic-bezier(.2,.8,.2,1); }

@@ -1,6 +1,6 @@
 {
 "licence": "original to this repository",
-"quiet": 113,
+"quiet": 110,
 "files": [
 "js/ext/game/fararea.js",
 "js/ext/game/drive/vehicle.js",
@@ -18,6 +18,7 @@
 "js/ext/game/world/debris.js",
 "js/ext/game/npc/persona.js",
 "js/ext/game/social/bubble.js",
+"js/ext/game/social/traffic.js",
 "js/ext/game/social/ems.js",
 "js/ext/game/features/bike.js",
 "js/ext/game/social/pursuit.js",

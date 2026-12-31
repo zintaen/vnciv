@@ -49,9 +49,6 @@ export function relief(at, i, j, m, k = 2.4) {
 
 /** How white the snow lies at h metres on slope light l: from SNOW_M up, whole 250 m higher, thin on the steep dark sides (n: noise −1..1 breaks its edge). */
 export const SNOW_M = 2550, snowOn = (h, l, n = 0) => Math.max(0, Math.min(1, (h + 110 * n - SNOW_M) / 250)) * Math.max(0.35, Math.min(1, 0.45 + 0.65 * l));
-/** The z9 tiles of Cà Mau and Bạc Liêu (south of 9.36° N, west of 105.9° E) and of the coast of An Biên and An Minh north of them: water there away from the rivers is shrimp
- *  ponds, which WorldCover reads as water (web/data/game/country.json, class 9). Their shapes are data, the dikes illustrative. */
-export const shrimp = (t) => t.z === 9 && (t.y >= 249 ? t.x <= 127 : t.y >= 240 && t.x <= 115);
 /** Which cells of a G × G grid lie within r cells of a river's line (tile units 0..65536). */
 export function byRiver(lines, G, r = 3) {
   const near = new Uint8Array(G * G), k = G / 65536;
@@ -159,7 +156,6 @@ function groundOf(t) {
   if (wet) for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (wet[j * G + i]) { let sea = false; for (let b = -3; b <= 3 && !sea; b++) for (let a = -3; a <= 3; a++) if (cls[Math.max(0, Math.min(G - 1, j + b)) * G + Math.max(0, Math.min(G - 1, i + a))] === 0) { sea = true; break; } if (sea) wet[j * G + i] = 0; }
   // (where houses stand is land, narrower than a cell: the banks between the shrimp ponds of Cà Mau, a river's edge)
   if (wet && t.houses) { const n = new Uint8Array(G * G), k = 65536 / G; for (let i = 0; i < t.houses.x.length; i++) { const c = Math.floor(t.houses.y[i] / k) * G + Math.floor(t.houses.x[i] / k); if (wet[c] && ++n[c] === 2) wet[c] = 0; } }
-  if (wet && shrimp(t)) { const river = byRiver(t.water, G); for (let i = 0; i < wet.length; i++) if (wet[i] && !river[i]) { wet[i] = 0; C[i] = 9; } }
   for (let pass = 0, more = true; pass < G && more; pass++) {
     const D = C.slice();
     more = false;

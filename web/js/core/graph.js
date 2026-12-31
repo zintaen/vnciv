@@ -21,14 +21,14 @@
 //   the heading nearest east, mod π).
 import { allowed as canGo, forbidden } from "./roads.js";
 import { signSpeed } from "./law.js";
-import { edgeWidth, inRing, polyGrid, ringDist } from "./space.js";
+import { edgeWidth, inRing, LANE_MIN, LANE_W, polyGrid, ringDist } from "./space.js";
 
-export const LANE_W = 3.25; // m (illustrative)
+export { LANE_W };
 export const SNAP = 3; // m
 const KMH = 1 / 3.6;
 export const LIMITS = { // km/h, Circular 38/2024/TT-BGTVT art. 6 tables 1–2 and art. 9 (fetched 2026-11-29 via luatvietnam.vn)
   urban: { dual: 60, single: 50 },
-  rural: { car: { dual: 90, single: 80 }, bus: { dual: 70, single: 60 }, bike: { dual: 70, single: 60 } },
+  rural: { car: { dual: 90, single: 80 }, heavy: { dual: 80, single: 70 }, bus: { dual: 70, single: 60 }, bike: { dual: 70, single: 60 } },
   expressway: 120,
 };
 export const LIGHT = { cycle: 60, green: 25, yellow: 3, red: 2 };
@@ -40,13 +40,13 @@ const key = (x, y) => `${Math.round(x)},${Math.round(y)}`;
 const hash = (n) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 /** Speed limit (m/s) on an edge for a vehicle group ("bike" | "car" | "big"), in direction dir at s m along it: what the
- *  sign there says to this kind at this hour, else the mapped limit, else the circular's (big: the city bus's, the lowest). */
+ *  sign there says to this kind at this hour, else the mapped limit, else the circular's (lorries over 3.5 t and coaches: heavy; city buses and semi-trailers: the bus's). */
 export function limitOf(e, group = "car", dir = e.oneway || 1, s = 0, kind = group, hour = null) {
   const v = e.law ? signSpeed(e, dir, s, kind, hour) : 0; if (v) return v;
   const m = (dir > 0 ? e.maxF : e.maxB) || e.maxF || e.maxB; if (m) return m * KMH; // OSM maxspeed where mapped
   if (e.urban) return (e.dual ? LIMITS.urban.dual : LIMITS.urban.single) * KMH;
   if (e.expressway) return LIMITS.expressway * KMH;
-  const t = LIMITS.rural[group === "big" ? "bus" : group === "bike" ? "bike" : "car"];
+  const t = LIMITS.rural[group === "big" ? (kind === "boxtruck" || kind === "coach" ? "heavy" : "bus") : group === "bike" ? "bike" : "car"];
   return (e.dual ? t.dual : t.single) * KMH;
 }
 
@@ -274,7 +274,6 @@ export const laneOffset = (i) => (i + 0.5) * LANE_W;
 export const lanesOf = (e, dir) => Math.max(1, (dir > 0 ? e.lanesF : e.lanesB) ?? e.lanes);
 /** A lane's width on edge e: narrower where cars stand along both kerbs (the road file's, ext/game/measured/frame.js measureRoads). */
 export const laneW = (e) => e.laneW || LANE_W;
-const LANE_MIN = 2.3; // m
 /** The lanes of edge e in a road W m wide (kerb to kerb, core/space.js edgeWidth, or what the houses leave: tools/lane_room.mjs): narrower ones, not under
  *  LANE_MIN; then fewer; where a road for both ways has no room for two, `shared`: one strip W m wide, vehicles that cannot pass each other wait at its
  *  ends (traffic.js). Under CAR_ROOM no cars. */
@@ -336,7 +335,7 @@ export function cutNarrow(doc, core, H, room) {
     }
     parts.set(e.row, ps);
   }
-  if (!parts.size) return doc;
+  if (!parts.size) return doc; out.parts = Object.fromEntries(parts); // (core/profile.js toldHeights: its heights are told for the whole edge)
   const end = (k, n) => { const ps = parts.get(k); return ps && doc.edges[k][1] === n ? ps.at(-1) : k; };
   out.restrictions = (doc.restrictions || []).map(([f, n, t, ...q]) => [end(f, n), n, end(t, n), ...q]);
   const off = (k, x, y) => { const q = out.edges[k], p = [...q.slice(3), ...out.nodes.slice(2 * q[1], 2 * q[1] + 2)]; let d = Infinity; for (let i = 0, a = out.nodes[2 * q[0]], b = out.nodes[2 * q[0] + 1]; i < p.length; a = p[i++], b = p[i++]) { const u = p[i] - a, v = p[i + 1] - b, f = Math.max(0, Math.min(1, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * f - x, b + v * f - y)); } return d; };
@@ -351,10 +350,11 @@ export function cutNarrow(doc, core, H, room) {
  *  roundabout queued behind it: Hạ Long, Lê Thánh Tông.) */
 const FORK = 60;
 export function narrowPairs(edges) {
-  const C = 30, grid = new Map(), tight = new Map(), key = (x, y) => Math.floor(x / C) * 65536 + Math.floor(y / C), all = [];
+  const C = 30, grid = new Map(), tight = new Map(), ends = new Map(), key = (x, y) => Math.floor(x / C) * 65536 + Math.floor(y / C), all = [];
+  for (const e of edges) for (const n of [e.a, e.b]) if (n !== undefined) ends.set(n, (ends.get(n) || 0) + 1);
   for (const e of edges) if (e.oneway) for (let i = 0, s = 0, p = e.pts; i + 3 < p.length; i += 2) {
     const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], L = Math.hypot(dx, dy); if (L < 0.5) continue;
-    for (let t = 1; t < L; t += 4) { const q = { e, x: p[i] + (dx * t) / L, y: p[i + 1] + (dy * t) / L, c: (dx / L) * e.oneway, s: (dy / L) * e.oneway, end: Math.min(s + t, e.len - s - t) < Math.min(12, e.len / 3), d: s + t }; all.push(q); const k = key(q.x, q.y); (grid.get(k) || grid.set(k, []).get(k)).push(q); }
+    for (let t = L < 8 ? L / 2 : 1; t < L; t += 4) { /* (a piece of 5 m by its middle: looked at only at its ends it kept its full width, and two stood nose to nose there for good) */ const q = { e, x: p[i] + (dx * t) / L, y: p[i + 1] + (dy * t) / L, c: (dx / L) * e.oneway, s: (dy / L) * e.oneway, end: (s + t < e.len / 2 ? ends.get(e.a) : ends.get(e.b)) !== 2 /* (where the road merely goes on in the next piece it is measured to its very end: Điện Biên Phủ, Hà Nội, the two halves lay 1.8 m on each other there and riders stood nose to nose) */ && Math.min(s + t, e.len - s - t) < Math.min(12, e.len / 3), d: s + t }; all.push(q); const k = key(q.x, q.y); (grid.get(k) || grid.set(k, []).get(k)).push(q); }
     s += L;
   }
   const half = (e) => (lanesOf(e, e.oneway) * laneW(e)) / 2, right = (q) => { const k = q.e.skew; return k ? k[0] * Math.max(0, 1 - q.d / k[1]) + k[2] * Math.max(0, 1 - (q.e.len - q.d) / k[3]) : 0; };

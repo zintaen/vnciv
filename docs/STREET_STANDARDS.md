@@ -62,7 +62,7 @@ Road widths outside towns and road levels are another piece of work; the numbers
 | Kerb's corner radius | was 2.7–4.2 m; now 9.5 m where two main streets meet, 5.3 m on classes 2–3, 3 m between homes, less where a house stands at the corner, `core/streetplan.js` `round` | at least 15 m main, 12 m collector, 8 m local; rebuilt 5 m; housing 3 m: T13592 13.7.4 | **Mended** as far as a metre of pavement stays at the corner; the full radius needs land that built-up streets do not have | yes | L |
 | Crossfall | flat; no crossfall found in the code | 1.5–2.5 %: T13592 table 12; pavement 1–3 %: Q07 07-4 2.2.3.3.8 | a 12 m street lacks about 0.12 m of crown. What it needs stands below | yes, in rain and low light | L |
 | Pavement, each side | 3.5 m on classes 0–1, 2.25 m on 2–4, `core/space.js:219` | main 6, 5 or 4 m; collector 4.5, 4 or 3; local 3, 2.5 or 2 (1 m rebuilt): T13592 table 15 | narrow on main streets; room between houses decides | yes | L |
-| Lane | 3.25 m, at least 2.5 m, `core/space.js:536`, `:558` | 3.0–3.75 m, at least 2.75 m: T13592 table 10 | 0.25 m at the least | no | M |
+| Lane | 3.25 m, at least 2.3 m, painted and driven alike, `core/space.js` `LANE_W`, `LANE_MIN` | 3.0–3.75 m, at least 2.75 m: T13592 table 10 | 0.45 m at the least: with 2.75 m, 4,320 real streets of 4.6 to 5.5 m became one strip where cars wait for each other | no | M |
 | Kerb height | 13–14 cm, `core/space.js:215` | at least 12.5 cm: T13592 9.7.4 | none | – | – |
 | Median kerb | 0.30 m, `medians.js:6` | at least 0.30 m: T13592 9.7.5 | none | – | – |
 | Median width | from 0.6 m | at least 1–3 m by street: T13592 table 14 | narrow ones exist in reality; not changed | no | – |
@@ -108,7 +108,7 @@ Best done after the hairpins and road levels, since both change the same height 
 | To the kerb | 1.6 m to the trunk's middle, `place.js:14` | at least 0.6, 0.8, 1.0 m: C20, Q14 | within the rule, but deep in a 2.25 m pavement | a little | M |
 | Kind by pavement | tall kinds (sao, dầu, sấu) only on pavements of 3 m and more, bàng, bằng lăng, phượng and me (11–12 m tall) on narrower ones | small trees from 3 m of pavement, middle and tall from 5 m; narrower: none new, old ones may stay: C20, Q14 | **Mended** in part: our pavements are 3.5 m at most, so by the rule for new trees no street would have a tall one; ours stand for old trees | yes | – |
 | From a street corner | 5 m along the street to the next carriageway across | at least 5 m: Q14 2.3.3.2 d; 5–8 m: C20 | **Mended** | a little | – |
-| Clear stem over the road | 4.5 m, `core/space.js:222` | clearance 4.75 m, 4.5 m on local streets: T13592 9.10.2 | 0.25 m on main streets | no | S |
+| Clear stem over the road | 4.75 m on classes 0 to 3, 4.5 m on local streets, `core/space.js` `CLEAR_MAIN`, `CLEAR`; trees of measured streets as they were measured | clearance 4.75 m, 4.5 m on local streets: T13592 9.10.2 | **Mended** | no | S |
 
 ## Bridges, ramps, bus stops, railways
 

@@ -1,0 +1,45 @@
+name: Báo thiếu đường hoặc mẫu
+description: Một con đường, một mẫu xe, người, cây, nhà hay đồ vật còn thiếu hoặc sai trong danh mục.
+labels: [catalogue]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mọi người đều đọc được những gì bạn viết ở đây. **Không ghi địa chỉ nhà, số điện thoại, tên người, và không gửi ảnh có người.**
+        Một người của dự án đọc và tự thêm vào danh mục nếu đúng; không có gì được thêm tự động.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Loại
+      options: ["Đường phố", "Mẫu đồ vật"]
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: Tên
+      description: Tên đường như trên biển tên đường, hoặc tên đầy đủ của mẫu (hãng, đời, năm nếu là xe).
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Ở đâu
+      description: Chỉ ghi tên đường và phường, xã hoặc quận, huyện. Không ghi số nhà.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Nguồn công khai
+      description: Đường dẫn tới một trang ai cũng mở được cho thấy thứ này có thật. Trang Google Maps cũng được; đừng gửi kèm hình của họ.
+      placeholder: https://…
+    validations:
+      required: true
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Trước khi gửi
+      options:
+        - label: Không có địa chỉ nhà, số điện thoại hay ảnh người nào trong bài này.
+          required: true

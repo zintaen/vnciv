@@ -53,7 +53,8 @@ const HEAD = "attribute vec4 aLeg;\nattribute vec3 aGait;\nfloat gaitA() { retur
 const TURN = (v) => `{ float ga = gaitA(), gc = cos(ga), gs = sin(ga); ${v} }`;
 /** The shader's part (chain it into onBeforeCompile). A leg swings about its hip and lifts its foot as it comes forward. */
 export function gaitPatch(s) {
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + HEAD)
+  // (a graphics chip gives a corner 16 attributes, and the kit's take all but two: these pools never fade between levels, so its lodF is a constant here)
+  s.vertexShader = s.vertexShader.replace("attribute vec4 lodF;", "const vec4 lodF = vec4(0.0);").replace("#include <common>", "#include <common>\n" + HEAD)
     .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n" + TURN("objectNormal.yz = vec2(gc * objectNormal.y - gs * objectNormal.z, gs * objectNormal.y + gc * objectNormal.z);"))
     .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + TURN(`vec2 gp = transformed.yz - aLeg.xy;
 transformed.yz = aLeg.xy + vec2(gc * gp.x - gs * gp.y, gs * gp.x + gc * gp.y);

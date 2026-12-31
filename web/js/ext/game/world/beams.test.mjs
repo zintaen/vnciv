@@ -12,5 +12,6 @@ test("the nearest lit vehicles have the beams; one put away or switched off has 
   assert.ok(past(3, 0) < 0.1 && past(20, 0) === 1 && past(3, 2) === 1 && past(-3, 0) === 1, "the one behind in a queue lights nothing but a back");
   S.remove(all[0].object); dark(all[1]);
   assert.equal(placeBeams(0, 0, 1), BEAMS); assert.equal(xs()[0], 7);
+  const object = new Group(); object.position.set(45, 0, 0); S.add(object); const train = { object, at: [0, 3, 8], half: 1, k: 3 }; shine(train); placeBeams(0, 0, 1); assert.ok(xs().includes(45), "the train's lamps before the last of a queue"); dark(train);
   assert.equal(placeBeams(0, 0, 0), 0); assert.equal(U[3], 0);
 });

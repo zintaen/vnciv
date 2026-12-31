@@ -35,7 +35,8 @@ import urllib.request
 from pathlib import Path
 
 CHURN_NOISE = 1.10  # head's churn may be up to 10 % over main's (the spread of means between runners)
-CHURN_ACCEPTED = "2026.12.6"  # the one release whose churn the owner accepted over that (2026-12-28); the next number is held to it again
+CHURN_ACCEPTED = ("adbea18069e008361027e7d9683047b459e27946", "direct entry", 1.60)  # (main, words in the check's name, factor): for release 2026.12.8 only (owner, 2026-12-31). It ends by itself:
+# once that release is main, or against any other main, 1.10 holds again; entering from the map is held to 1.10 all along.
 # Held against release 2026.12.6 since it is main (merge 9f6938bb7, 2026-12-28): its streets, people and physics ask for more than the main before it,
 # and the owner accepted that once. On a runner: direct entry 1592 MB, from the map 987 MB, so 1751 and 1086 MB are the most a later release may ask for.
 # The factor and the median rule are as they were. The median starts anew from that main: histkey hashes this file, so the figures of the mains before it are left behind.
@@ -171,14 +172,9 @@ def pool(files):
     return out
 
 
-def _release():
-    return re.search(r'RELEASE = "([^"]+)"', (Path(__file__).resolve().parent.parent / "web/js/app/version.js").read_text())[1]
-
-
-def compare(files, baseline="measured in this run", hist=None, main_sha=None, release=None):
+def compare(files, baseline="measured in this run", hist=None, main_sha=None):
     """head-*.json and main-*.json (by file name), matched by check name; hist: history() of the pushes to main;
-    release: head's number (web/js/app/version.js): churn over main's fails, but in CHURN_ACCEPTED it is only said."""
-    release = release or _release()
+    main_sha: the main head is held against. Churn over CHURN_NOISE fails, but for CHURN_ACCEPTED's one main and check up to that factor."""
     hist = json.loads(Path(hist).read_text()) if hist and Path(hist).exists() else {}
     head = pool(f for f in files if Path(f).name.startswith("head"))
     main = pool(f for f in files if Path(f).name.startswith("main"))
@@ -200,8 +196,8 @@ def compare(files, baseline="measured in this run", hist=None, main_sha=None, re
                 why.append(f"GPU {hg} > {h['budget'][1]:g}")
         if hc is not None and mc is not None and hc > mc * CHURN_NOISE:
             over = f"churn {hc:.0f} > main {mc:.0f} x {CHURN_NOISE}"
-            if release == CHURN_ACCEPTED:
-                note = f"{over}: accepted by the owner for {release}"
+            if main_sha == CHURN_ACCEPTED[0] and CHURN_ACCEPTED[1] in name and hc <= mc * CHURN_ACCEPTED[2]:
+                note = f"{over}: accepted by the owner up to x {CHURN_ACCEPTED[2]}, against this main only"
             else:
                 why.append(over)
         fail |= bool(why)

@@ -1,7 +1,8 @@
 """Where a photographed vehicle's body paint lies, so that one model can stand in the street in several colours: a grey
 picture (512 px) over its albedo's coordinates, the paint found there, and the colours the model was sold in
-(web/js/ext/game/veh_paint.js wears them). Vehicles of one livery (buses, the rubbish truck, the green taxis, the
-ambulance) and those whose own colour is white, grey or black have none.
+(web/js/ext/game/veh_paint.js wears them, tools/compose/fleet.py the far copies). Vehicles of one livery (buses, the rubbish
+truck, the green taxis, the ambulance), white lorries (they stay white on the road) and those whose own colour is grey or
+black have none.
 
     python tools/blender/vehicles/paint_mask.py [vehicle id …]   (needs numpy, pillow; → web/assets/game/vehicles/paint/)
 
@@ -35,21 +36,23 @@ def linear(s):
 def mask(m, spec):
     """(paint 0..1 per texel of the albedo, the paint's linear colour, its share of the texels the model wears). Lamps, the
     cabin and the wheels are no paint."""
-    rgb = linear(m.img.astype(np.float64))
+    rgb, pale = linear(m.img.astype(np.float64)), white(spec)
     a = body_mask(rgb, spec["colors"][0])[0]
     h, w = a.shape
     off, worn = Image.new("L", (w, h)), Image.new("L", (w, h))
     d, e, low = ImageDraw.Draw(off), ImageDraw.Draw(worn), []
-    # (only tail lamps can look like paint, a red one; a head lamp is no colour at all, and bonnet lies in its frame)
-    lamps = [q for k, q in (spec.get("lamps") or {}).items() if q and len(q) == 5 and k.startswith("tail")]
+    # (on a coloured body only tail lamps can look like paint, a red one; on a white one the glass of a head lamp does: what of its frame faces ahead, for bonnet lies in it too)
+    lamps = [(*q, pale) for k, q in (spec.get("lamps") or {}).items() if q and len(q) == 5 and k.startswith("head" if pale else "tail")]
     knee = 0.42 * spec["actual_size"][1] if spec["category"] == "moto" else 0
     for name, tri, _, uv in m.parts:
         if uv is None:
             continue
         c = tri.mean(1)
         out = np.full(len(tri), bool(re.search(r"_interior|_wheel|_steering|_glass", name)))
-        for x, y, z, lw, lh in lamps:  # (both sides: the model is measured on one)
-            out |= (np.abs(np.abs(c[:, 0]) - abs(x)) < lw * 0.55) & (np.abs(c[:, 1] - y) < lh * 0.55) & (np.abs(c[:, 2] - z) < 0.35)
+        no = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        up = np.abs(no[:, 1]) > 0.7 * np.linalg.norm(no, axis=1)
+        for x, y, z, lw, lh, ahead in lamps:  # (both sides: the model is measured on one)
+            out |= (np.abs(np.abs(c[:, 0]) - abs(x)) < lw * 0.55) & (np.abs(c[:, 1] - y) < lh * 0.55) & (np.abs(c[:, 2] - z) < 0.35) & ~(up & ahead)
         for t, no in zip(uv, out):
             (d if no else e).polygon([(u * w, v * h) for u, v in t], 255)
         k = ~out & (c[:, 1] < knee)
@@ -58,7 +61,7 @@ def mask(m, spec):
     q = L2S(rgb)
     hue = np.arctan2(np.sqrt(3) * (q[..., 1] - q[..., 2]), 2 * q[..., 0] - q[..., 1] - q[..., 2])
     away = lambda x, c: np.abs((x - c + np.pi) % (2 * np.pi) - np.pi)  # noqa: E731
-    if a[worn].mean() < (0.45 if spec["category"] == "car" else 0.15):
+    if not pale and a[worn].mean() < (0.45 if spec["category"] == "car" else 0.15):
         # a muted paint (a Cub's old green, a forest green): paler than fleet.py looks for, and its hue in the photo is not
         # quite the catalogue's: the commonest one near it
         mx, sat = q.max(-1), (q.max(-1) - q.min(-1)) / np.maximum(q.max(-1), 1e-3)
@@ -70,11 +73,11 @@ def mask(m, spec):
             n = np.convolve(n, [1, 2, 3, 2, 1], "same")
             own += (e[n.argmax()] + e[n.argmax() + 1]) / 2
         a = np.maximum(a, np.clip((0.7 - away(hue, own)) / 0.2, 0, 1) * np.clip((sat - 0.08) / 0.05, 0, 1) * np.clip((mx - 0.1) / 0.08, 0, 1))
-    if a.any() and abs(float(np.median(hue[a > 0.8]))) < 0.15:  # a red paint: an orange turn signal is none of it
+    if not pale and a.any() and abs(float(np.median(hue[a > 0.8]))) < 0.15:  # a red paint: an orange turn signal is none of it
         a = a * np.clip((0.32 - hue) / 0.08, 0, 1)
     a = np.where(np.asarray(off) > 0, 0, a)
     a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)), np.float64) / 255  # (specks)
-    if knee and low:  # round a motorbike's engine paint lies in panels: where most of the metal near by is bare, it is a reflection
+    if knee and low and not pale:  # round a motorbike's engine paint lies in panels: where most of the metal near by is bare, it is a reflection
         c, area, uv = (np.concatenate(q) for q in zip(*low))
         t = np.minimum((uv.mean(1) % 1 * [w, h]).astype(int), [w - 1, h - 1])
         cell, sums = np.round((c - c.min(0)) / 0.04).astype(int) + 1, []
@@ -127,8 +130,13 @@ def word(h):
     return "xanh lá" if t < 168 else "xanh dương" if t < 255 else "tím"
 
 
+def white(spec):
+    """Whether it was photographed in white: told from its trim by being bright and grey (the glass, the lamps and the wheels are parts of their own)."""
+    return word(spec["colors"][0]) == "trắng"
+
+
 def coloured(spec):
-    """Whether the model's own paint is clearly a colour (white, grey and black cannot be told from its trim)."""
+    """Whether the model's own paint is clearly a colour (grey and black cannot be told from its trim)."""
     r = [x ** 2.2 for x in rgb(spec["colors"][0])]
     s = (max(r) - min(r)) / max(max(r), 0.001)
     return s >= 0.2 and not (max(r) < 0.08 and s < 0.6)
@@ -151,7 +159,7 @@ def main():
     man, sources = json.loads((GAME / "manifest.json").read_text())["vehicles"], json.loads((Path(__file__).parent / "paint_sources.json").read_text())
     f = out / "paint.json"
     rows = json.loads(f.read_text()) if ids and f.exists() else {}
-    for v in ids or [k for k, s in man.items() if coloured(s) and s["category"] != "bus" and k not in LIVERY | UNSURE]:
+    for v in ids or [k for k, s in man.items() if (coloured(s) or white(s) and s["category"] != "truck") and s["category"] != "bus" and k not in LIVERY | UNSURE]:
         m, (c, src) = Model(GAME / f"veh-{v}.glb.gz"), colours(man[v], sources.get(v))
         row = {"colours": c, "source": src}
         if m.img is not None:  # (else built in one colour: the game paints its vertices, no picture to mask)

@@ -8,7 +8,7 @@ import { shapes, nightSpec } from "./landmarks.js";
 import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { NIGHT, RAINU, WORLD_PBR } from "./world/materials.js";
 import { SKYU } from "./look/sky.js";
-import { packOf, getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, rmBind } from "./assets.js";
+import { packOf, getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, perMesh, rmBind } from "./assets.js";
 import { preserveGm } from "./detail/mask.js";
 import { SHADE, original, track } from "./look/shade.js";
 import { isSoftwareGpu, rendererName } from "./look/tier.js";
@@ -256,7 +256,7 @@ export function lmTrimMaterial(src, spec = nightSpec(null), top = 20, o = {}) {
     RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0;
     const bt = this.userData?.uLmBatch ?? this.userData?.lmBatch ?? obj?.userData?.uLmBatch ?? obj?.userData?.lmBatch;
     if (bt !== undefined && bt !== null) u.uLmBatch.value = bt;
-    prevRender?.call(this, r, sc, c, g, obj, grp);
+    prevRender?.call(this, r, sc, c, g, obj, grp); perMesh(r, this, RMU);
   };
   m.onBeforeCompile = (s) => {
     if (s.batching) s.fragmentShader = `#define USE_BATCHING\n${s.fragmentShader}`; // (three defines it for the vertex shader only: every landmark of the batch took the material's white light instead of its own)
@@ -383,8 +383,8 @@ vSfP = (modelMatrix * vec4(transformed, 1.0)).xyz; vSfN = mat3(modelMatrix) * ob
 vSfU = uv;`];
 const SF_FN = (cls, kind) => {
   const T = (k) => LM_TILE[k].toFixed(2), K = (k) => (k - 1).toFixed(1);
-  const uvp = kind === "roof" ? `bool sfTon = vSfU.x > 500.0; float sfK = sfTon ? ${K(SURF.ton)} : ${K(cls)};
-  vec2 sfQ = sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${T(SURF.ton)} : vSfU / ${T(cls)};`
+  const uvp = kind === "roof" ? `bool sfCem = vSfU.x > 2000.0, sfTon = vSfU.x > 500.0 && !sfCem; float sfK = sfCem ? ${K(SURF.plaster)} : sfTon ? ${K(SURF.ton)} : ${K(cls)};
+  vec2 sfQ = sfCem ? vec2(vSfP.x, -vSfP.z) / ${T(SURF.plaster)} : sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${T(SURF.ton)} : vSfU / ${T(cls)};`
     : kind === "wall" ? `float sfK = ${K(cls)}; vec3 sfF = normalize(cross(dFdx(vSfP), dFdy(vSfP))); vec2 sfH = sfF.xz; float sfL = length(sfH); // (the face's own normal: a vertex normal shared with a roof leans up)
   vec2 sfQ = (sfL > 0.5 ? vec2(dot(vSfP.xz, vec2(-sfH.y, sfH.x) / sfL), vSfP.y) : vSfP.xz) / ${T(cls)};`
       : `float sfK = ${K(cls)}; vec2 sfQ = (vec2(vSfP.x, -vSfP.z)${cls === SURF.slab ? " + vSfP.y" : " + (abs(vSfN.y) < 0.5 ? vSfP.y : 0.0)"}) / ${T(cls)};`; // (+ y: no smear down a pavement's side faces, or a road's down a hillside)
@@ -450,15 +450,17 @@ const SF_PBR_FN = (slot, alt, isRoad = false, isGrass = false, isWall = false) =
     return `#include <normal_fragment_maps>
 if (uSfOn > 0.5) {
   vec3 sfN = normalize(vSfN) * faceDirection;
-  bool sfTon = vSfU.x > 500.0;
-  vec2 sfQ = sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${t1} : vSfU / ${t0};
+  bool sfCem = vSfU.x > 2000.0, sfTon = vSfU.x > 500.0 && !sfCem; // (a flat cement roof among them: geom.js CEM)
+  vec2 sfQ = sfCem ? vec2(vSfP.x, -vSfP.z) / ${WORLD_PBR.roof_flat.tile.toFixed(2)} : sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${t1} : vSfU / ${t0};
   vec2 dqX = dFdx(sfQ), dqY = dFdy(sfQ);
-  vec3 sfB = sfTon ? textureGrad(uSfAltNrm, sfQ, dqX, dqY).rgb : textureGrad(uSfNrm, sfQ, dqX, dqY).rgb;
-  vec3 sfOrm = sfTon ? textureGrad(uSfAltOrm, sfQ, dqX, dqY).rgb : textureGrad(uSfOrm, sfQ, dqX, dqY).rgb;
+  vec3 sfB = sfCem ? textureGrad(uSfCemNrm, sfQ, dqX, dqY).rgb : sfTon ? textureGrad(uSfAltNrm, sfQ, dqX, dqY).rgb : textureGrad(uSfNrm, sfQ, dqX, dqY).rgb;
+  vec3 sfOrm = sfCem ? textureGrad(uSfCemOrm, sfQ, dqX, dqY).rgb : sfTon ? textureGrad(uSfAltOrm, sfQ, dqX, dqY).rgb : textureGrad(uSfOrm, sfQ, dqX, dqY).rgb;
+  float sfFar = sfTon ? smoothstep(0.007, 0.016, max(length(dqX), length(dqY))) : 0.0; sfB = mix(sfB, vec3(0.5, 0.5, 1.0), sfFar); // (ribs a few pixels wide gleamed in stripes at night: their relief goes into the roughness)
+  bool sfSlab = vSfU.x > 3500.0; if (sfSlab) { sfB = vec3(0.5, 0.5, 1.0); sfOrm.r = 1.0; } // (a balcony or a step: geom.js outworks)
 #ifdef USE_MAP
   diffuseColor.rgb *= mix(1.0, sfOrm.r, 0.25);
 #else
-  vec3 sfA = (sfTon ? textureGrad(uSfAltAlb, sfQ, dqX, dqY).rgb : textureGrad(uSfAlb, sfQ, dqX, dqY).rgb) / 0.842;
+  vec3 sfA = (sfCem ? textureGrad(uSfCemAlb, sfQ, dqX, dqY).rgb : sfTon ? textureGrad(uSfAltAlb, sfQ, dqX, dqY).rgb : textureGrad(uSfAlb, sfQ, dqX, dqY).rgb) / 0.842; if (sfSlab) sfA = vec3(1.0);
   diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.35), 0.90);
 #endif
   vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP);
@@ -467,7 +469,7 @@ if (uSfOn > 0.5) {
   vec3 sfW = normalize(sfN + 0.85 * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
   normal = normalize((viewMatrix * vec4(sfW, 0.0)).xyz);
 #ifdef STANDARD
-  roughnessFactor = clamp(sfOrm.g, 0.04, 1.0);
+  roughnessFactor = clamp(mix(sfOrm.g, max(sfOrm.g, 0.6), sfFar), 0.04, 1.0);
   metalnessFactor = clamp(sfOrm.b, 0.0, 1.0);
 #endif
 }`;
@@ -567,10 +569,11 @@ export function surfaced(m, cls, kind = "flat") {
   const isGrass = !alt && !isWall && cls === SURF.grass;
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
+    if (kind === "roof") s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "#ifdef USE_MAP\nif (vMapUv.x < 2000.0) {\n#include <map_fragment>\n}\n#endif"); // (no tiles on a flat roof)
     if (s.shaderID !== "standard" && s.shaderID !== "physical" && isSoftwareGpu(rendererName(r))) return; // (the light level on a software renderer: small pre-atlas maps, the atlas's samples slowed every frame; on a chip its Lambert twin wears the same surface)
     if (slot) {
       Object.assign(s.uniforms, { uSfOn: WORLD_PBR.on, uSfAlb: slot.albedo, uSfNrm: slot.normal, uSfOrm: slot.orm });
-      if (alt) Object.assign(s.uniforms, { uSfAltAlb: alt.albedo, uSfAltNrm: alt.normal, uSfAltOrm: alt.orm });
+      if (alt) Object.assign(s.uniforms, { uSfAltAlb: alt.albedo, uSfAltNrm: alt.normal, uSfAltOrm: alt.orm, uSfCemAlb: WORLD_PBR.roof_flat.albedo, uSfCemNrm: WORLD_PBR.roof_flat.normal, uSfCemOrm: WORLD_PBR.roof_flat.orm });
       if (isRoad) {
         s.uniforms.uWet ??= RAINU.uWet;
         s.uniforms.uRain ??= RAINU.uRain;
@@ -590,7 +593,7 @@ export function surfaced(m, cls, kind = "flat") {
 varying vec3 vSfP; varying vec3 vSfN; varying vec2 vSfU;
 uniform float uSfOn; uniform sampler2D uSfAlb; uniform sampler2D uSfNrm; uniform sampler2D uSfOrm;
 ${pbrDecls}
-${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampler2D uSfAltOrm;" : ""}`)
+${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampler2D uSfAltOrm; uniform sampler2D uSfCemAlb; uniform sampler2D uSfCemNrm; uniform sampler2D uSfCemOrm;" : ""}`)
         .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt, isRoad, isGrass, isWall));
       if (isGrass) { s.uniforms.uLawn = SHADE.uLawn; s.fragmentShader = "uniform float uLawn;\n" + s.fragmentShader.replace("#include <aomap_fragment>", "#include <aomap_fragment>\n#ifdef SHEEN\nreflectedLight.directDiffuse *= uLawn; reflectedLight.indirectDiffuse *= uLawn;\n#endif"); }
       if (isRoad) {

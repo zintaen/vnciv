@@ -11,6 +11,7 @@ import unittest.mock
 from pathlib import Path
 
 from pipeline.street import check, dated, place, plan, proof, reread, rules, state, work
+from tests import small_street
 
 T = dict(newest=None, src="read", date="2025-08-21", photo="123456789012345", conf=.8)
 S = dict(id="x", name="X", looked=dict(photos="2025-09-20", osm="2025-09-20"), axis=[[106.7, 10.77], [106.701, 10.77]], length=109.4, day="2025-08-21", sources=["mapillary", "osm"], inferred=0,
@@ -208,7 +209,16 @@ class Gate(unittest.TestCase):
     def test_text_is_only_text(self):
         for t in ("call 0901 234 567", "0901234567", "see https://x.y", "<b>x</b>", "a\u202eb"):
             self.assertTrue(broken(signs=[dict(T, a=33, o=5, text=t)]), t)
-        self.assertTrue(broken(sources=["mapillary", "google street view"]))
+        self.assertTrue(broken(sources=["mapillary", "google street view"]))  # (the name is google_look)
+        self.assertEqual(broken(sources=["mapillary", "google_look"]), broken())
+        only = {**S, "trees": [{**t, "photo": "google_look"} for t in S["trees"]]}
+        self.assertEqual(check.looked_at(only), {"trees": len(S["trees"])})
+        self.assertNotIn("trees", reread.askable(only))
+        self.assertIn("trees", reread.askable(S))
+
+    def test_a_change_of_words_sends_no_street_back(self):
+        """After a change that asks nothing new, name the older version for the new one; any later change makes that void."""
+        self.assertTrue(all(rules.stands(v, k) and not rules.stands(v, "0" * 12) for k, V in rules.NO_NEW_DEMAND.items() for v in V))
         self.assertTrue(broken(note="x"))
 
     def test_only_its_own_files(self):
@@ -233,22 +243,19 @@ class Gate(unittest.TestCase):
             g = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *a], cwd=d, check=True, capture_output=True)
             g("init", "-qb", "main")
             g("commit", "-qm", "0", "--allow-empty")
-            o = Path(d, check.DATA, "hcm-60-60")
+            o = Path(d, check.DATA, small_street.AREA)
             (o / "proof").mkdir(parents=True)
-            f = dict(claim=dict(cluster="hcm-60-60", since="2026-12-24"), x=S, reread=dict(x=dict(answers={q["q"]: q["true"] for q in reread.sample(S)}, now=[p["id"] for V in reread.askable(S).values() for p in V] + ["a901234567", "x901234567"])),
-                     built=dict(x=dict(sha=dated.seal(json.dumps(S)), kinds=dict(trees=[5, 5]), missing={}, extra={})))
-            for n, v in f.items():
-                (o / f"{n}.json").write_text(json.dumps(v))
-            (o / "proof/x-plan.svg").write_text(proof.plan(S))
+            for n, v in small_street.files().items():
+                (o / n).write_text(v)
             g("switch", "-qc", "pr")
             g("add", ".")
             g("commit", "-qm", "1")
             run = lambda *a, **k: check.ci("main", "pr", *a, **k, cwd=d)
-            self.assertEqual(run(["entry-passed"], title="[street] hcm-60-60"), 1)  # not signed off
+            self.assertEqual(run(["entry-passed"], title="[street] " + small_street.AREA), 1)  # not signed off
             g("commit", "-sqm", "1", "--amend")
-            self.assertEqual(run(["entry-passed"], title="[street] hcm-60-60"), 0)
+            self.assertEqual(run(["entry-passed"], title="[street] " + small_street.AREA), 0)
             g("commit", "-qm", "1b", "--allow-empty")
-            self.assertEqual(run(["entry-passed"], title="[street] hcm-60-60"), 1)  # one of two is not
+            self.assertEqual(run(["entry-passed"], title="[street] " + small_street.AREA), 1)  # one of two is not
             g("reset", "-q", "HEAD~")
             self.assertEqual(run([]), 1)
             self.assertEqual(run(["entry-passed"], title="other"), 1)
@@ -337,6 +344,18 @@ class NewComputer(unittest.TestCase):
             self.assertTrue(all({"street", "date", "done", "next"} == set(n) for n in N))
 
 
+class Codes(unittest.TestCase):
+    def test_a_reader_can_answer_with_every_sign_there_is(self):
+        import tempfile
+        from pipeline.street import work
+        with tempfile.TemporaryDirectory() as d:
+            work.codes(Path(d))
+            C = json.loads((Path(d) / "codes.json").read_text(encoding="utf-8"))
+        for k in ("W.225", "R.415a", "I.423b", "P.102", "none", "text"):
+            self.assertIn(k, C)
+        self.assertNotIn("trang", C["W.225"])
+
+
 class Newcomer(unittest.TestCase):
     """What a clean clone meets first (docs/BUILD_GUIDE.md)."""
     def sh(self, *a, **k):
@@ -367,6 +386,29 @@ class Newcomer(unittest.TestCase):
                             ("công cụ xử lý ảnh", M["packages_mb"]), ("tools that work on photos", M["packages_mb"])):
             told = mb(re.search(re.escape(words) + r" \| ([\d.,]+) MB", guide)[1])
             self.assertLess(abs(told - real), .15 * real, f"{words}: {told} MB told, {real:.0f} MB real")
+
+    def test_every_command_in_the_two_guides_exists(self):
+        """Run with --help (or bare, where that only says how to use it); a `street`, `hq` or tool name that is gone is found at once."""
+        ran = set()
+        for page in ("BUILD_GUIDE.md", "MAINTAINER_GUIDE.md"):
+            t = (check.ROOT / "docs" / page).read_text()
+            vi, en = t.split("\n# Build Vietnam with us" if page[0] == "B" else "\n# The main developer's handbook")
+            C = [sorted(set(re.findall(r"python3? (?:-m pipeline[\w.]*(?: (?:street|catalogue|hq) [a-z]+(?: grade)?| [a-z]+)?|tools/\S+\.py)", x))) for x in (vi, en)]
+            self.assertEqual(*C, f"{page}: the two languages name other commands")
+            self.assertGreater(len(C[0]), 9)
+            ran |= {re.sub(r"^python3? ", "", c) for c in C[0]}
+            for f in re.findall(r"\]\((?!http|#)([^)#]+)", t):
+                self.assertTrue((check.ROOT / "docs" / f).exists(), f)
+        known = (check.ROOT / "pipeline/street/__init__.py").read_text()
+        for c in sorted(ran):
+            a = c.split()
+            if a[:3] == ["-m", "pipeline", "street"]:
+                self.assertRegex(known, rf"""["']{a[3]}["']""", c)
+            elif a[1:2] == ["pipeline"]:
+                self.assertIn(f"def cmd_{a[2]}(", (check.ROOT / "pipeline/__main__.py").read_text(), c)
+            else:
+                r = self.sh(*a, "--help")
+                self.assertNotRegex(r.stderr, "No module named|can't open file|Traceback", c)
 
     def test_the_small_example_meets_the_check_and_a_wrong_one_does_not(self):
         from pipeline import model_standard as m

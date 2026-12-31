@@ -2,19 +2,21 @@
 // meshes crossfaded by the camera's distance; the rooftop water tanks; the collision and camera rays (logic.js
 // blocker). And the kit houses and blocks the kit relay lays near the player (systems/kit.js relay): kitHouse,
 // kitBlock.
-import { BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
+import { Box3, BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Sphere, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
-import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum, freeFarAccum, roofLevel } from "../geom.js";
-import { hidden, standIn } from "../landmarks.js";
+import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid, createFarAccum, finishFarAccum, freeFarAccum, roofLevel } from "../geom.js";
+import { hidden, placeRow, standIn } from "../landmarks.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
-import { heightOf, lookTags, blocker } from "../logic.js";
+import { heightOf, lookTags, blocker, toMap } from "../logic.js";
 import { corners, redLamps, TALL } from "../world/redlamps.js";
 import { debiasGhslRows } from "../heights.js";
 import { wear } from "../look/shade.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed, farWindows, NIGHT } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, computeNormalsQ8, COLONIAL_WIKI, holed, farWindows, NIGHT } from "../world/materials.js";
+import { neighbours, typicalFronts } from "../world/typical.js";
 import { box } from "../world/meshes.js";
 import { deckMat, decksGeo, decksOf } from "../world/decks.js";
+import { shoreFeet } from "../world/stilts.js";
 import { frontProps } from "../world/place.js";
 import { isFront } from "../measured/frame.js";
 import { free } from "../../../core/util.js";
@@ -51,6 +53,7 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   const red = lmRows.flatMap((r) => { const P = r.asset && (getAsset(r.asset) || getAsset(`${r.asset}@1`))?.geometry?.attributes.position; if (!P) return []; let m = 0; for (let i = 1; i < P.count; i++) if (P.getY(i) > P.getY(m)) m = i; return P.getY(m) < TALL ? [] : [[r.x + P.getX(m), gnd(r.x, r.y) + P.getY(m) + 0.5, P.getZ(m) - r.y]]; }); // (a tall model's: on its highest point)
   const inR = (q, x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
   const hideAt = (b) => { if (!hideR.length) return false; let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return hideR.some((q) => inR(q, x / n, y / n)); }; // (a model's own "hide" outlines: the blocks it replaces)
+  const plinth = (b) => { const [mx, my] = midXY(b); return (C.statues || []).some((r) => Math.hypot(mx - r.x, my - r.y) < 6); }; // (not drawn: `clear`; the statue holds its own ground, systems/placement.js: that block stood there unseen, 5.8 m high round the one in Bến Tre)
   const midXY = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return [x / n, y / n]; };
   const mid = (b) => { const [x, y] = midXY(b); return Math.floor(x / 2) * 65536 + Math.floor(y / 2); };
   const cleared = (b) => clear.length > 0 && clear.some(([x, y, r]) => { const [mx, my] = midXY(b); return Math.hypot(mx - x, my - y) < r; });
@@ -65,7 +68,7 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
   // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
   const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
-  const bopt = { tags, roadD, old: oldFabric(debiasedB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null, slopedGround: !!w.slopedGround, land: w.plane };
+  const bopt = { region: C.origin?.lat > 18 ? "red_river" : "" /* (north or south: typical.js) */, place: C.map && C.origin ? (x, y) => { const [u, v] = toMap(C, x, y), m = C.map.m_per_unit || 200; return [u * m, -v * m]; } : null /* (the same house in the street tiles: detail/draw.js origin) */, tags, roadD, old: oldFabric(debiasedB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null, slopedGround: !!w.slopedGround, land: w.plane };
   const isClean = w.lodTier === "clean" || occ;
   const pxFor = (k) => (isClean ? 64 : (k === "shop" || k === "house" ? 256 : 128));
   const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => cachedFacade(w.renderer, k, pxFor(k), s, aniso));
@@ -76,7 +79,7 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   const facadeMats = bmats.map((f, k) => holed(k === MAT.GLASS ? new MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45 })
     : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 }), "box"));
   for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) surfaced(facadeMats[k], SURF.plaster, "wall"); // (the surface atlas, lmdraw.js)
-  farWindows(facadeMats[MAT.PLAIN], NIGHT.uWindows); facadeMats[MAT.PLAIN].userData.wall = true; // (physics/breach.js)
+  typicalFronts(farWindows(facadeMats[MAT.PLAIN], NIGHT.uWindows), NIGHT.uWindows); facadeMats[MAT.PLAIN].userData.wall = true; // (physics/breach.js)
   texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
   facadeMats[MAT.ROOF] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box"), SURF.plaster); // (a cement roof)
   facadeMats[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box"), SURF.rooftile, "roof"); // (ngói, tôn: 1024^2 PBR in real, roof_ngoi_albedo in clean)
@@ -86,12 +89,14 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) facadeMats[k].userData.pbr = { roughness: p };
   const bgeo = { n: 0, styles: {}, tanks: [], kit: [], blocks: [] };
   const tileRows = [...tiles.values()];
+  bopt.near = neighbours(tileRows.flat()); let from = 0; // (over a tile's edge too; from: a tile's first house among them all)
   // building tiles (≈250 m, frustum-culled by the camera and the shadow pass), each in three meshes crossfaded by the
   // distance of each vertex from the camera (assets.js lodPatch): near = the footprints with their roofs; its details
   // (awnings, balconies, parapets, stair heads) within TILE_D[1]; far = one oriented box with a flat roof per
   // building (geom.js far) beyond TILE_D[0], all tiles' in one mesh (a group per material: ~6 draw calls, not one per
   // tile and material; the fade is by each vertex's distance). One-instance InstancedMeshes: the fade is a per-instance
   // attribute.
+  const PIECE = 16, SLICE_MS = 3, AHEAD = 120; // (houses a step; ms a frame; m before a tile's houses are wanted)
   const tileLod = [], tileOne = (g, mat, c) => {
     const matFor = Array.isArray(mat) ? mat.map((m) => wear(m)) : wear(mat);
     const m = new InstancedMesh(g, matFor, 1);
@@ -101,21 +106,23 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
     scene.add(m);
     return m;
   };
+  for (const rows of tileRows) shoreFeet(rows, w.sp0.wet, gnd);
   const totalFarRows = tileRows.reduce((s, r) => s + r.length, 0);
   let farAccum = totalFarRows ? createFarAccum(totalFarRows) : null;
   let farM = null;
   try {
     for (const rows of tileRows) {
       yield;
-      const b = buildings(rows, gnd, { ...bopt, farInto: farAccum, metaOnly: true }); // (the far boxes + tile metadata; near geometry built lazily on demand)
+      const b = buildings(rows, gnd, { ...bopt, from, farInto: farAccum, metaOnly: true }); // (the far boxes + tile metadata; near geometry built lazily on demand)
       bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v);
       for (const o of b.kit) bgeo.kit.push(o);
       for (const o of b.blocks) bgeo.blocks.push(o);
       for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
       if (b.bounds) {
         const { minX, maxX, minZ, maxZ } = b.bounds;
-        tileLod.push({ rows, c: new Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2), r: Math.hypot(maxX - minX, maxZ - minZ) / 2 + 2, near: null, detail: null });
+        tileLod.push({ rows, from, c: new Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2), r: Math.hypot(maxX - minX, maxZ - minZ) / 2 + 2, near: null, detail: null });
       }
+      from += rows.length;
     }
     tiles.clear();
     tileRows.length = 0;
@@ -139,7 +146,7 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
     // (negative = by each vertex's distance, assets.js: a tile is ~250 m across)
     if (t.near) {
       const a = t.near.geometry.attributes.lodF.array;
-      a[0] = 0; a[1] = 0; a[2] = -D * 0.9; a[3] = -D * 1.1;
+      a[0] = 0; a[1] = 0; a[2] = -D * 0.95; a[3] = -D * 1.05; /* (a narrow band: the two levels' outlines differ, and all in it stand full of holes while the camera moves) */
       t.near.geometry.attributes.lodF.needsUpdate = true;
     }
     if (t.detail) {
@@ -148,53 +155,64 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
       t.detail.geometry.attributes.lodF.needsUpdate = true;
     }
   }
-  function buildTile(t, lazyScratch, D, Dd) {
-    const b = buildings(t.rows, gnd, { ...bopt, scratch: lazyScratch });
-    const bg = geo(b, false);
-    bg.computeBoundingBox();
-    const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
-    bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
-    for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
-    t.c = c;
-    t.r = Math.hypot(bg.boundingBox.max.x - bg.boundingBox.min.x, bg.boundingBox.max.z - bg.boundingBox.min.z) / 2;
+  /** A tile's near houses, some PIECE at a step (typical fronts cost three times the plain blocks: a tile at once was a jerk), then all in one mesh. */
+  function* tileSteps(t) {
+    const parts = [], c = t.c, SIZE = { position: 3, color: 3, normal: 3, uv: 2, front: 2, kitc: 2 }, box = new Box3(), v3 = new Vector3();
+    for (let a = 0; a < t.rows.length; a += PIECE) {
+      const b = buildings(t.rows, gnd, { ...bopt, from: t.from, part: [a, a + PIECE] }), P = b.position;
+      for (let i = 0; i < P.length; i += 3) { P[i] -= c.x; P[i + 2] -= c.z; box.expandByPoint(v3.set(P[i], P[i + 1], P[i + 2])); } // (the instance carries the centre: the shader's distance is to it)
+      b.normal = computeNormalsQ8(P, b.index).array; parts.push(b); yield;
+    }
+    const nv = parts.reduce((s, b) => s + b.position.length / 3, 0), ni = parts.reduce((s, b) => s + b.index.length, 0), per = new Array(8).fill(0), out = { index: nv <= 65535 ? new Uint16Array(ni) : new Uint32Array(ni) }, groups = [];
+    for (const k in SIZE) if (parts[0]?.[k]) out[k] = new parts[0][k].constructor(nv * SIZE[k]);
+    for (const b of parts) for (const g of b.groups) per[g.mat] += g.count;
+    const at = []; for (let mat = 0, q = 0; mat < 8; mat++) { at[mat] = q; if (per[mat]) groups.push({ start: q, count: per[mat], mat }); q += per[mat]; }
+    let v = 0, done = 0;
+    for (const b of parts) {
+      for (const k in SIZE) if (out[k]) out[k].set(b[k], v * SIZE[k]);
+      for (const g of b.groups) { let q = at[g.mat]; for (let i = g.start; i < g.start + g.count; i++) out.index[q++] = b.index[i] + v; at[g.mat] = q; }
+      v += b.position.length / 3; free(b.position, b.color, b.uv, b.front, b.kitc, b.normal, b.index); if (!(++done % 8)) yield;
+    }
+    yield;
+    const bg = geo(out, false); yield;
+    bg.boundingBox = box; bg.boundingSphere = box.getBoundingSphere(new Sphere());
+    for (const gr of groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
+    t.r = Math.hypot(Math.max(-box.min.x, box.max.x), Math.max(-box.min.z, box.max.z));
     t.near = tileOne(bg, facadeMats, c);
-    const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
+    const dg = groups.find((gr) => gr.mat === MAT.DETAIL);
     if (dg) {
       const g2 = new BufferGeometry();
       for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
-      g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
+      g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); g2.boundingSphere = bg.boundingSphere;
       t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
     }
-    stampLod(t, D, Dd);
+    stampLod(t, ...TILE_D());
     w.markRefl?.(t.near); w.markRefl?.(t.detail);
     t.rows = null;
     if (--unbuiltTiles === 0 && bopt.grid) { free(bopt.grid.h); bopt.grid = null; }
+  }
+  /** The houses round (x, y) before the first picture there: in slices too, turn() between them (mode.js). */
+  async function arrive(x, y, turn) {
+    for (const t of [...tileLod]) if (t.rows && Math.hypot(t.c.x - x, t.c.z + y) - t.r < TILE_D()[0] * 1.1 + AHEAD) for (t.steps ||= tileSteps(t); !w.disposed && t.rows && !t.steps.next().done;) await turn();
   }
   let tileKey = "";
   /** Each draw: which of a tile's meshes are in, and (on a tier change) their fades. */
   function tilesLod() {
     const [D, Dd] = TILE_D(), air = !!scene.userData.flying, key = `${D}|${Dd}|${air}`, cp = camera.position;
-    let lazyScratch = null;
-    try {
-      for (const t of tileLod) {
-        let d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z);
-        if (d - t.r < D * 1.1 + 1 && !t.near && t.rows) {
-          lazyScratch ||= createBuildScratch(false);
-          buildTile(t, lazyScratch, D, Dd);
-          d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z);
-        } else if (t.near && key !== tileKey) {
-          stampLod(t, D, Dd);
-        }
-        if (t.near) {
-          const r = t.r; // (nearest and farthest parts: d ∓ r)
-          t.near.visible = d - r < D * 1.1 + 1;
-          if (t.detail) t.detail.visible = d - r < Dd * 1.1 + 1;
-        }
+    const t0 = performance.now();
+    for (const t of tileLod) {
+      const d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z);
+      if (!t.near && t.rows && d - t.r < D * 1.1 + AHEAD) { // (made in slices before it is needed; where its far boxes go already, at once: there must be no hole)
+        t.steps ||= tileSteps(t); const now = d - t.r < D * (air ? 0.95 : 1.06);
+        while ((now || performance.now() - t0 < SLICE_MS) && !t.steps.next().done);
+      } else if (t.near && key !== tileKey) stampLod(t, D, Dd);
+      if (t.near) {
+        const r = t.r; // (nearest and farthest parts: d ∓ r)
+        t.near.visible = d - r < D * 1.1 + 1;
+        if (t.detail) t.detail.visible = d - r < Dd * 1.1 + 1;
       }
-    } finally {
-      if (lazyScratch) { freeBuildScratch(lazyScratch); freeGeoScratch(); }
     }
-    if (farM && key !== tileKey) { farM.geometry.attributes.lodF.array.set(air ? [-D * 0.8, -D * 0.9, 0, 0] : [-D * 0.86, -D * 1.06, 0, 0]); /* (a little before the house goes: their walls lie some metres apart, and between them one saw the sky; in a flight the box stands before the house goes: a tower swept through the fade showed the ground through it) */ farM.geometry.attributes.lodF.needsUpdate = true; }
+    if (farM && key !== tileKey) { farM.geometry.attributes.lodF.array.set(air ? [-D * 0.87, -D * 0.94, 0, 0] : [-D * 0.91, -D * 1.01, 0, 0]); /* (a little before the house goes: their walls lie some metres apart, and between them one saw the sky; in a flight the box stands before the house goes: a tower swept through the fade showed the ground through it) */ farM.geometry.attributes.lodF.needsUpdate = true; }
     tileKey = key;
   }
   if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
@@ -202,10 +220,10 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   // (a modelled landmark's parts that no building row covers are as solid as the rest of it: a wing of the Museum of the Revolution was walked through)
   const ringOf = (b) => { const q = []; for (let i = 2; i + 1 < b.length; i += 2) q.push([b[i], b[i + 1]]); return q; }, under_ = lmRows.length ? debiasedB.filter(lmHide).map(ringOf) : [];
   const bare = (p) => { const q = ringOf(p), X = q.map((v) => v[0]), Y = q.map((v) => v[1]), x0 = Math.min(...X), y0 = Math.min(...Y), u = (Math.max(...X) - x0) / 12, v = (Math.max(...Y) - y0) / 12; let n = 0, c = 0; for (let i = 0.5; i < 12; i++) for (let j = 0.5; j < 12; j++) if (inR(q, x0 + i * u, y0 + j * v)) { n++; if (under_.some((r) => inR(r, x0 + i * u, y0 + j * v))) c++; } return c < n * 0.9; };
-  const wings = lmRows.flatMap((r) => (r.asset && standIn(r, kitInfo(r.asset))?.parts || []).filter((p) => !p[1]).map((p) => [p[0] * 10, 0, ...p.slice(6)])).filter(bare);
+  const wings = lmRows.concat(kitPlaces(C.id).map(([n, a]) => placeRow(n, a))).flatMap((r) => (r.asset && standIn(r, kitInfo(r.asset))?.parts || []).filter((p) => !p[1]).map((p) => [p[0] * 10, 0, ...p.slice(6)])).filter(bare);
   const decks = decksOf([...tiles.values()].flat(), w.sp0.wet, gnd); if (decks.length) { const m = new Mesh(keep(decksGeo(decks)), deckMat()); m.name = "decks"; m.castShadow = w.casts; m.receiveShadow = true; scene.add(m); }
   const planks = decks.map((d) => [4, 0, ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([u, v]) => [d.x + u * d.l * d.c - v * d.w * d.s, d.y + u * d.l * d.s + v * d.w * d.c])]); // (as solid as a house 0.4 m high)
-  const block = blocker(debiasedB.concat(wings, planks), half, 10, tags, { level: (r) => roofLevel(r, gnd, tags, bopt.slopedGround), base: gnd, shape: (x, y) => w.shapes.at(x, y), shaped: (r) => isFront(r) || lmHide(r) || (under.size && under.has(mid(r))) || hideAt(r) });
+  const block = blocker(debiasedB.filter((r) => !plinth(r)).concat(wings, planks), half, 10, tags, { level: (r) => roofLevel(r, gnd, tags, bopt.slopedGround), base: gnd, shape: (x, y) => w.shapes.at(x, y), shaped: (r) => isFront(r) || lmHide(r) || (under.size && under.has(mid(r))) || hideAt(r) });
   // rooftop water tanks (stainless, on a small stand)
   const nt = bgeo.tanks.length / 5, TK = bgeo.tanks;
   let tankM = null;
@@ -229,7 +247,7 @@ register("scene", { id: "houses", order: 200, pause: true, *build(w) {
   }
   Object.assign(w, { roadD, tile, bgeo, facadeMats, block, fillTanks, prewarmPbr: (yieldFn) => prewarmPbr(facadeMats, yieldFn) });
   return {
-    draw: tilesLod,
+    draw: tilesLod, arrive,
     setDay({ lit }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = lit * WINDOW_GLOW; }, // (windows with the lamps: systems/sky.js lit)
     uploadAll(off) { for (const t of tileLod) for (const m of [t.near, t.detail]) if (m && !m.visible) { m.visible = true; off.push(m); } },
     dispose() { if (bopt.grid) { free(bopt.grid.h); bopt.grid = null; } tileLod.length = 0; farM = null; },

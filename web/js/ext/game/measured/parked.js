@@ -14,15 +14,15 @@ const MODELS = { cars: ["car_toyota_vios", "car_honda_crv", "car_mazda_cx5", "ca
 
 /** Where each model's plates sit, [place, turn, size]: from assets/game/vehicles/manifest.json (life.test.mjs compares), whose 1.4 MB no first view waits for. */
 export const PLATES = {
-  car_toyota_vios: [[[0, 0.492, 2.2302], [0.0072, 0, 0], [0.52, 0.11]], [[0, 0.748, -2.1088], [-0.4229, 3.1416, 0], [0.52, 0.11]]],
-  car_honda_crv: [[[0, 0.54, 2.3704], [-0.0874, 0, 0], [0.52, 0.11]], [[0, 0.708, -2.2374], [-0.3392, 3.1416, 0], [0.33, 0.165]]],
-  car_mazda_cx5: [[[0, 0.484, 2.3076], [-0.1777, 0, 0], [0.52, 0.11]], [[0, 0.884, -2.1652], [-0.1282, 3.1416, 0], [0.52, 0.11]]],
-  car_hyundai_accent: [[[0, 0.404, 2.2497], [0.001, 0, 0], [0.52, 0.11]], [[0, 0.756, -2.1648], [-0.3499, 3.1416, 0], [0.33, 0.165]]],
-  car_toyota_innova: [[[0, 0.516, 2.3974], [-0.029, 0, 0], [0.52, 0.11]], [[0, 0.924, -2.2686], [-0.143, 3.1416, 0], [0.33, 0.165]]],
-  honda_vision: [[[0, 0.4235, -0.9769], [-0.24, 3.1416, 0], [0.19, 0.14]]],
-  honda_wave_rs: [[[0, 0.5315, -0.9423], [-0.24, 3.1416, 0], [0.19, 0.14]]],
-  yamaha_sirius: [[[0, 0.5195, -0.9087], [-0.24, 3.1416, 0], [0.19, 0.14]]],
-  honda_sh: [[[0, 0.7655, -1.1178], [-0.24, 3.1416, 0], [0.19, 0.14]]],
+  car_toyota_vios: [[[0.0, 0.484, 2.2302], [0.0161, 0.0, 0.0], [0.52, 0.11]], [[0.0, 0.748, -2.1139], [-0.4229, 3.1416, 0.0], [0.33, 0.165]]],
+  car_honda_crv: [[[0.0, 0.54, 2.3704], [-0.0875, 0.0, 0.0], [0.52, 0.11]], [[0.0, 0.74, -2.2279], [-0.2866, 3.1416, 0.0], [0.52, 0.11]]],
+  car_mazda_cx5: [[[0.0, 0.484, 2.3077], [-0.1734, 0.0, 0.0], [0.52, 0.11]], [[0.0, 0.884, -2.1737], [-0.132, 3.1416, 0.0], [0.33, 0.165]]],
+  car_hyundai_accent: [[[0.0, 0.404, 2.2499], [0.0018, 0.0, 0.0], [0.52, 0.11]], [[0.0, 0.756, -2.1647], [-0.3494, 3.1416, 0.0], [0.33, 0.165]]],
+  car_toyota_innova: [[[0.0, 0.516, 2.3974], [-0.0292, 0.0, 0.0], [0.52, 0.11]], [[0.0, 0.924, -2.2686], [-0.1431, 3.1416, 0.0], [0.33, 0.165]]],
+  honda_vision: [[[0.0, 0.4235, -0.9769], [-0.24, 3.1416, 0.0], [0.19, 0.14]]],
+  honda_wave_rs: [[[0.0, 0.5315, -0.9423], [-0.24, 3.1416, 0.0], [0.19, 0.14]]],
+  yamaha_sirius: [[[0.0, 0.5195, -0.9087], [-0.24, 3.1416, 0.0], [0.19, 0.14]]],
+  honda_sh: [[[0.0, 0.7655, -1.1178], [-0.24, 3.1416, 0.0], [0.19, 0.14]]],
 };
 /** The colours a model was sold in (the same manifest's `colors`, the same test); each copy takes the one nearest the paint its row has, so how often a colour comes stays as the street's photos have it. No entry: the street's paint itself. */
 export const COLOURS = { honda_vision: ["#f2efe6", "#232730", "#1e3a6d", "#8d1d24", "#d6ccb8"] };
@@ -39,7 +39,7 @@ export function park({ add, material, shade, aniso, keep, onChange, plates }) {
   const sheet = globalThis.document && plates ? plates(keep(numbers(aniso))) : null; let first = true, all = false; // (the numbers are invented. first: the first view stands on two models of cars and no close motorbike; the others come after it)
   shown.then(() => { first = false; for (const q of MODELS.cars.slice(SOON)) model(q); }).then(() => Promise.all(MODELS.cars.slice(SOON).map(model))).then(() => { all = true; for (const p of parts.values()) if (p.want.some((q) => q[0] === "cars")) p.dirty = true; });
   const fine = new Map(), close = new Map(), models = new Map(), parts = new Map(), out = new Map(), bodies = new Map(); // (out: row → {p, back: [what puts it back]}, taken by the physics; bodies: its own mesh by model and paint) // stretch → {want, rows (drawn), sig, dirty, now, mesh: [[near, far]], dim}
-  const model = (id) => models.get(id) || models.set(id, load(id).then(([levels, map]) => { map.anisotropy = aniso; models.set(id, { levels, mat: material(keep(map)) }); }, (e) => { models.set(id, { levels: null }); console.warn("parked vehicles:", e); })).get(id);
+  const model = (id) => models.get(id) || models.set(id, load(id).then(([levels, map]) => { map.anisotropy = aniso; models.set(id, { levels, mat: painted(material(keep(map))) }); }, (e) => { models.set(id, { levels: null }); console.warn("parked vehicles:", e); })).get(id);
   const which = (q) => { const L = MODELS[q[0]]; return L[Math.floor(q[6] * (q[0] === "cars" && !all ? SOON : L.length))]; }, drop = (x) => { x?.geometry.dispose(); x?.removeFromParent(); };
   let work = null, drawn = 0; // the merge under way; when the last frame was (ms)
   const tell = () => onChange([...parts.values()].flatMap((p) => p.rows || p.want));
@@ -121,7 +121,7 @@ export function park({ add, material, shade, aniso, keep, onChange, plates }) {
     tick(cam, near = NEAR) {
       const far = (p) => ![...p.rows, ...p.want].some((q) => Math.hypot(q[1] - cam.position.x, -q[2] - cam.position.z) < AWAY);
       const begin = () => { for (const p of [...parts.values()].sort((a, b) => !!a.rows - !!b.rows)) if (p.dirty && (!p.rows || p.now || far(p)) && !p.want.some((q) => model(which(q)) instanceof Promise)) { work = merge(p); break; } }; if (!work) begin(); // (what stands nowhere yet first)
-      const t0 = performance.now(), slice = Math.max(6, Math.min(60, (t0 - (drawn || t0)) * 0.05)); drawn = t0; // (a twentieth of the time between two frames: with one frame in two seconds the rows took over ten minutes to come)
+      const t0 = performance.now(), slice = Math.max(6, (t0 - (drawn || t0)) * 0.05); drawn = t0; // (a twentieth of the time between two frames: with one frame in two seconds the rows took over ten minutes to come; no upper limit, as draw.js sliceOf: 60 ms were 1 % where a frame takes six seconds)
       while (work && performance.now() - t0 < slice) if (work.next().done) { work = null; tell(); if (slice > 6) begin(); }
       near === NEAR && step(cam);
       for (const { mesh } of parts.values()) for (const [a, b] of mesh) { a.visible = a.geometry.boundingBox.distanceToPoint(cam.position) < near * a.userData.reach; b.visible = !a.visible; }
@@ -157,6 +157,13 @@ export function dim(m, q, reach) {
   const [w, l, k] = SHADE[q[0]], c = Math.cos(q[4]), s = Math.sin(q[4]), P = (x, z) => [q[1] + x * c + z * s, q[2] - z * c + x * s, q[3] + 0.012 + x * q[9]], [a, b] = reach, U = [-a, -Math.min(a, w), Math.min(b, w), b], V = [-l - SOFT, -l, l, l + SOFT];
   const g = (x, z) => 1 - (1 - k) * Math.max(0, 1 - Math.max(0, Math.abs(x) - w) / SOFT) * Math.max(0, 1 - Math.max(0, Math.abs(z) - l) / SOFT), T = (i, j) => { const e = g(U[i], V[j]); return [e, e, e]; };
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) m.quad(P(U[i], V[j + 1]), P(U[i + 1], V[j + 1]), P(U[i + 1], V[j]), P(U[i], V[j]), [T(i, j + 1), T(i + 1, j + 1), T(i + 1, j), T(i, j)], 0, null, [0, 0, 1]);
+}
+
+/** The colour of a corner (its paint) goes on a point as far as the picture's alpha says there (tools/blender/parked.py): the paint ends where the picture has its edge, not along the triangles. */
+function painted(m) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (s, r) => { was?.call(m, s, r); s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", "diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, smoothstep(0.62, 0.78, diffuseColor.a)); diffuseColor.a = opacity;"); };
+  m.customProgramCacheKey = () => `${key.call(m)}|painted`; return m;
 }
 
 /** A model's two levels [{v: [[place, normal, colour, uv, painted]], i}] and its picture. */

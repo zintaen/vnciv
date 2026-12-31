@@ -87,16 +87,18 @@ export function planShapes(squares, cls) {
       const q = readPlan(t, x, y, o), vg = kind === "verge"; if (!vg && Math.abs(q[kind === "walk" ? 2 : 3]) < 0.35 && Math.min(q[0], q[1], q[5], kind === "walk" ? FREE : q[2]) > 0.2) { B.road.s.push(ax, ay, dx, dy); continue; } /* (a walkers' lane's, a track's: as low as a carriageway. Without it the ground beside them near a junction lay a step of 0.2 m lower) */ if (kind === "road" ? Math.abs(q[0]) > 0.35 || q[1] < -0.2 || q[5] < -0.1 : Math.abs(q[vg ? 5 : 1]) > 0.35 || q[0] < 0.2 || (vg && q[1] < 0.1)) continue; b.s.push(ax, ay, dx, dy);
     }
   };
+  const flat = new Map(), one = (s) => { let q = flat.get(s); if (!q) flat.set(s, (q = { x: s.x, y: s.y, tx: s.tx, ty: s.ty, L: s.L, hw: s.hw, wk: s.wk, sf: s.sf, c: s.c, r: s.r, open0: s.open0, open1: s.open1, in0: s.in0 || null, in1: s.in1 || null })); return q; }; // (all of one make: asked some million times, pieces of several shapes took twice as long)
+  squares = squares.map((q) => ({ ...q, t: { ...q.t, segs: q.t.segs.map(one) } }));
   const blocks = new Map(); for (const q of squares) { const k = Math.floor((q.t.i * T) / BLOCK) * 100003 + Math.floor((q.t.j * T) / BLOCK); (blocks.get(k) || blocks.set(k, []).get(k)).push(q); }
   for (const block of blocks.values()) {
   const X0 = Math.floor((block[0].t.i * T) / BLOCK) * BLOCK, Y0 = Math.floor((block[0].t.j * T) / BLOCK) * BLOCK, at = new Map(), zs = new Map(), acc = {}; for (const k of KINDS) acc[k] = layer(X0, Y0);
   for (const { t, parts, z } of block) {
     at.set(t.i * 100003 + t.j, t);
     const X = t.i * T, Y = t.j * T, [C, W, L, K, E] = V, least = [Infinity, Infinity, Infinity, Infinity, Infinity]; let s, N;
-    const ask = (i, j) => { readPlan(t, X + i / s, Y + j / s, o); const k = j * N + i; row[k] = o[4]; for (let q = 0; q < 5; q++) { const v = o[q === 4 ? 5 : q]; V[q][k] = v; if (v < least[q]) least[q] = v; } };
+    const ask = (i, j) => { readPlan(t, X + i / s, Y + j / s, o); const k = j * N + i, c = o[0], w = o[1], l = o[2], r = o[3], e = o[5]; row[k] = o[4]; C[k] = c; W[k] = w; L[k] = l; K[k] = r; E[k] = e; if (c < least[0]) least[0] = c; if (w < least[1]) least[1] = w; if (l < least[2]) least[2] = l; if (r < least[3]) least[3] = r; if (e < least[4]) least[4] = e; };
     const read = (m) => { s = m; N = T * s + 1; for (let j = 0; j < N; j += s) for (let i = 0; i < N; i += s) ask(i, j);
     if (s > 1) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (i % s || j % s) { // (between the metres only where an edge can be: a distance changes by a metre a metre at most)
-      const n = (j - (j % s)) * N + i - (i % s), k = j * N + i; let far = true; for (let q = 0; q < 5 && far; q++) far = Math.abs(V[q][n]) > 1.1; if (far) { row[k] = row[n]; for (let q = 0; q < 5; q++) V[q][k] = V[q][n]; } else ask(i, j);
+      const n = (j - (j % s)) * N + i - (i % s), k = j * N + i; const c = C[n], w = W[n], l = L[n], r = K[n], e = E[n], far = (c > 1.7 || c < -1.45) && (w > 1.45 || w < -1.45) && (l > 1.45 || l < -1.45) && (r > 1.45 || r < -1.45) && (e > 1.45 || e < -1.45); /* (0.7 m to the place, 0.7 to the one beside it, and a kerb's width. 1.1 m was too near: a place between took the metre's own value, and beside it the edge between the two was drawn up to a hand's breadth off, a saw along kerb and paving) */ if (far) { row[k] = row[n]; C[k] = c; W[k] = w; L[k] = l; K[k] = r; E[k] = e; } else ask(i, j);
     }
     };
     // (the tip of a wedge of asphalt between two pavements falls between half metres and came out 10 to 15 cm short, its end under the pavement: there a quarter)
@@ -114,7 +116,7 @@ export function planShapes(squares, cls) {
       for (const [u, v, n] of parts) {
         const E = new Map(), id = (p) => `${Math.round(p[0] * 2e3)},${Math.round(p[1] * 2e3)}`;
         for (let j = v * s; j < (v + n) * s; j++) for (let i = u * s; i < (u + n) * s; i++) {
-          const k = j * N + i, q = [k, k + 1, k + N + 1, k + N], c = q.map((n) => C[n]); if (Math.min(...c) >= KERB_M || Math.max(...c) <= 0 || Math.min(...q.map((n) => W[n])) >= 0) continue;
+          const k = j * N + i, a = C[k], b = C[k + 1], c = C[k + N + 1], d = C[k + N]; if ((a >= KERB_M && b >= KERB_M && c >= KERB_M && d >= KERB_M) || (a <= 0 && b <= 0 && c <= 0 && d <= 0) || (W[k] >= 0 && W[k + 1] >= 0 && W[k + N + 1] >= 0 && W[k + N] >= 0)) continue; const q = [k, k + 1, k + N + 1, k + N];
           let p = q.map((n, m) => [X + (i + (m === 1 || m === 2 ? 1 : 0)) / s, Y + (j + (m > 1 ? 1 : 0)) / s, C[n], W[n], k]);
           for (const f of [(a) => a[2], (a) => KERB_M - a[2], (a) => -a[3]]) p = clip(p, f);
           p = p.filter((a, m) => id(a) !== id(p[(m + 1) % p.length])); if (p.length < 3) continue;
@@ -160,16 +162,16 @@ export function planShapes(squares, cls) {
 
 let crew = [], no = 0; const asked = new Map(), LATE_MS = 20000;
 // (one of them kept a town's loading waiting for seconds; the page's own thread and the traffic's keep a processor each)
-const CREW = Math.max(1, Math.min(4, (globalThis.navigator?.hardwareConcurrency || 2) - 2));
-/** One batch → {done(), take()}. A worker that fails or does not answer: the page does it itself. */
-export function shapesJob(squares, cls) {
+const crewOf = (spare) => Math.max(1, Math.min(4, (globalThis.navigator?.hardwareConcurrency || 2) - spare)), CREW = crewOf(2), LOADING = crewOf(1);
+/** One batch → {done(), take()}. A worker that fails or does not answer: the page does it itself. first: while a scene is built there is no traffic yet, its processor works here too (of four processors, two workers kept the page waiting for 13 s). */
+export function shapesJob(squares, cls, first = false) {
   let got = null; const own = () => (got ??= planShapes(squares, cls));
-  if (MAKE.plan && crew.length < CREW) try {
+  const most = first ? LOADING : CREW; if (MAKE.plan && crew.length < most) try {
     const w = MAKE.plan(); w.onmessage = ({ data }) => { asked.get(data.id)?.(data.out); asked.delete(data.id); };
     w.onerror = (e) => { console.warn("street outlines: on the page's own thread", e.message); MAKE.plan = null; crew = []; for (const f of asked.values()) f(null); asked.clear(); }; crew.push(w);
   } catch { MAKE.plan = null; crew = []; for (const f of asked.values()) f(null); asked.clear(); }
   if (!crew.length) return { done: () => true, take: own };
-  const id = ++no; let back = false, t0 = 0; /* (from when somebody waits for it) */ asked.set(id, (out) => { back = true; got = out; }); crew[id % crew.length].postMessage({ plan: { id, squares, cls } });
+  const id = ++no; let back = false, t0 = 0; /* (from when somebody waits for it) */ asked.set(id, (out) => { back = true; got = out; }); crew[id % Math.min(most, crew.length)].postMessage({ plan: { id, squares, cls } });
   return { done: () => back || performance.now() - (t0 ||= performance.now()) > LATE_MS, take: () => { asked.delete(id); return own(); } };
 }
 

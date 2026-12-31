@@ -18,7 +18,7 @@ export const REVIVE_SAFE_MS = 5000;
 export const HOSPITAL_DELAY_MS = 3000;
 export const GETUP_MS = 1150, DUST_MS = 2600; // (dust: how long they brush their clothes once up)
 /** How far into getting up, 0.01–0.99, or 0; and whether they brush themselves now. */
-export const getupOf = (v) => (v.state === "getup" ? clamp(1 - (v.stateMs || 0) / (v.getupMs || GETUP_MS), 0.001, 0.99) : 0), dusts = (v) => v.state === "ok" && v.dustMs > 0 && v.dustMs < DUST_MS - 400, dustOf = (v) => clamp(1 - (v.dustMs || 0) / DUST_MS, 0, 1);
+export const getupOf = (v) => (v.state === "getup" ? clamp(1 - (v.stateMs || 0) / (v.getupMs || GETUP_MS), 0.001, 0.99) : 0), dusts = (v) => v.state === "ok" && v.dustMs > 0 && v.dustMs < (v.dustAll || DUST_MS) - 400, dustOf = (v) => clamp(1 - (v.dustMs || 0) / (v.dustAll || DUST_MS), 0, 1);
 export const COMBO_WINDOW_MS = 1250;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -40,7 +40,6 @@ export function createVitals({ maxHp = 100, maxStamina = 100, helmet = false } =
     hitDir: "front",
     hatOff: false,
     hatOffMs: 0,
-    sandalOff: false,
     comboStep: 0,
     lastAttackAt: -Infinity,
     attackReadyAt: 0,
@@ -74,7 +73,7 @@ export const peace = { on: false };
 
 /**
  * Apply lighthearted cartoon-realistic damage with 5s revival shield, block mitigation,
- * 50% helmet bonus against bike falls, spinning stars, and hat/sandal fly-off flags.
+ * 50% helmet bonus against bike falls, spinning stars, and a hat that flies off.
  */
 export function applyDamage(vitals, hit = {}, now = 0) {
   if (!vitals || vitals.state === "ko") return { applied: false, reason: "already_ko" };
@@ -101,7 +100,6 @@ export function applyDamage(vitals, hit = {}, now = 0) {
     vitals.hatOff = true;
     vitals.hatOffMs = Math.max(vitals.hatOffMs || 0, 2800);
   }
-  if (hit.sandalOff || knockback >= 6.2) vitals.sandalOff = true;
 
   let dizzyMs = hit.dizzyMs || 0;
   if (vitals.hp <= 0) {
@@ -111,7 +109,7 @@ export function applyDamage(vitals, hit = {}, now = 0) {
     vitals.dizzyMs = HOSPITAL_DELAY_MS;
   } else if ((step > 2 || hit.dv == null && (hit.forceKnockdown || knockback >= 5.0)) && !(vitals.blockActive && !fromFall && !isBlast)) {
     vitals.state = "knockdown"; vitals.hard = clamp(Math.max(step / 5, dmgIn / 60), 0.2, 1);
-    vitals.stateMs = step > 2 ? downMs(step, hit.dv) : 1300;
+    vitals.stateMs = step > 2 ? downMs(step, hit.dv) : 1300; vitals.fresh = true; // (who it is and how old says how long: bubble.js stepRise)
     if (step > 3) { vitals.limpMs = LIMP_MS; dizzyMs = Math.max(dizzyMs, vitals.stateMs); }
     dizzyMs = Math.max(dizzyMs, 2200);
     vitals.dizzyMs = Math.max(vitals.dizzyMs, dizzyMs);
@@ -130,7 +128,6 @@ export function applyDamage(vitals, hit = {}, now = 0) {
     state: vitals.state,
     stars: vitals.dizzyMs > 0,
     hatOff: vitals.hatOff,
-    sandalOff: vitals.sandalOff,
     sootMs: vitals.sootMs,
   };
 }
@@ -146,7 +143,6 @@ export function reviveAtHospital(vitals, hospitalPos = { x: 0, y: 0 }, now = 0) 
   vitals.sootMs = 0;
   vitals.hatOff = false;
   vitals.hatOffMs = 0;
-  vitals.sandalOff = false;
   vitals.safeUntil = now + REVIVE_SAFE_MS;
   return {
     x: hospitalPos.x,
@@ -186,15 +182,14 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
       if (vitals.state === "getup") {
         vitals.hatOff = false;
         vitals.hatOffMs = 0;
-        vitals.sandalOff = false;
-        if (vitals.rise) { vitals.rise = null; vitals.dustMs = DUST_MS; }
+        if (vitals.rise) { vitals.rise = null; vitals.dustMs = vitals.dustAll = DUST_MS * (vitals.dustK || 1); }
       }
       vitals.state = "ok";
     }
   } else if (vitals.state === "knockdown") {
     if (opts?.ragdollActive) {
-      // Hold knockdown while sliding/tumbling and preserve >= 900ms dizzy recovery after stopping
-      vitals.stateMs = Math.max(950, vitals.stateMs - ms);
+      // Hold knockdown while sliding/tumbling; their own time on the ground begins once the body has stopped, while an arm or a leg still sinks (they waited 1.2 s for it and lay their own time after that)
+      vitals.stateMs = Math.max(opts.stopped ? 0 : vitals.restMs || 950, vitals.stateMs - ms);
     } else {
       vitals.stateMs = Math.max(0, vitals.stateMs - ms);
       if (vitals.stateMs <= 0) {
@@ -210,7 +205,6 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
     vitals.stamina = clamp(vitals.stamina + 12.0 * dt, 0, vitals.maxStamina);
     if (vitals.hatOff && (vitals.hatOffMs || 0) <= 0) {
       vitals.hatOff = false;
-      vitals.sandalOff = false;
     }
   }
   return { needsHospitalRevive: false };
@@ -218,13 +212,13 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
 
 /** Set a body flying: the actor {vitals} goes down along the flight (crash.js flightFacing) → the ragdoll and h, the
  *  heading it faces. */
-export function throwBody({ x, y, z = 0.6, vx = 0, vy = 0, vz = 2.5, h = 0, spinRate = null }) {
+export function throwBody({ x, y, z = 0.6, vx = 0, vy = 0, vz = 2.5, h = 0, spinRate = null, over }) {
   const f = flightFacing(vx, vy, h), v = Math.hypot(vx, vy);
-  return { h: f.h, dir: f.dir, body: createRagdollBody({ x, y, z, vx, vy, vz, spinRate: spinRate ?? Math.min(5, v * 0.55) }) };
+  return { h: f.h, dir: f.dir, body: createRagdollBody({ x, y, z, vx, vy, vz, over, spinRate: spinRate ?? Math.min(5, v * 0.55) }) };
 }
 /** Create an airborne/sliding ragdoll body for inertial bike bail-outs or heavy knockdowns. */
-export function createRagdollBody({ x = 0, y = 0, z = 0.6, vx = 0, vy = 0, vz = 2.5, yaw = 0, spinRate = 5 } = {}) {
-  return { x, y, z, vx, vy, vz, yaw, roll: 0, targetRoll: null, spinRate, active: true, groundTimer: 0 };
+export function createRagdollBody({ x = 0, y = 0, z = 0.6, vx = 0, vy = 0, vz = 2.5, yaw = 0, spinRate = 5, over } = {}) { // (over: how fast they go over, rad/s, + forwards: physics/doll.js; not said: by their speed)
+  return { over, x, y, z, vx, vy, vz, yaw, roll: 0, targetRoll: null, spinRate, active: true, groundTimer: 0 };
 }
 
 /**

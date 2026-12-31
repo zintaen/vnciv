@@ -496,6 +496,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
 
   // 2. Flags & bunting (1 draw call for cloth + 1 for poles)
   if (flagList.length) {
+    (w.heed ||= []).push(...flagList.map((f) => [f.x, f.y])); // (world/boned.js heeded)
     const { im, poles, geos, mats } = flagCloth(flagList, surf);
     scene.add(im, poles);
     ownedGeo.push(...geos); ownedMat.push(...mats); ownedMesh.push(im, poles);
@@ -660,9 +661,9 @@ register("scene", { id: "vfx", order: 978, build(w) {
   ownedGeo.push(skidGeo); ownedMat.push(skidMat); ownedMesh.push(skidIm);
 
   const vfxStats = { sprayActive: 0, skidActive: 0, spraySpawned: 0, skidSpawned: 0 };
-  const spawnSpray = (x, y, z, vx = 0, vy = 1.4, vz = 0, scale = 0.42) => {
+  const spawnSpray = (x, y, z, vx = 0, vy = 1.4, vz = 0, scale = 0.42, life = null) => {
     const p = sprayPool[sprayCursor++ % SPRAY_CAP];
-    p.active = true; p.life = 0; p.maxLife = 0.22 + (sprayCursor % 5) * 0.03;
+    p.active = true; p.life = 0; p.maxLife = life ?? 0.22 + (sprayCursor % 5) * 0.03;
     p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.s0 = scale;
     vfxStats.spraySpawned++;
   };
@@ -672,6 +673,10 @@ register("scene", { id: "vfx", order: 978, build(w) {
       const a = ((i / n) * Math.PI * 2) + (sprayCursor % 7) * 0.17;
       const spd = (0.7 + (i % 3) * 0.45) * (0.65 + strength * 0.5);
       spawnSpray(x + Math.cos(a) * 0.18, y + 0.08, z + Math.sin(a) * 0.18, Math.cos(a) * spd, 1.15 + strength * 1.35 + (i % 2) * 0.3, Math.sin(a) * spd, 0.24 + strength * 0.12);
+    }
+    if (strength > 1.4) for (let i = 0, m = Math.min(70, Math.round(14 * strength)); i < m; i++) { // (somebody or something falls in: a crown of water goes up and comes down again)
+      const a = i * 2.4, up = 1.4 + strength * 0.7 * (0.5 + (i % 7) / 7), out = 0.5 + strength * 0.45 * (0.4 + (i % 5) / 5), r = strength * 0.14;
+      spawnSpray(x + Math.cos(a) * r, y + 0.05, z + Math.sin(a) * r, Math.cos(a) * out, up, Math.sin(a) * out, 0.14 + (i % 4) * 0.07, (2 * up) / 9.8);
     }
   };
   const spawnSkid = (x, y, z, yaw = 0, scale = 1) => {

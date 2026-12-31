@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, FloatT
 import { register } from "../registry.js";
 import { FILL } from "../detail/groundpaint.js";
 import { cutTiles } from "../detail/tilecut.js";
-import { draped, polygons, polygonBorders, softPieces, softSlopes, ribbons, planMesh, cutBanks, zebraBands, markings, offsetRow, topOf, footTop, footCopy, FEET_DRAWN } from "../geom.js";
+import { draped, islesIn, polygons, polygonBorders, softPieces, softSlopes, ribbons, planMesh, cutBanks, cutHoles, zebraBands, markings, offsetRow, topOf, footTop, footCopy, FEET_DRAWN } from "../geom.js";
 import { kitInfo } from "../assets.js";
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, KERB_TOP, geo, noiseTex, groundBake, GB, grounded, CUT, byteTexture, cutAway, waterMat, RAINU } from "../world/materials.js";
 import { joined, KERB_M, PAVE, SIDEWALK, ROAD_W, lanesOn, polyGrid, segGrid } from "../../../core/space.js";
@@ -14,7 +14,7 @@ import { SURF, surfaced } from "../lmdraw.js";
 import { outsideSquare } from "../detail/mask.js";
 import { wear, track } from "../look/shade.js";
 import { isSoftwareGpu, rendererName } from "../look/tier.js";
-import { besideStreets, carvedOf, drop, UNDER } from "../world/carved.js";
+import { besideStreets, carvedOf, drop, overEdge, UNDER } from "../world/carved.js";
 import { apron, apronGeo, bareEdges, edgesOf, goesOn, strip, underfoot } from "../world/apron.js";
 import { bars, medians } from "../world/medians.js";
 import { paved, planLift, streetAt, streetTop } from "../../../core/streetplan.js";
@@ -38,7 +38,8 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   const hasWater = !sea && !!(C.water?.length || C.rivers?.length);
   const hasRelief = w.hasRelief ?? (relief > 15);
   // the water past the square's edge, out to the ground's (water_out): level as the body it leaves is at the edge
-  const past = (!sea && C.water_out) || [], clamp = (v) => Math.max(0.5 - half, Math.min(half - 0.5, v));
+  // (half a metre in under the square's: edge to edge the pale ground shone through the seam as a thin line across the river, Mỹ Tho, Tuyên Quang)
+  const past = ((!sea && C.water_out) || []).map((r) => overEdge(r, half)), clamp = (v) => Math.max(0.5 - half, Math.min(half - 0.5, v));
   const level = w.lakes && { at: (x, y) => w.lakes.at(clamp(x), clamp(y)) };
   let gg, wallGeo = null;
   if (!sea && hasRelief) {
@@ -56,16 +57,18 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   const gtex = keep(noiseTex(3, 236, 12)); gtex.anisotropy = aniso;
   yield;
   const tb0 = performance.now(), cls = w.landCls, wooded = cls && ((x, y) => TREES[cls(x, y)] > 1); // (a wood's ground by the country's cells, as its trees: world/place.js landTrees)
-  GB.uGB.value = keep(yield* groundBake(C, allB, half, 1024, wooded)); GB.uGHalf.value = half;
+  const isleG = C.land?.length ? polyGrid(C.land) : null, wild = isleG ? (x, y) => !!wooded?.(x, y) || (isleG.inside(x, y) >= 0 && !w.sp0.buildings.touch(x, y, 25)) : wooded; // (an island is earth and grass, no town's paving, but round its houses)
+  GB.uGB.value = keep(yield* groundBake(C, allB, half, 1024, wild)); GB.uGHalf.value = half;
   w.bakeMs = performance.now() - tb0;
   yield;
   if (w.cut) {
     const { n, z, banks } = w.cut, t = keep(new DataTexture(z, n, n, RedFormat, FloatType)); t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true; CUT.uCut.value = t; CUT.uCutQ.value.set(w.cut.half, n, 0);
-    const inside = (x, y) => { const s = w.plan?.shared(x, y); return !!s && paved(s, x, y); }; besideStreets(banks, inside); yield;
-    const { under, N } = yield* w.cut.lay(inside), u = keep(byteTexture(under)); CUT.uUnder.value = u; CUT.uCutQ.value.z = N / 8;
-    const parks = polyGrid(C.parks || []), town = (x, y) => w.sp0.buildings.touch(x, y, 25) && parks.inside(x, y) < 0; // (a house within 25 m and no park: a street in a town has no bank of grass behind its pavement)
-    const g = cutBanks(banks, w.uncutPlane, GROUND, undefined, town); if (g.index.length) { const m = new Mesh(geo(g), surfaced(grounded(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.45), SURF.slab)); m.name = "banks"; m.receiveShadow = true; scene.add(m); }
-    w.cut.banks = w.cut.lay = null; yield;
+    const inside = (x, y) => { const s = w.plan?.shared(x, y); return (!!s && paved(s, x, y)) || !!w.cut.deck?.(x, y); }; besideStreets(banks, inside, w.cut.deck && ((x, y) => (w.cut.deck(x, y) ? w.cut.at(x, y) : null))); yield;
+    const { under, N, rest } = yield* w.cut.lay(inside), u = keep(byteTexture(under)); CUT.uUnder.value = u; CUT.uCutQ.value.z = N / 8;
+    const parks = polyGrid(C.parks || []), near = w.sp0.buildings /* (the slits are closed when w.sp0 is let go) */, town = (x, y) => near.touch(x, y, 25) && parks.inside(x, y) < 0; // (a house within 25 m and no park: a street in a town has no bank of grass behind its pavement)
+    const g = cutBanks(banks, w.uncutPlane, GROUND, undefined, town), foot = footCopy(g), plane = w.uncutPlane; if (g.index.length) { const M = surfaced(grounded(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 0.45), SURF.slab), lay = (g) => { if (!g.index.length) return; const m = new Mesh(geo(g), wear(M)); /* (the slits come after the scene was dressed: they stayed on the plain material) */ m.name = "banks"; m.receiveShadow = true; scene.add(m); }; lay(g);
+      w.slits = function* () { const mask = yield* rest(), h = yield* cutHoles(banks, plane, foot, GROUND, town); if (w.disposed) return; u.image.data.set(mask); u.needsUpdate = true; lay(h); }; }
+    w.cut.banks = w.cut.lay = null; if ((w.gpu || w.opts.admit === false) && w.slits) { yield* w.slits(); w.slits = null; } yield; // (its materials are changed for others once the scene is built; the map's own street view never says it stands)
   }
   const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); if (w.cut) cutAway(groundM.material); cutTiles(groundM.material); /* (its rim lies under the first street tiles) */ // (stone slabs, grass and bare soil: lmdraw.js)
   groundM.receiveShadow = true; scene.add(groundM);
@@ -81,11 +84,11 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
     wallGeo = null;
   }
   if (w.osmBridges?.hasBridges && w.osmBridges.bridges) {
-    const sb = bridgeStructures(w.osmBridges.bridges, ground0, C.roads, C.rail); if (sb.rails.length) w.rail = railWall(sb.rails);
+    const sb = bridgeStructures(w.osmBridges.bridges, ground0, C.roads, C.rail, ground0, (x, y) => (w.sp0.wet(x, y) ? (w.lakes?.at(x, y) ?? ground0(x, y)) + 0.12 : null)); if (sb.rails.length) w.rail = railWall(sb.rails);
     if (sb.index.length) {
       const bMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
       bMat.userData.pbr = { roughness: 0.86 };
-      const bMesh = new Mesh(geo(sb, false), track(surfaced(bMat, SURF.slab)));
+      const bMesh = new Mesh(geo(sb, false), track(surfaced(bMat, SURF.slab, "wall")));
       bMesh.name = "osm-bridges";
       bMesh.castShadow = true;
       bMesh.receiveShadow = true;
@@ -105,8 +108,9 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   const texUse = w.texUse = []; // [material, texture name, mode] — filled in when the KTX2 files arrive (houses.js: the glass; clean tier: the small albedos)
   const wetMats = w.wetMats = [], kerbs = []; // (kerbs: [mesh, x, y of its part's middle, its height])
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
+  const isleShore = C.isles && polyGrid(C.isles);
   if (C.parks?.length) {
-    const pb = w.step ? yield* draped(C.parks, PARK, 0.05, w.uncut || ground0, { step: w.step, half: size / 2, wet: w.lakes && ((x, y) => w.lakes.at(x, y) != null), near: w.lakes?.shore }) : polygons(C.parks, PARK, 0.05, ground0), up = topOf([pb]), cut = w.cut?.at; w.lawn = w.park = cut ? (x, y) => { const z = up(x, y); return z > cut(x, y) + 0.02 ? -Infinity : z; } : up; // (park: the parks alone, cover.js grass)
+    const pb = w.step ? yield* draped(C.parks, PARK, 0.05, w.uncut || ground0, { step: w.step, half: size / 2, wet: w.lakes && ((x, y) => w.lakes.at(x, y) != null && !(isleShore && !w.sp0.wet(x, y))), near: isleShore ? (x, y) => w.lakes?.shore(x, y) || isleShore.touch(x, y, 4) : w.lakes?.shore }) : polygons(C.parks, PARK, 0.05, ground0), up = topOf([pb]), cut = w.cut?.at; w.lawn = w.park = cut ? (x, y) => { const z = up(x, y); return z > cut(x, y) + 0.02 ? -Infinity : z; } : up; // (park: the parks alone, cover.js grass)
     const woods = hex3(WOODS), pg = geo(pb), col = pg.attributes.color, xy = pg.attributes.uv;
     for (let i = 0; i < col.count; i++) { const x = xy.getX(i), y = xy.getY(i), k = 0.99 + 0.07 * Math.sin(x / 23) * Math.cos(y / 31), q = !wooded ? 0 : [[-25, 0], [25, 0], [0, -25], [0, 25]].reduce((s, [a, b]) => s + (wooded(x + a, y + b) ? 0.25 : 0), 0); // (a slow wave: by chance per point, the small triangles showed as facets)
       col.setXYZ(i, ...[col.getX(i), col.getY(i), col.getZ(i)].map((v, j) => (v + (woods[j] - v) * q) * k)); } // (a wood mapped as a park lay in bright lawn pieces with hard edges over the forest's hill)
@@ -115,13 +119,13 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   }
   if (past.length) { // (level with the square's own; the street tiles', laid on the ground, begins past it: detail/draw.js SQUARE. At the square's edge it hung metres over this one, and under its rim one saw a bar of sand across the river)
     w.pastWater = 600; // (as far as the ground here: `size`)
-    const wetG = polyGrid(past), dryG = C.land_out?.length ? polyGrid(C.land_out) : null;
+    const wetG = polyGrid(past), dryR = (C.land_out || []).concat(C.isles_out || []), dryG = dryR.length ? polyGrid(dryR) : null;
     w.pastAt = (x, y) => (wetG.inside(x, y) >= 0 && !(dryG && dryG.inside(x, y) >= 0) ? (level?.at(x, y) ?? ground0(x, y)) + 0.12 : null);
-    const pm = add(geo(polygons(past, WATER, 0.12, ground0, (k, x, y) => level?.at(x, y) ?? ground0(x, y))), wmat, false); pm.renderOrder = 2; pm.userData.pools = true; waterMeshes.push(pm);
+    const pm = add(geo(polygons(past, WATER, 0.12, ground0, (k, x, y) => level?.at(x, y) ?? ground0(x, y), islesIn(C.isles_out))), wmat, false); pm.renderOrder = 2; pm.userData.pools = true; waterMeshes.push(pm);
   }
   if (C.land_out?.length) add(geo(polygons(C.land_out, GROUND, 0.13, (x, y) => Math.max(ground0(x, y), (level?.at(x, y) ?? -Infinity) + 0.3))), flat(-3));
   if (C.water?.length) {
-    const wm = add(geo(polygons(C.water, WATER, 0.12, ground0, w.lakes?.of)), wmat, false); wm.renderOrder = 2; wm.userData.pools = true; waterMeshes.push(wm);
+    const wm = add(geo(polygons(C.water, WATER, 0.12, ground0, w.lakes?.of, islesIn(C.isles))), wmat, false); wm.renderOrder = 2; wm.userData.pools = true; waterMeshes.push(wm);
     if (!sea) {
       // (its top a hand over the land as drawn beside it, and feet stand on it)
       const G0 = w.uncut || ground0, bed0 = w.uncutPlane || w.plane, edge = w.step ? (x, y) => Math.min(G0(x, y), Math.max(...[[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].map(([a, b]) => bed0(x + a, y + b))) + UNDER) : G0;
@@ -130,7 +134,11 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
       w.softShore = (soft) => { const off = softPieces(pos, idx, soft); if (!off.length) return; const slopes = softSlopes(pos, idx, off, 6, hasRelief ? 0.33 : 0.4, FILL.sand, "#a3936f"), up = topOf([slopes]), was = w.lawn; w.lawn = (x, y) => Math.max(up(x, y), was ? was(x, y) : -Infinity); /* (feet stand on it) */ for (const k of off) idx.fill(0, k, k + 12); stone = topOf([{ position: pos, index: idx }]); kerb.geometry.setIndex(new BufferAttribute(idx.slice(), 1)); add(geo(slopes, false), surfaced(flat(-1), SURF.soil)); }; // (a beach has no kerb: the street tiles know where sand lies, detail/draw.js floor)
     }
   }
-  if (C.land?.length) { const lb = sea && hasRelief ? yield* draped(C.land, GROUND, 0.13, ground0, { step: 30, half: size / 2 }) : polygons(C.land, GROUND, 0.13, ground0), lt = topOf([lb]), pt = w.lawn; w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
+  const laid = C.isles ? C.land.filter((r) => !C.isles.includes(r)) : C.land; // (an island is the ground itself, the water left open round it)
+  if (laid?.length) { // (on relief it follows the hill as the parks do, and is cut where a street is: laid from rim to rim it lay over a street at Đồng Hới for 100 m)
+    const own = !sea && hasRelief && w.step, lb = own ? yield* draped(laid, GROUND, 0.04, w.uncut || ground0, { step: w.step, half: size / 2 }) : sea && hasRelief ? yield* draped(laid, GROUND, 0.13, ground0, { step: 30, half: size / 2 }) : polygons(laid, GROUND, 0.13, ground0);
+    const up = topOf([lb]), cut = own && w.cut?.at, pt = w.lawn, m = !sea ? surfaced(grounded(flat(-3), 0.5, true), SURF.slab) /* (the hill's own grass, wood floor and rock, as the ground beside it: the islands off Hạ Long were bare town paving) */ : flat(-3), lt = cut ? (x, y) => { const z = up(x, y); return z > cut(x, y) + 0.02 ? -Infinity : z; } : up; if (cut) cutAway(m); w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), m);
+  }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);
   // a river's ribbon is level across: the body's own surface where one is mapped, else the lower of its middle and banks
@@ -194,9 +202,10 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
     }
     return bg(x, y) + lift;
   };
-  if (C.rail?.length) {
-    add(geo(ribbons(C.rail, (k) => ({ w: k ? 7 : 5, c: k ? "#9a8f84" : "#7d6e62", lift: 0.24 }), railG)), flat(-5));
-    add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.3 }), railG)), flat(-7));
+  const metro = (C.rail || []).filter((r) => r[0]); // (the railway: systems/crossings.js)
+  if (metro.length) {
+    add(geo(ribbons(metro, (k) => ({ w: k ? 7 : 5, c: k ? "#9a8f84" : "#7d6e62", lift: 0.24 }), railG)), flat(-5));
+    add(geo(ribbons(metro.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.3 }), railG)), flat(-7));
   }
   const water = wmat.uniforms;
   let dusk3 = 0;
@@ -376,12 +385,18 @@ register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, *bu
   w.splash = (x, y, strength = 1.0) => {
     const arr = water.uRipples?.value;
     if (arr?.length) {
-      arr[ripCursor++ % arr.length].set(x, -y, curT % 3600, Math.max(0.15, Math.min(2.0, strength)));
+      arr[ripCursor++ % arr.length].set(x, -y, curT % 3600, 0.4 * Math.max(0.15, Math.min(2.0, strength))); // (0.4: rings to see on the water, not white hoops over who swims in them)
     }
     w.vfx?.spawnSplash?.(x, w.water?.(x, y) ?? 0, -y, strength);
   };
 
   return {
+    levelsOn() { // (after the first picture: the hand-wide slits beside the streets, 1.7 s of work: in idle turns and behind the streets and houses round the player, which came 7 s late for it; from 11 s on, with a graphics chip from 45 s on (else it took 2 s of the first half minute's pictures), in every turn, for a page that is never idle: 6 ms, and a quarter of a picture's time where that is over 100 ms, no graphics chip)
+      const g = w.slits?.(), t0 = performance.now(), idle = globalThis.requestIdleCallback, calm = isSoftwareGpu(rendererName(w.renderer)) ? 11000 : 45000; w.slits = null; let asked = t0;
+      const next = () => { asked = performance.now(); if (idle && asked - t0 < calm) idle(go, { timeout: 200 }); else setTimeout(go, 8); };
+      const go = (d) => { const t = performance.now(), most = d && !d.didTimeout ? d.timeRemaining() - 1 : Math.max(6, !d && asked > t0 && t - asked > 100 ? (t - asked) / 4 : 0); do if (w.disposed || g.next().done) return; while (performance.now() - t < most); next(); };
+      if (g) setTimeout(go, 5000);
+    },
     mirror() { updatePlanarReflection(); drawSwimmer(); }, // (once everything has its place: world.js drawAll)
     update(t) {
       curT = t; const eye = w.camera.position; for (const [m, x, y, z] of kerbs) m.visible = Math.max(Math.abs(eye.x - x), Math.abs(eye.z + y)) < 192 + 300 && eye.y - z < 300;

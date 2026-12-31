@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import math
 
+from .core_space import ROAD_W
+
 PASSES = ((500, 24), (250, 8))  # m: the block's side and the shifts tried, coarse and then fine on what the first moved
 STEP = 2               # m: the grid the raster and the outlines are compared on
 ENOUGH = 40            # outlines a block needs to speak for itself
@@ -21,7 +23,6 @@ GAIN = 3.0             # dm: how much more the raster must stand up over its sur
 MOVE = 5.0             # m: a smaller move is below what the raster and its own offset settle (measured against OpenStreetMap)
 TWINS, TWIN = 5, 12.0  # and where OpenStreetMap has TWINS of a block's houses within TWIN m, the move must bring them nearer
 HELD, FREED = 8, 0.7   # and the streets: at least HELD outlines of the block stand on one, at most FREED of them after the move
-ROAD_W = [16, 12, 10, 8, 5.5]  # m of carriageway by class (web/js/core/space.js ROAD_W)
 MID, ON = 1.5, 0.15    # the gate's: an outline with over ON of itself on the middle 2 x MID m of a street stands on it
 LEFT = 0.5             # more of it than this on the carriageway: no house there
 LEAST = 12.0           # m²: what a cut must leave to be a house

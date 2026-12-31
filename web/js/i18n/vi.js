@@ -14,9 +14,10 @@ import loadsignDict from "./vi-loadsign.js";
 import look3dDict from "./vi-look3d.js";
 import n14LayersDict from "./vi-n14-layers.js";
 import pillarsDict from "./vi-pillars.js";
+import reportDict from "./vi-report.js";
 import socialDict from "./vi-social.js";
 
-export const FILES = { ...core, ...more, "vi-chat": chatDict, "vi-drone": droneDict, "vi-flight": flightDict, "vi-game": gameDict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-loadsign": loadsignDict, "vi-look3d": look3dDict, "vi-n14-layers": n14LayersDict, "vi-pillars": pillarsDict, "vi-social": socialDict };
+export const FILES = { ...core, ...more, "vi-chat": chatDict, "vi-drone": droneDict, "vi-flight": flightDict, "vi-game": gameDict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-loadsign": loadsignDict, "vi-look3d": look3dDict, "vi-n14-layers": n14LayersDict, "vi-pillars": pillarsDict, "vi-report": reportDict, "vi-social": socialDict };
 export const VI = Object.create(null);
 /** [key, [[file, text], ...]] for every key translated differently in more than one file. */
 export const CONFLICTS = [];

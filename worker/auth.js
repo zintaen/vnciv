@@ -37,6 +37,9 @@ export const LIMITS = {
   chat_s: [1, 1500], // chat lines from one account (worker/chat.js): one per 1.5 s window,
   chat_m: [20, 60e3], // and 20 a minute, over all its sockets and rooms
   chat_report: [10, 10 * 60e3], // chat reports from one account
+  report_ip: [5, 60 * 60e3], // fault reports from one IP (worker/report.js)
+  report_all: [60, 24 * 3600e3], // fault reports a day for everyone together (a month's pictures are one release: 1,000 at most)
+  report_same: [1, 7 * 24 * 3600e3], // the issue a fault already has (its number, not a count)
 };
 export const PERF_KEEP_DAYS = 180; // worker/perf.js rows (its KEEP_DAYS)
 export const SCORE_KEEP_MS = 84 * 864e5; // G3: scored rows are kept 12 weeks
@@ -87,10 +90,12 @@ export const cleanKey = (s) => (typeof s === "string" && /^[0-9a-f]{64}$/.test(s
 /** "a•••@gmail.com": the account panel shows this, never the whole address. */
 export const maskEmail = (e) => e.replace(/^(.)[^@]*/, "$1•••");
 
-/** The body as text, or null past `max` bytes: stops reading there (req.text() would buffer a 100 MB chunked body). */
-export async function readCapped(req, max) {
+/** The body as text, or null past `max` bytes. */
+export async function readCapped(req, max) { const b = await readBytes(req, max); return b && new TextDecoder().decode(b); }
+/** The body's bytes, or null past `max`: stops reading there (req.text() would buffer a 100 MB chunked body). */
+export async function readBytes(req, max) {
   if (+(req.headers.get("Content-Length") || 0) > max) return null;
-  if (!req.body) return "";
+  if (!req.body) return new ArrayBuffer(0);
   const reader = req.body.getReader(), parts = [];
   let n = 0;
   for (;;) {
@@ -100,7 +105,7 @@ export async function readCapped(req, max) {
     if (n > max) { reader.cancel().catch(() => {}); return null; }
     parts.push(value);
   }
-  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  return new Blob(parts).arrayBuffer();
 }
 const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },

@@ -12,6 +12,8 @@ import { readFileSync } from "node:fs";
 import { decodeRoads, DRIVEN } from "./roads.js";
 import { graphFor, join, leave, look } from "./simworker.js";
 import { createWorldSim } from "./sim.js";
+import { vehRegionAt } from "./life.js";
+import { lonLatToMap } from "./util.js";
 import { VEH } from "../ext/street/mix.js";
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
@@ -35,6 +37,11 @@ for (const scene of ["hn", "hcm", "can-tho"]) {
     leave(C, "3D"); assert.equal(join({ scene, tourist, graph: g3 }, "3D"), D, "it runs on while one of them has it open"); leave(D, "2D"); leave(D, "3D"); assert.notEqual(join({ scene, tourist, graph: g3 }, "x"), D); leave(join({ scene, tourist, graph: g3 }, "x"), "x");
   }
 }
+
+// the region whose households' cars the traffic takes (street/mix.js mixFor): the map asks for the middle of the square, the role-play for its row's place
+const vm = json("../../data/vehmix.json"), sq = json("../../data/core/roads/index.json").scenes, regions = new Set();
+for (const c of json("../../data/game/manifest.json").cities) if (sq[c.id]) { const r = vehRegionAt(vm, c.map.x, c.map.y); assert.ok(r); regions.add(r); assert.equal(vehRegionAt(vm, ...lonLatToMap(sq[c.id].lon, sq[c.id].lat)), r, c.id); }
+assert.equal(regions.size, 6);
 
 const owners = new Map();
 for (const a of json("../../data/catalog/vehicle.json").archetypes) {

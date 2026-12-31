@@ -8,6 +8,7 @@ import { createVehicleHealth, DMG_STAGE, flamesOf, stepVehicleHealth, wearOf, ap
 import { createVehicle, stepLivingVehicle } from "./vehicle.js";
 
 setHurt(JSON.parse(readFileSync(new URL("../../../../data/game/hurt.json", import.meta.url))));
+const M = JSON.parse(readFileSync(new URL("../../../../data/game/physics.json", import.meta.url))).materials, Y = M.steel.yield.v, S = M.wood.strength.v;
 const near = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m}: ${a.toFixed(3)}, wanted ${b}`), kmh = (v) => v / 3.6;
 { // the pairs of the table at 60 km/h
   const pair = (a, b, v = 60) => shareBlow(lostEnergy((a.m * b.m) / (a.m + b.m), kmh(v)), a, b), car = { kind: "sedan", m: 1320 }, bus = { kind: "bus", m: 12000 }, bike = { kind: "scooter", m: 115 };
@@ -24,12 +25,12 @@ const near = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m}: ${a.toFixed(
   }
 }
 { // posts and trees give way by degrees, and the vehicle is hurt no more than they hold
-  const car = { kind: "sedan", m: 1320 }, lamp = tube(0.168, 0.004), at = (t, v, a = car) => meetRooted(a, t, kmh(v));
+  const car = { kind: "sedan", m: 1320 }, lamp = tube(0.168, 0.004, Y), at = (t, v, a = car) => meetRooted(a, t, kmh(v));
   assert.ok(!at(lamp, 5).bend && at(lamp, 5).keeps === 0, "5 km/h: nothing"); const q = at(lamp, 20); near((q.bend * 180) / Math.PI, 34, 2, "bent"); assert.ok(!q.down && q.keeps === 0);
-  const r = at(lamp, 50); assert.ok(r.down); near(r.keeps * 50, 40, 1, "goes on"); near(r.own, 2.7, 0.1, "its own"); assert.ok(at(tube(0.06, 0.003), 20).down && !at(tube(0.22, 0.006), 40).down);
-  assert.ok(at(CONCRETE, 30).down && !at(CONCRETE, 20).down && !at(trunk(0.4), 60).down && !at(trunk(0.6), 120).down && at(trunk(0.2), 30).down && at(trunk(0.1), 20).down && at(trunk(0.4), 70).bend > 0);
+  const r = at(lamp, 50); assert.ok(r.down); near(r.keeps * 50, 40, 1, "goes on"); near(r.own, 2.7, 0.1, "its own"); assert.ok(at(tube(0.06, 0.003, Y), 20).down && !at(tube(0.22, 0.006, Y), 40).down);
+  assert.ok(at(CONCRETE, 30).down && !at(CONCRETE, 20).down && !at(trunk(0.4, S), 60).down && !at(trunk(0.6, S), 120).down && at(trunk(0.2, S), 30).down && at(trunk(0.1, S), 20).down && at(trunk(0.4, S), 70).bend > 0);
   assert.ok(!at({ ...lamp, kept: true }, 100).bend && at({ ...lamp, kept: true }, 100).own === kmh(100), "a kept one takes no mark, the vehicle all of it");
-  for (const t of [lamp, trunk(0.2), CONCRETE]) for (const v of [15, 30, 60]) { const o = at(t, v), E = 660 * kmh(v) ** 2, took = 660 * o.own ** 2 + 660 * (o.keeps * kmh(v)) ** 2; assert.ok(took <= E * 1.0001 && (!o.keeps || E - took >= t.flat * 0.999), "no energy from nowhere"); }
+  for (const t of [lamp, trunk(0.2, S), CONCRETE]) for (const v of [15, 30, 60]) { const o = at(t, v), E = 660 * kmh(v) ** 2, took = 660 * o.own ** 2 + 660 * (o.keeps * kmh(v)) ** 2; assert.ok(took <= E * 1.0001 && (!o.keeps || E - took >= t.flat * 0.999), "no energy from nowhere"); }
   assert.ok(stiffOf("bus", 12000, 0.2) > stiffOf("sedan", 1320, 0.2));
 }
 { // blow → parts → driving; burst tyres pull to their own side; the same blow twice is the same; no fire at 5 km/h

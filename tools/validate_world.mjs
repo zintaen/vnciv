@@ -301,9 +301,9 @@ async function countryLife(list, linesOf, legs, squares) {
       // its whole footprint), a stand of many stems (it.lean: its rise per metre) along its slope; the rest the centre's
       const tri = (x, y) => { const G = t.G, c = G / (s9 * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1, h = t.h;
         const A = h[j * P + i], B = h[j * P + i + 1], C = h[(j + 1) * P + i], D = h[(j + 1) * P + i + 1]; return (u + v <= 1 ? A + u * (B - A) + v * (C - A) : D + (1 - u) * (C - D) + (1 - v) * (B - D)) / 10; };
-      const [gx, gy] = it.lean || [0, 0], F = 0.9 * (it.id.startsWith("flora.tree.") && !it.lean ? Math.min(it.r, 0.4 + it.r / 4) : it.r), plate = it.id === "flora.tree.mangrove_clump" ? 0.04 * it.r : 0; // (its plate of mud lies under the ground)
+      const [gx, gy] = it.lean || [0, 0], F = it.r * CL.footOf(it.id) /* (the trunks as the models have them, not the crown: countrylife.js FEET) */, plate = it.id === "flora.tree.mangrove_clump" ? 0.04 * it.r : 0; // (its plate of mud lies under the ground)
       // the lowest place: on ground of flat triangles it is a corner of them, a point of the rim on one of their edges, or the rim's lowest point in one of them
-      let foot = tri(it.x, it.y); if (/^(flora|structure|building|animal\.land)\./.test(it.id)) {
+      let foot = tri(it.x, it.y); if (/^(flora|structure|building|animal\.land|person)\./.test(it.id)) {
         const c = (s9 * M) / t.G, look = (u, v) => { const l = Math.hypot(u, v); if (l > F + 1e-9) return; foot = Math.min(foot, tri(it.x + u, it.y + v) - gx * u - gy * v); }, rim = (nx, ny, d) => { const w = F * F - d * d; if (w < 0) return; const s = Math.sqrt(w); for (const q of [s, -s]) look((nx * d - ny * q) * (1 - 1e-9), (ny * d + nx * q) * (1 - 1e-9)); };
         const i0 = Math.floor((it.x - F) / c), i1 = Math.floor((it.x + F) / c), j0 = Math.floor((it.y - F) / c), j1 = Math.floor((it.y + F) / c);
         for (let i = i0; i <= i1 + 1; i++) for (let j = j0; j <= j1 + 1; j++) look(i * c - it.x, j * c - it.y);

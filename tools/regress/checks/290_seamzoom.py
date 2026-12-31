@@ -114,7 +114,8 @@ CHECKS.append(dict(
 # and the map stands whole then: its picture as the still goes is its picture 3 s later (__off: the share of 40 px squares whose colour is another; a river's edge was bare
 # ground for 0.7 s: 0.06; the films of a right landing: 0). On the way up the map's streets and lakes answer 0.9 s late, as on a slow line: a fast computer hides who asks for them too late.
 # The browser's step back comes 0.5 s late too, as on a busy machine: the link it brings slid the map 6 px aside after the still had gone (off 0.03 to 0.07, two landings of five).
-# green: the largest share of a picture on the way up that is the street tiles' dark green water (the far sea gave way too early at Song Tử Tây: 0.05 to 0.12; right: under 0.01)
+# green: the largest share of a picture on the way up that is the street tiles' dark green water (the far sea gave way too early at Song Tử Tây: 0.05 to 0.12; right: under 0.01).
+# Not judged at Hạ Long: it is a colour alone, and the typical fronts there (HQ 240) are painted just so: 0.09 of the picture with no water in it; printed all the same
 # lost: pictures on the way up in which the mask that keeps the country's houses out of the street tiles was the unseen map's (at Song Tử Tây a church stood in a plain block)
 _WAY = """window.__cells = () => { const q = document.getElementById('map'), W = innerWidth, H = innerHeight, c = Object.assign(document.createElement('canvas'), { width: W / 40 | 0, height: H * 0.58 / 40 | 0 }), x = c.getContext('2d', { willReadFrequently: true });
   x.imageSmoothingQuality = 'high'; x.drawImage(q, 0, q.height * 0.12, q.width, q.height * 0.58, 0, 0, c.width, c.height); return x.getImageData(0, 0, c.width, c.height).data; };
@@ -130,7 +131,7 @@ CHECKS += [dict(name=f"seamless zoom: down and back up the camera stays over the
                 steps=[("until", "__app.cam.maxScale >= 160 && __app.seam?.near && __app.seam.state === 'ready'", 240000), ("js", _WAY), ("js", _WHEEL),
                        ("until", "window.__game && !__game.below && !__game.flight", 240000), ("wait", 3000, "a person looks round before Esc"), ("js", "__esc()"),
                        ("until", "__game.below && !document.getElementById('seam-up') && __way.land", 60000), ("wait", 3000, "whatever still comes in shows as a difference"), ("save", "off", "__off()")],
-                expect="S.off <= 0.01 && __way.looks > 5 && __way.green <= 0.02 && __way.n > 100 && __way.under === 0 && __way.lost === 0 && __way.move !== null && __way.move <= 300 && __way.still <= 300 || (console.log(JSON.stringify(__way)), false)")
+                expect="S.off <= 0.01 && __way.looks > 5 && " + ("" if place == "Hạ Long" else "__way.green <= 0.02 && ") + "__way.n > 100 && __way.under === 0 && __way.lost === 0 && __way.move !== null && __way.move <= 300 && __way.still <= 300 || (console.log(JSON.stringify(__way)), false)")
            for place, at in (("Tôn Thất Thiệp", "4590.25,7226.15"), ("Hạ Long", "4766.67,1553.33"), ("Song Tử Tây", "8742.49,6772.01"))]
 for _c in CHECKS:
     _c["gpu"] = True  # (the runner says NOT RUN without a graphics chip)

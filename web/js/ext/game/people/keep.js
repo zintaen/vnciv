@@ -8,9 +8,9 @@ const T = { Int16Array, Uint16Array, Uint32Array, Uint8Array }, list = (a) => a.
 /** Numbers in rows of w, stored column by column as steps from the row before (packs small); floats as 16 bits of each column's largest. → [array, scales] */
 export const step = (a, w) => { const f = a instanceof Float32Array, n = a.length / w, k = f && Array.from({ length: w }, (_, j) => { let m = 1e-9; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(a[i * w + j])); return m / 32767; }), v = (i, j) => (i < 0 ? 0 : f ? Math.round(a[i * w + j] / k[j]) : a[i * w + j]), Z = new (f ? Int16Array : a.constructor)(a.length); for (let j = 0; j < w; j++) for (let i = 0; i < n; i++) Z[j * n + i] = v(i, j) - v(i - 1, j); return [Z, k]; };
 export const back = (Z, w, k) => { const n = Z.length / w, a = new (k ? Float32Array : Z.constructor)(Z.length), W = new Z.constructor(1); for (let j = 0; j < w; j++) { W[0] = 0; for (let i = 0; i < n; i++) { W[0] += Z[j * n + i]; a[i * w + j] = k ? W[0] * k[j] : W[0]; } } return a; };
-/** The points a geometry's triangles use, and no others; `more`: points to keep besides. → { attributes, index, at: old → new } */
+/** The points a geometry's triangles use, and no others; `more`: points to keep besides, and userData.all: points everybody's has, first and in this order. → { attributes, index, at: old → new } */
 function tight(g, more = []) {
-  const I = g.index.array, at = new Map(); for (const v of [...I, ...more]) if (!at.has(v)) at.set(v, at.size); const from = [...at.keys()], A = {};
+  const I = g.index.array, at = new Map(); for (const v of [...(g.userData.all || []), ...I, ...more]) if (!at.has(v)) at.set(v, at.size); const from = [...at.keys()], A = {};
   for (const [k, a] of Object.entries(g.attributes)) { const w = a.itemSize, Z = new a.array.constructor(from.length * w); from.forEach((v, i) => { for (let j = 0; j < w; j++) Z[i * w + j] = a.array[v * w + j]; }); A[k] = [Z, w, a.normalized]; } return { A, I: (from.length > 65535 ? Uint32Array : Uint16Array).from(I, (v) => at.get(v)), at };
 }
 

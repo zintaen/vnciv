@@ -44,3 +44,9 @@ test("a bone worked out half way through a pose, then put as it was in the last 
   for (let i = 0; i < 3; i++) { pose(); settle(s); assert.equal(z(), +(2 * Math.sin(2)).toFixed(6), `picture ${i}`); }
   let n = 0; const m = leg.updateMatrix; leg.updateMatrix = function () { n++; m.call(this); }; settle(s); settle(s); assert.equal(n, 0, "and rests again");
 });
+
+test("each is told of all that is shown, once, as traverseVisible would be", () => {
+  const s = new Scene(), man = new Group(), hip = new Bone(), leg = new Bone(), hat = new Mesh(), off = new Group(), own = new Group(), deep = new Mesh(); own.updateMatrixWorld = function (f) { Group.prototype.updateMatrixWorld.call(this, f); };
+  s.add(man, off, own); man.add(hip); hip.add(leg, hat); off.visible = false; off.add(new Mesh()); own.add(deep); settle(s);
+  const L = [], M = []; settle(s, false, null, (o) => L.push(o)); s.traverseVisible((o) => M.push(o)); assert.deepEqual(new Set(L), new Set(M)); assert.equal(L.length, M.length); assert.ok(L.includes(hat) && L.includes(deep));
+});

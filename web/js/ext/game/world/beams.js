@@ -46,7 +46,7 @@ export function placeBeams(x, z, gain) {
     let o = b.object; while (o.parent) o = o.parent;
     if (!o.isScene) { lit.delete(b); continue; } // (put away; its lamps' next frame brings it back)
     b.object.updateWorldMatrix(true, false);
-    const p = b.object.matrixWorld.elements, d = Math.hypot(p[12] - x, p[14] - z); if (d < FAR && b.k > 0) near.push([d, b]);
+    const p = b.object.matrixWorld.elements, d = Math.hypot(p[12] - x, p[14] - z) / Math.max(1, b.k); if (d < FAR && b.k > 0) near.push([d, b]); // (a train's lamps, three times a car's, are seen from three times as far and not left out for the queue at its crossing)
   }
   near.sort((a, b) => a[0] - b[0]);
   const end = Math.min(FAR, near[BEAMS]?.[0] ?? FAR); // (the last one's light goes out softly before another vehicle takes its place)

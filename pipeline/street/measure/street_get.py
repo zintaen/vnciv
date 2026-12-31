@@ -14,7 +14,7 @@ def osm():
     json.dump(r,open("o.json","w")); g=W[0]["geometry"][0]; cfg.put(x0=g["lon"],y0=g["lat"],ways=[x["id"] for x in W]); print(len(r["elements"]),"map objects,",len(W),"ways of the street")
 def meta():
     from axis import A,X0,Y0,KX,KY,CUM; tok=cfg.KEY.read_text().strip(); I={}; bad=0
-    F="id,captured_at,geometry,computed_geometry,computed_compass_angle,computed_rotation,camera_type,camera_parameters,atomic_scale,merge_cc,sequence,quality_score,sfm_cluster,width,height,is_pano,make,model"; m=35
+    F="id,captured_at,geometry,computed_geometry,computed_compass_angle,computed_rotation,camera_type,camera_parameters,atomic_scale,merge_cc,sequence,quality_score,sfm_cluster,width,height,is_pano,make,model,altitude"; m=35
     x0,y0=A.min(0)-m; x1,y1=A.max(0)+m; Q=[]; st=45.; x=x0
     while x<x1:
         y=y0

@@ -798,21 +798,6 @@
     "cap": 16
    },
    {
-    "id": "paddy_pond",
-    "classes": [
-     2
-    ],
-    "domain": "structure",
-    "prefixes": [
-     "structure.aquaculture.fish_pond"
-    ],
-    "layout": "grid",
-    "block_m": 40,
-    "gap_m": 3,
-    "cap": 4,
-    "share": 0.06
-   },
-   {
     "id": "lotus",
     "classes": [
      2,
@@ -887,21 +872,6 @@
     "landcover": "plantation"
    },
    {
-    "id": "wet_ponds",
-    "classes": [
-     9,
-     11
-    ],
-    "domain": "structure",
-    "prefixes": [
-     "structure.aquaculture"
-    ],
-    "layout": "grid",
-    "block_m": 84,
-    "gap_m": 2,
-    "cap": 12
-   },
-   {
     "id": "wet_forest",
     "classes": [
      11
@@ -919,20 +889,18 @@
    {
     "id": "coast",
     "classes": [
-     10,
-     12
+     10
     ],
     "domain": "structure",
     "prefixes": [
-     "structure.aquaculture.salt_field",
-     "structure.aquaculture.shrimp_pond",
-     "structure.aquaculture.lagoon_stakes"
+     "structure.aquaculture.salt_field"
     ],
     "layout": "grid",
     "block_m": 80,
     "gap_m": 2,
     "cap": 12,
-    "share": 0.5
+    "share": 0.5,
+    "note": "salt pans only where the map has salt fields: half of the country's mangrove cells wore white pans and empty pond frames. Ponds (class 9) are painted ground (ground.js), a wetland has none."
    },
    {
     "id": "mangrove",
@@ -941,8 +909,7 @@
     ],
     "domain": "flora",
     "prefixes": [
-     "flora.tree.mangrove_clump",
-     "flora.forest.forest_tram"
+     "flora.tree.mangrove_clump"
     ],
     "layout": "scatter",
     "cover": 1,

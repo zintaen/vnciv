@@ -1,0 +1,2610 @@
+{
+ "pack": {
+  "file": "drains.glb.gz",
+  "bytes": 271855,
+  "glb_bytes": 790204,
+  "assets": [
+   "cv_pipe_06",
+   "cv_pipe_06_s",
+   "cv_pipe_06_run",
+   "cv_pipe_10",
+   "cv_pipe_10_s",
+   "cv_pipe_10_run",
+   "cv_pipe_15",
+   "cv_pipe_15_s",
+   "cv_pipe_15_run",
+   "cv_box_16",
+   "cv_box_16_run",
+   "cv_box_20",
+   "cv_box_20_run",
+   "cv_box_25",
+   "cv_box_25_run",
+   "cv_box_30",
+   "cv_box_30_run",
+   "cv_slab_15",
+   "cv_slab_15_run",
+   "cv_slab_20",
+   "cv_slab_20_run",
+   "cv_slab_30",
+   "cv_slab_30_run",
+   "cv_slab_40",
+   "cv_slab_40_run",
+   "cv_wall",
+   "cv_wing1",
+   "cv_wing2",
+   "cv_floor",
+   "cv_wall_s",
+   "cv_wing1_s",
+   "cv_wing2_s",
+   "cv_floor_s",
+   "cv_coping",
+   "cv_guard",
+   "cv_guard_end",
+   "cv_grate"
+  ]
+ },
+ "assets": {
+  "cv_box_16": {
+   "pack": "drains",
+   "size": [
+    1.92,
+    2.26,
+    0.32
+   ],
+   "min": [
+    -0.96,
+    -0.5,
+    -0.3
+   ],
+   "verts": 332,
+   "tris": 224,
+   "tint": [],
+   "note": "cống hộp 1.6 x 1.6 m: The mouth of a concrete box culvert 1.6 m square with walls of 160 mm, haunches in its corners; 1.92 m of wall; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_16_run": {
+   "pack": "drains",
+   "size": [
+    1.95,
+    1.92,
+    1.2
+   ],
+   "min": [
+    -0.975,
+    -0.16,
+    -1.5
+   ],
+   "verts": 201,
+   "tris": 128,
+   "tint": [],
+   "note": "lòng cống hộp 1.6 m, một đốt: One piece of the box culvert behind its mouth, 1.6 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_20": {
+   "pack": "drains",
+   "size": [
+    2.4,
+    2.7,
+    0.32
+   ],
+   "min": [
+    -1.2,
+    -0.5,
+    -0.3
+   ],
+   "verts": 372,
+   "tris": 252,
+   "tint": [],
+   "note": "cống hộp 2 x 2 m: The mouth of a concrete box culvert 2 m square with walls of 200 mm, haunches in its corners; 2.4 m of wall; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_20_run": {
+   "pack": "drains",
+   "size": [
+    2.43,
+    2.4,
+    1.2
+   ],
+   "min": [
+    -1.215,
+    -0.2,
+    -1.5
+   ],
+   "verts": 202,
+   "tris": 128,
+   "tint": [],
+   "note": "lòng cống hộp 2 m, một đốt: One piece of the box culvert behind its mouth, 2 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_25": {
+   "pack": "drains",
+   "size": [
+    3.0,
+    3.25,
+    0.32
+   ],
+   "min": [
+    -1.5,
+    -0.5,
+    -0.3
+   ],
+   "verts": 436,
+   "tris": 316,
+   "tint": [],
+   "note": "cống hộp 2.5 x 2.5 m: The mouth of a concrete box culvert 2.5 m square with walls of 250 mm, haunches in its corners; 3 m of wall; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_25_run": {
+   "pack": "drains",
+   "size": [
+    3.03,
+    3.0,
+    1.2
+   ],
+   "min": [
+    -1.515,
+    -0.25,
+    -1.5
+   ],
+   "verts": 201,
+   "tris": 128,
+   "tint": [],
+   "note": "lòng cống hộp 2.5 m, một đốt: One piece of the box culvert behind its mouth, 2.5 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_30": {
+   "pack": "drains",
+   "size": [
+    3.6,
+    3.8,
+    0.32
+   ],
+   "min": [
+    -1.8,
+    -0.5,
+    -0.3
+   ],
+   "verts": 492,
+   "tris": 360,
+   "tint": [],
+   "note": "cống hộp 3 x 3 m: The mouth of a concrete box culvert 3 m square with walls of 300 mm, haunches in its corners; 3.6 m of wall; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_box_30_run": {
+   "pack": "drains",
+   "size": [
+    3.63,
+    3.6,
+    1.2
+   ],
+   "min": [
+    -1.815,
+    -0.3,
+    -1.5
+   ],
+   "verts": 200,
+   "tris": 128,
+   "tint": [],
+   "note": "lòng cống hộp 3 m, một đốt: One piece of the box culvert behind its mouth, 3 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_coping": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.1,
+    0.38
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.34
+   ],
+   "verts": 36,
+   "tris": 32,
+   "tint": [],
+   "note": "mũ tường đầu cống, một mét: 1 m of the concrete coping on the head's wall, 0.38 x 0.1 m; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_floor": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.2,
+    1.0
+   ],
+   "min": [
+    0.0,
+    -0.2,
+    0.0
+   ],
+   "verts": 66,
+   "tris": 44,
+   "tint": [],
+   "note": "sân cống bê tông, một mét vuông: 1 m2 of the paved floor before the mouth, concrete, its top at 0.0, z from 0 to 1; laid side by side",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_floor_s": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.23,
+    1.0
+   ],
+   "min": [
+    0.0,
+    -0.2,
+    0.0
+   ],
+   "verts": 484,
+   "tris": 304,
+   "tint": [],
+   "note": "sân cống đá xây, một mét vuông: 1 m2 of the paved floor before the mouth, stones in mortar, its top at 0.0, z from 0 to 1; laid side by side",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_grate": {
+   "pack": "drains",
+   "size": [
+    0.5,
+    0.97,
+    0.36
+   ],
+   "min": [
+    0.0,
+    -0.007,
+    0.079
+   ],
+   "verts": 192,
+   "tris": 96,
+   "tint": [],
+   "note": "lưới chắn rác miệng cống, nửa mét: Half a metre of the screen before a mouth in town: flat bars 0.1 m apart on two rails, 1 m high (stretched to fit), leaning back; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_guard": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.51,
+    0.31
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.305
+   ],
+   "verts": 112,
+   "tris": 64,
+   "tint": [],
+   "note": "tường hộ lan đầu cống, một mét: 1 m of the low wall over the head on the road's edge, 0.25 m thick, 0.5 m over the shoulder, whitewashed; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_guard_end": {
+   "pack": "drains",
+   "size": [
+    0.41,
+    0.51,
+    0.32
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.308
+   ],
+   "verts": 156,
+   "tris": 128,
+   "tint": [],
+   "note": "đầu tường hộ lan cống, sơn đỏ, tiêu phản quang: The end of the low wall, 0.4 m along x, rounded, with its red band and two reflectors toward the traffic (+x); TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_06": {
+   "pack": "drains",
+   "size": [
+    1.3,
+    1.35,
+    0.42
+   ],
+   "min": [
+    -0.65,
+    -0.5,
+    -0.35
+   ],
+   "verts": 805,
+   "tris": 756,
+   "tint": [],
+   "note": "cống tròn D600, mặt bê tông: The mouth of a round concrete culvert, 0.6 m wide inside, in a wall of concrete, 1.3 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_06_run": {
+   "pack": "drains",
+   "size": [
+    0.72,
+    0.73,
+    1.2
+   ],
+   "min": [
+    -0.36,
+    -0.06,
+    -1.5
+   ],
+   "verts": 472,
+   "tris": 456,
+   "tint": [],
+   "note": "lòng cống tròn D600, một đốt: One piece of a round culvert behind its mouth, 0.6 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_06_s": {
+   "pack": "drains",
+   "size": [
+    1.3,
+    1.35,
+    0.42
+   ],
+   "min": [
+    -0.65,
+    -0.5,
+    -0.35
+   ],
+   "verts": 1711,
+   "tris": 1316,
+   "tint": [],
+   "note": "cống tròn D600, mặt đá xây: The mouth of a round concrete culvert, 0.6 m wide inside, in a wall of stones in mortar, 1.3 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_10": {
+   "pack": "drains",
+   "size": [
+    1.7,
+    1.75,
+    0.42
+   ],
+   "min": [
+    -0.85,
+    -0.5,
+    -0.35
+   ],
+   "verts": 805,
+   "tris": 756,
+   "tint": [],
+   "note": "cống tròn D1000, mặt bê tông: The mouth of a round concrete culvert, 1 m wide inside, in a wall of concrete, 1.7 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_10_run": {
+   "pack": "drains",
+   "size": [
+    1.2,
+    1.21,
+    1.2
+   ],
+   "min": [
+    -0.6,
+    -0.1,
+    -1.5
+   ],
+   "verts": 472,
+   "tris": 456,
+   "tint": [],
+   "note": "lòng cống tròn D1000, một đốt: One piece of a round culvert behind its mouth, 1 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_10_s": {
+   "pack": "drains",
+   "size": [
+    1.7,
+    1.75,
+    0.42
+   ],
+   "min": [
+    -0.85,
+    -0.5,
+    -0.35
+   ],
+   "verts": 1997,
+   "tris": 1492,
+   "tint": [],
+   "note": "cống tròn D1000, mặt đá xây: The mouth of a round concrete culvert, 1 m wide inside, in a wall of stones in mortar, 1.7 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_15": {
+   "pack": "drains",
+   "size": [
+    2.2,
+    2.25,
+    0.42
+   ],
+   "min": [
+    -1.1,
+    -0.5,
+    -0.35
+   ],
+   "verts": 805,
+   "tris": 756,
+   "tint": [],
+   "note": "cống tròn D1500, mặt bê tông: The mouth of a round concrete culvert, 1.5 m wide inside, in a wall of concrete, 2.2 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_15_run": {
+   "pack": "drains",
+   "size": [
+    1.8,
+    1.81,
+    1.2
+   ],
+   "min": [
+    -0.9,
+    -0.15,
+    -1.5
+   ],
+   "verts": 472,
+   "tris": 456,
+   "tint": [],
+   "note": "lòng cống tròn D1500, một đốt: One piece of a round culvert behind its mouth, 1.5 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_pipe_15_s": {
+   "pack": "drains",
+   "size": [
+    2.2,
+    2.25,
+    0.42
+   ],
+   "min": [
+    -1.1,
+    -0.5,
+    -0.35
+   ],
+   "verts": 2480,
+   "tris": 1796,
+   "tint": [],
+   "note": "cống tròn D1500, mặt đá xây: The mouth of a round concrete culvert, 1.5 m wide inside, in a wall of stones in mortar, 2.2 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_15": {
+   "pack": "drains",
+   "size": [
+    2.36,
+    2.2,
+    0.38
+   ],
+   "min": [
+    -1.18,
+    -0.5,
+    -0.31
+   ],
+   "verts": 1866,
+   "tris": 1228,
+   "tint": [],
+   "note": "cống bản 1.5 m, vách đá xây: The mouth of a slab culvert 1.5 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 200 mm on them; 2.3 m of wall; its sizes are chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_15_run": {
+   "pack": "drains",
+   "size": [
+    2.3,
+    1.9,
+    1.2
+   ],
+   "min": [
+    -1.15,
+    -0.2,
+    -1.5
+   ],
+   "verts": 274,
+   "tris": 272,
+   "tint": [],
+   "note": "lòng cống bản 1.5 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 1.5 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_20": {
+   "pack": "drains",
+   "size": [
+    2.86,
+    2.24,
+    0.38
+   ],
+   "min": [
+    -1.43,
+    -0.5,
+    -0.31
+   ],
+   "verts": 1880,
+   "tris": 1244,
+   "tint": [],
+   "note": "cống bản 2 m, vách đá xây: The mouth of a slab culvert 2 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 240 mm on them; 2.8 m of wall; its sizes are chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_20_run": {
+   "pack": "drains",
+   "size": [
+    2.8,
+    1.94,
+    1.2
+   ],
+   "min": [
+    -1.4,
+    -0.2,
+    -1.5
+   ],
+   "verts": 300,
+   "tris": 304,
+   "tint": [],
+   "note": "lòng cống bản 2 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 2 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_30": {
+   "pack": "drains",
+   "size": [
+    3.86,
+    2.3,
+    0.38
+   ],
+   "min": [
+    -1.93,
+    -0.5,
+    -0.31
+   ],
+   "verts": 1922,
+   "tris": 1284,
+   "tint": [],
+   "note": "cống bản 3 m, vách đá xây: The mouth of a slab culvert 3 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 300 mm on them; 3.8 m of wall; its sizes are chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_30_run": {
+   "pack": "drains",
+   "size": [
+    3.8,
+    2.0,
+    1.2
+   ],
+   "min": [
+    -1.9,
+    -0.2,
+    -1.5
+   ],
+   "verts": 360,
+   "tris": 384,
+   "tint": [],
+   "note": "lòng cống bản 3 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 3 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_40": {
+   "pack": "drains",
+   "size": [
+    4.86,
+    2.36,
+    0.38
+   ],
+   "min": [
+    -2.43,
+    -0.5,
+    -0.31
+   ],
+   "verts": 1966,
+   "tris": 1324,
+   "tint": [],
+   "note": "cống bản 4 m, vách đá xây: The mouth of a slab culvert 4 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 360 mm on them; 4.8 m of wall; its sizes are chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_slab_40_run": {
+   "pack": "drains",
+   "size": [
+    4.8,
+    2.06,
+    1.2
+   ],
+   "min": [
+    -2.4,
+    -0.2,
+    -1.5
+   ],
+   "verts": 418,
+   "tris": 464,
+   "tint": [],
+   "note": "lòng cống bản 4 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 4 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wall": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.5,
+    0.3
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.3
+   ],
+   "verts": 56,
+   "tris": 32,
+   "tint": [],
+   "note": "tường đầu cống bê tông, một mét: 1 m of the head's wall of concrete, 0.5 m high (stretched up to a quarter), 0.3 m thick; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wall_s": {
+   "pack": "drains",
+   "size": [
+    1.0,
+    0.5,
+    0.33
+   ],
+   "min": [
+    0.0,
+    0.0,
+    -0.3
+   ],
+   "verts": 370,
+   "tris": 228,
+   "tint": [],
+   "note": "tường đầu cống đá xây, một mét: 1 m of the head's wall of stones in mortar, 0.5 m high (stretched up to a quarter), 0.3 m thick; TCVN 9116:2012, QCVN 41:2024",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wing1": {
+   "pack": "drains",
+   "size": [
+    1.03,
+    2.06,
+    0.39
+   ],
+   "min": [
+    0.0,
+    -0.5,
+    -0.347
+   ],
+   "verts": 254,
+   "tris": 228,
+   "tint": [],
+   "note": "tường cánh cống bê tông, dài 1 m: A wing of the head, concrete, 1 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wing1_s": {
+   "pack": "drains",
+   "size": [
+    1.03,
+    2.06,
+    0.39
+   ],
+   "min": [
+    0.0,
+    -0.5,
+    -0.347
+   ],
+   "verts": 2091,
+   "tris": 1364,
+   "tint": [],
+   "note": "tường cánh cống đá xây, dài 1 m: A wing of the head, stones in mortar, 1 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wing2": {
+   "pack": "drains",
+   "size": [
+    2.03,
+    2.07,
+    0.39
+   ],
+   "min": [
+    0.0,
+    -0.5,
+    -0.347
+   ],
+   "verts": 448,
+   "tris": 404,
+   "tint": [],
+   "note": "tường cánh cống bê tông, dài 2 m: A wing of the head, concrete, 2 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "cv_wing2_s": {
+   "pack": "drains",
+   "size": [
+    2.03,
+    2.07,
+    0.39
+   ],
+   "min": [
+    0.0,
+    -0.5,
+    -0.347
+   ],
+   "verts": 3373,
+   "tris": 2228,
+   "tint": [],
+   "note": "tường cánh cống đá xây, dài 2 m: A wing of the head, stones in mortar, 2 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  }
+ },
+ "lod": {
+  "cv_box_16": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.491,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 224,
+     "verts": 332,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 112,
+     "verts": 204,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 102,
+     "verts": 220,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_box_16_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.494,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 128,
+     "verts": 201,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_box_20": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.813,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 252,
+     "verts": 372,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 126,
+     "verts": 214,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 102,
+     "verts": 212,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_box_20_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.81,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 128,
+     "verts": 202,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_box_25": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.217,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 316,
+     "verts": 436,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 158,
+     "verts": 277,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 102,
+     "verts": 215,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_box_25_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.215,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 128,
+     "verts": 201,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_box_30": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.622,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 360,
+     "verts": 492,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 180,
+     "verts": 321,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 102,
+     "verts": 205,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_box_30_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.626,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 128,
+     "verts": 200,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_coping": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.537,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 32,
+     "verts": 36,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_floor": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.714,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 44,
+     "verts": 66,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_floor_s": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.717,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 304,
+     "verts": 484,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 214,
+     "verts": 430,
+     "bytes": 206973,
+     "screen": 0.1
+    }
+   ]
+  },
+  "cv_grate": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.563,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 96,
+     "verts": 192,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_guard": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.582,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 64,
+     "verts": 112,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_guard_end": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.352,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 128,
+     "verts": 156,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_pipe_06": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.951,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 756,
+     "verts": 805,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 378,
+     "verts": 485,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 226,
+     "verts": 351,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_pipe_06_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.701,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 456,
+     "verts": 472,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 228,
+     "verts": 301,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 90,
+     "verts": 152,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 86,
+     "verts": 157,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_pipe_06_s": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.951,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 1316,
+     "verts": 1711,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 658,
+     "verts": 1098,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 468,
+     "verts": 801,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_pipe_10": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.231,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 756,
+     "verts": 805,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 378,
+     "verts": 496,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 224,
+     "verts": 373,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_pipe_10_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.852,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 456,
+     "verts": 472,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 228,
+     "verts": 265,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 90,
+     "verts": 149,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 88,
+     "verts": 148,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_pipe_10_s": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.231,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 1492,
+     "verts": 1997,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 746,
+     "verts": 1242,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 600,
+     "verts": 1027,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 564,
+     "verts": 952,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_pipe_15": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.582,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 756,
+     "verts": 805,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 378,
+     "verts": 521,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 234,
+     "verts": 381,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_pipe_15_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.088,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 456,
+     "verts": 472,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 228,
+     "verts": 261,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 94,
+     "verts": 145,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_pipe_15_s": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.582,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 1796,
+     "verts": 2480,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 898,
+     "verts": 1612,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 828,
+     "verts": 1493,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 468,
+     "verts": 803,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_slab_15": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.602,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 1228,
+     "verts": 1866,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 804,
+     "verts": 1615,
+     "bytes": 206973,
+     "screen": 0.1
+    }
+   ]
+  },
+  "cv_slab_15_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.608,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 272,
+     "verts": 274,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 136,
+     "verts": 176,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 76,
+     "verts": 126,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_slab_20": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.802,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 1244,
+     "verts": 1880,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 802,
+     "verts": 1608,
+     "bytes": 206973,
+     "screen": 0.1
+    }
+   ]
+  },
+  "cv_slab_20_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.806,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 304,
+     "verts": 300,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 152,
+     "verts": 190,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 72,
+     "verts": 106,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_slab_30": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.228,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 1284,
+     "verts": 1922,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 804,
+     "verts": 1614,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 780,
+     "verts": 1566,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 84,
+     "verts": 177,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_slab_30_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.229,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 384,
+     "verts": 360,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 192,
+     "verts": 224,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 76,
+     "verts": 117,
+     "bytes": 135355,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cv_slab_40": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.681,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 1324,
+     "verts": 1966,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 804,
+     "verts": 1618,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 660,
+     "verts": 1330,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 84,
+     "verts": 176,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_slab_40_run": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.68,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 464,
+     "verts": 418,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 232,
+     "verts": 259,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 92,
+     "verts": 134,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 74,
+     "verts": 114,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_wall": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.579,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 32,
+     "verts": 56,
+     "bytes": 271855,
+     "screen": 0.25
+    }
+   ]
+  },
+  "cv_wall_s": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.583,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 228,
+     "verts": 370,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 168,
+     "verts": 337,
+     "bytes": 206973,
+     "screen": 0.1
+    }
+   ]
+  },
+  "cv_wing1": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.166,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 228,
+     "verts": 254,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 114,
+     "verts": 198,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 44,
+     "verts": 70,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 30,
+     "verts": 54,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_wing1_s": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.166,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 1364,
+     "verts": 2091,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 924,
+     "verts": 1825,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 876,
+     "verts": 1713,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 828,
+     "verts": 1617,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_wing2": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.457,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 404,
+     "verts": 448,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 202,
+     "verts": 348,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 80,
+     "verts": 116,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 54,
+     "verts": 78,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  },
+  "cv_wing2_s": {
+   "pack": "drains",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.457,
+   "lods": [
+    {
+     "level": 0,
+     "file": "drains.glb.gz",
+     "tris": 2228,
+     "verts": 3373,
+     "bytes": 271855,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/drains-l1.glb.gz",
+     "tris": 1488,
+     "verts": 2943,
+     "bytes": 206973,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/drains-l2.glb.gz",
+     "tris": 1392,
+     "verts": 2755,
+     "bytes": 135355,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/drains-l3.glb.gz",
+     "tris": 1200,
+     "verts": 2379,
+     "bytes": 67171,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

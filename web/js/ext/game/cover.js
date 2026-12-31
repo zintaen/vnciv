@@ -310,10 +310,10 @@ function makeMeadowMat(key, rough = 0.85) {
 /**
  * What grass stands on a piece of land, one rule for the squares and the street tiles round them: "lawn" (mown: a park, a garden, a
  * traffic island, a pitch, a graveyard, and in a town every green the map says nothing of), "wild" (the country, and in a town its marshes and
- * banks) or null (paving, a court, a track, bare earth: none). mapped: OpenStreetMap's area there (detail/groundpaint.js KINDS) or null.
+ * banks) or null (paving, a court, a track, bare earth, a mapped water: none). mapped: OpenStreetMap's area there (detail/groundpaint.js KINDS) or null.
  */
 export function grassOn(mapped, cls, town) {
-  if (mapped === "paved" || mapped === "court" || mapped === "track" || mapped === "bare") return null;
+  if (mapped === "paved" || mapped === "court" || mapped === "track" || mapped === "bare" || mapped === "water") return null;
   if (mapped === "park" || mapped === "pitch" || mapped === "cemetery") return "lawn";
   return town && cls !== 11 && cls !== 12 ? "lawn" : "wild";
 }
@@ -448,9 +448,11 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     // inside the scene square (the diorama's own ground) or on a street tile's road or building: none (4 m cells, memo)
     off: (x, y) => {
       if (inSq(x, y)) return !park; // (a desktop's parks: cls and h above)
+      if (stream.pondAt?.(x, y) > 0) return true; // (a ring of meadow flowers stood in the water, cut along the land cover's cells)
+      const b = stream.bankAt?.(mX(x, y), mY(x, y)); if (b != null && b < 8 && (b < 0.5 || probe.h(x, y) > 7)) return true; // (nor in a lake, nor on a reservoir's bare rim: ground.js)
       const d = stream.detail; if (!d) return false;
       const k = Math.floor(x / 4) * 65536 + Math.floor(y / 4);
-      if (!memo.has(k)) memo.set(k, !!(d.hit(x, y, 2) || d.nearRoad(x, y, 4)));
+      if (!memo.has(k)) memo.set(k, !!(d.hit(x, y, 2) || d.nearRoad(x, y, 4) || d.rim?.(x, y)));
       return memo.get(k);
     },
   };
@@ -464,7 +466,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     towns.set(k, n / all >= 0.4); return towns.get(k);
   };
   /** The sea's shore: nothing grows in it nor on its sand, and within 60 m of it no meadow flowers. */
-  const byTheSea = (x, y) => { const s = stream.seaAt?.(mX(x, y), mY(x, y)); return !s || s.d >= 60 ? "" : s.d < 3 || (s.sand + s.mud > 0.5 && s.d < 40) ? "bare" : "short"; };
+  const byTheSea = (x, y) => { const s = stream.seaAt?.(mX(x, y), mY(x, y)); return !s || s.d >= 60 ? "" : s.d < 3 || (s.sand + s.mud + s.rock > 0.5 && s.d < 40) ? "bare" : "short"; };
   probe.grass = (x, y) => { if (inSq(x, y)) return "lawn"; const g = grassAt(x, y), s = g && byTheSea(x, y); return s === "bare" ? null : s === "short" ? "lawn" : g; };
   const grassAt = (x, y) => (grassOn(stream.detail?.ground?.(x, y) ?? null, probe.cls(x, y), inTown(x, y)));
   /** Room for a clump that reaches r m on a lawn: nothing of it hangs over paving, a house or a thing. */
@@ -474,7 +476,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     return !d.solid?.(x, y, r) && [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => grassOn(d.ground(x + a, y + b) ?? null, 6, true));
   };
   /** The street tile there came in (or left) since the chunk was laid: its land is read again. */
-  const landIn = (ch, m) => !!stream.detail?.ground && stream.detail.ground((ch.ci + 0.5) * m, (ch.cj + 0.5) * m) !== undefined;
+  const landIn = (ch, m) => { const x = (ch.ci + 0.5) * m, y = (ch.cj + 0.5) * m; return `${!!stream.detail?.ground && stream.detail.ground(x, y) !== undefined && (stream.cutBy?.(x, y) || true)}|${stream.bornAt?.(mX(x, y), mY(x, y))}`; }; // (the country's tile too: what grew before its fine one was in stood in its ponds, squares of 12 m)
   function mesh(name, n) {
     let m = meshes.get(name);
     if (m && m.instanceMatrix.count >= n) return m;
@@ -689,7 +691,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
       if (upA[a] | upA[b] | upA[c] | upA[d]) { triN(a, b, c); triN(b, d, c); }
     }
     const pos = new Float32Array(3 * P * P), col = new Float32Array(3 * P * P), norm = new Float32Array(3 * P * P);
-    const lu = new Uint8Array(4 * P * P), gw0 = new Uint8Array(4 * P * P), gw1 = new Uint8Array(4 * P * P);
+    const lu = new Uint8Array(4 * P * P), gw0 = new Uint8Array(4 * P * P), gw1 = new Uint8Array(4 * P * P), pd = new Uint8Array(2 * P * P);
     for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
       const v = j * P + i, v3 = 3 * v, v4 = 4 * v;
       const vA = (j + 1) * PA + (i + 1), vA3 = 3 * vA, vA4 = 4 * vA;
@@ -699,6 +701,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
       const nx = normA[vA3], ny = normA[vA3 + 1], nz = normA[vA3 + 2], nl = Math.hypot(nx, ny, nz);
       if (nl > 0) { norm[v3] = nx / nl; norm[v3 + 1] = ny / nl; norm[v3 + 2] = nz / nl; } else norm[v3 + 1] = 1;
       for (let q = 0; q < 4; q++) { lu[v4 + q] = at.lu[vA4 + q]; gw0[v4 + q] = at.w0[vA4 + q]; gw1[v4 + q] = at.w1[vA4 + q]; }
+      pd[2 * v + 1] = at.pd[2 * vA + 1];
     }
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3));
@@ -706,7 +709,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     geo.setAttribute("normal", new BufferAttribute(norm, 3));
     geo.setAttribute("lu", new BufferAttribute(lu, 4, true));
     geo.setAttribute("gw0", new BufferAttribute(gw0, 4, true));
-    geo.setAttribute("gw1", new BufferAttribute(gw1, 4, true));
+    geo.setAttribute("gw1", new BufferAttribute(gw1, 4, true)); geo.setAttribute("pd", new BufferAttribute(pd, 2, true));
     geo.setIndex(idx);
     tmat ??= groundMaterial(new MeshLambertMaterial({ vertexColors: true }), paint.W.rows, true, paint.color(4)); tmat.defines = { ...tmat.defines, ...MATTE_DRY };
     const m = new Mesh(geo, tmat); m.receiveShadow = true; m.name = "terraces"; root.add(track(m));
@@ -816,7 +819,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     root.add(im);
     return im;
   }
-  const MEADOW_OUT_CLS = new Set([3, 4, 5, 6, 9, 11, 13, 14, 15]);
+  const MEADOW_OUT_CLS = new Set([3, 4, 5, 6, 9, 11, 13, 14, 15]); // (between the ponds, 9, too: their water itself is probe.off)
   function buildMeadowChunk(ch) {
     const xMin = ch.ci * MEADOW_CHUNK, xMax = xMin + MEADOW_CHUNK;
     const yMin = ch.cj * MEADOW_CHUNK, yMax = yMin + MEADOW_CHUNK;

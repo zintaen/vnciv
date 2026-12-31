@@ -44,7 +44,7 @@ SHOT = """async ([eye, look, hour]) => { const G = __game, w = G.world, C = w.ca
   if (G.stream?.detail) G.stream.detail.agents = () => {}; // (the street tiles' own traffic)
   for (let i = 0; i < 25 && (i < 3 || left()); i++) { if (G.live?.sim) G.live.sim.agents = []; await __steps(200); }
   G.me.visible = false; const put = () => { C.fov = 55; C.position.set(eye[0], eye[2], -eye[1]); C.lookAt(look[0], look[2], -look[1]); C.updateMatrixWorld(); C.updateProjectionMatrix(); };
-  put(); G.render(); await new Promise((ok) => setTimeout(ok, 1000)); put(); G.render(); G.render(); /* (the first one brings the materials to the card, the sun's shadows are drawn every second time) */
+  put(); G.render(); await new Promise((ok) => setTimeout(ok, 1000)); put(); for (let i = 0; i < 60 && (i < 3 || w.warm?.(G.camD ?? G.dist)); i++) { await new Promise((ok) => setTimeout(ok, 50)); put(); } /* (what this place shows for the first time, crowns and beds near by, waits for its programs: world/admit.js) */ G.render(); G.render(); /* (the first one brings the materials to the card, the sun's shadows are drawn every second time) */
   const url = G.canvas.toDataURL('image/png'); G.me.visible = true; return { url, left: left() }; }"""
 
 

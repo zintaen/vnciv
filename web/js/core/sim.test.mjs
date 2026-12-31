@@ -3,17 +3,26 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decodeRoads, allowed } from "./roads.js";
-import { buildGraph } from "./graph.js";
+import { buildGraph, narrowPairs } from "./graph.js";
 import { createWorldSim, numberAt, populationOf, DT, MAX_AGENTS } from "./sim.js";
-import { boxesOverlap, stopLine, createTraffic, layersMeet } from "./traffic.js";
+import { boxesOverlap, lineOf, stopLine, createTraffic, layersMeet } from "./traffic.js";
 import { VEH } from "../ext/street/mix.js";
-import { lightAt } from "./graph.js";
+import { lightAt, pointAt } from "./graph.js";
+import { project } from "./pass.js";
 
 const D = JSON.parse(readFileSync(new URL("../../data/core/roads/hcm.json", import.meta.url)));
 const g = buildGraph([], { core: decodeRoads(D, (c) => c <= 4), half: D.half_m });
 assert.ok(populationOf(g) > 50 && populationOf(g) <= MAX_AGENTS);
 assert.ok(D.people > 1e5); // (tools/lane_room.mjs wrote it)
 for (const [people, per] of [[0, 6], [1, 2], [4e3, 4], [1e9, 6]]) assert.equal(populationOf({ people, edges: [{ len: 5000, lanesF: 1, lanesB: 1 }] }), Math.max(10, per * 10)); // a small town has fewer vehicles than a city with as many streets
+{ // what lies beside a road is on it where it lies; what lies far off, on the straight line of its first piece, is not (whole queues stood for good before a thing they had passed long ago)
+  let on = 0, off = 0;
+  for (const e of g.edges) if (e.cum.length > 2) {
+    for (const x of [-3, 3]) for (let s = 2; s < e.len - 2; s += 9) { const [X, Y] = pointAt(e, s, 1, x), p = project(e, X, Y, 0.4); assert.ok(p && Math.abs(p.s - s) < 9 /* (in a sharp bend the line is rounded) */, `edge ${e.id} at ${s}, ${x}: ${JSON.stringify(p)}`); on++; }
+    const [ax, ay, bx, by] = e.pts, l = Math.hypot(bx - ax, by - ay), X = ax + ((bx - ax) / l) * (e.len + 30), Y = ay + ((by - ay) / l) * (e.len + 30); assert.equal(project(e, X, Y, 0.4), null, `edge ${e.id}: 30 m past its end`); off++;
+  }
+  assert.ok(on > 1000 && off > 200, `${on} and ${off} places`);
+}
 const T0 = 1764000000;
 const key = (ws) => ws.agents.map((a) => `${a.id}:${a.x.toFixed(3)},${a.y.toFixed(3)},${a.alpha.toFixed(2)}`).join("|");
 
@@ -83,7 +92,7 @@ for (const id of ["hcm", "hn", "dn", "can-tho"]) { // (can-tho: a move onto the 
       n++;
       if (!allowed(a.e, a.dir)) wrong++;
       const node = a.dir > 0 ? a.e.b : a.e.a, rem = a.e.len - a.s, SL = stopLine(gg, node), p = prev.get(a.id);
-      if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6 && lightAt(gg, node, a.e.id, t) === "red"
+      if (a.bad !== "early" && p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6 && lightAt(gg, node, a.e.id, t) === "red"
         && (p.v * p.v) / (2 * (a.group === "big" ? 2.5 : 3)) <= p.rem - SL && a.go !== node && !a.rs.some((q) => q.n === node && q.chain)) red++;
       prev.set(a.id, { e: a.e, rem, v: a.v });
       const cx = Math.floor(a.x / 15), cy = Math.floor(a.y / 15);
@@ -197,6 +206,12 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   assert.ok(!shut.done && !shut.touch && shut.own.every((a) => a.s < 197 && a.v < 0.05), "the whole road blocked: they wait, clear of it");
   assert.ok(197.7 - Math.max(...shut.own.map((a) => a.s + a.len / 2)) > 2.5, "… and leave a length free before it");
   assert.ok(!run(car.map((o) => ({ ...o, pass: false })), []).done, "one still sliding is waited for");
+  { // a person who lies at the edge of the lane, whom all could pass without steering: most slow down and keep a metre off them, the way back clear
+    const past = (hurt, by) => { const sim = createTraffic(road, { seed: 3, max: 0, radius: Infinity }), o = { x: 0, y: -3.1, v: 0, r: 0.5, pass: true, hurt, by }, own = Array.from({ length: 10 }, (_, i) => sim.add({ e, dir: 1, s: 150 - i * 15, kind: bike, v: 8, lane: 0 })), v = [], off = []; for (let k = 0; k < 20 * 90; k++) { sim.step(0.05, k * 0.05, { x: 0, y: 0 }, [o]); for (const a of own) if (a.e === e && Math.abs(a.x) < 0.3 && v[a.id] === undefined) { v[a.id] = a.v; off[a.id] = Math.abs(a.y - o.y) - a.w / 2 - o.r; } } const mid = (l) => l.filter((x) => x !== undefined).sort((p, q) => p - q); return [mid(v), mid(off)]; };
+    const [v0] = past(false), [v1, d1] = past(true);
+    { const sim = createTraffic(road, { seed: 3, max: 0, radius: Infinity }), a = sim.add({ e, dir: 1, s: 192, kind: sedan, v: 2, lane: 0 }), o = { x: 2, y: 0.2, v: 0, r: 0.5, pass: true, hurt: true, by: a.id }; for (let k = 0; k < 600; k++) sim.step(0.05, k * 0.05, { x: 0, y: 0 }, [o]); const s = a.s; assert.ok(s < 194 && a.v < 0.01, `who struck them stays: ${s}`); for (let k = 600; k < 900; k++) sim.step(0.05, k * 0.05, { x: 0, y: 0 }, []); assert.ok(a.e !== e || a.s > s + 20, "… and drives on when they are gone"); }
+    assert.equal(v1.length, 10, "all get past"); assert.ok(v1[5] < 4.2 && v1[5] < v0[5] * 0.7 && d1[5] > 0.9, `most slow down and keep off: ${v0[5].toFixed(1)} → ${v1[5].toFixed(1)} m/s, ${d1[5].toFixed(2)} m`);
+  }
   const { pass, ...plain } = car[1];
   assert.ok(pass && !run([plain], []).done, "an obstacle without `pass` (the player on foot, a walker) is waited for, as ever");
   assert.ok(run([{ ...plain, deck: true }], []).done && !run([{ ...plain, deck: false }], []).done, "the player on the bridge over the street stops nobody on it; under a bridge, on this street, he does");
@@ -214,6 +229,39 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   a = at(0.5, 2.6); assert.ok(a && a !== "wait" && Math.abs(a.h) < 0.01, "thrown round: it takes the lane's way");
   a = at(-0.8); assert.ok(a && a !== "wait" && !boxesOverlap(a, front, 0.02) && front.s - a.s < 6, "where it lies is taken: the nearest gap behind");
   const lies = [{ x: a.x - 2, y: a.y, v: 0, r: 0.5, pass: true }]; a = at(0.5, 0, lies); assert.ok(a && a !== "wait" && Math.hypot(a.x - lies[0].x, a.y - lies[0].y) > a.len / 2 + 0.5 - 0.01, "not onto another that lies there");
+  const px = front.x - front.len / 2 - VEH[bike].lenM / 2 - 0.5, by = (of) => at(0.5, 0, [{ x: px + 0.4, y: front.y, v: 0, r: 0.3, pass: true, of }]), q = by("ai_999"), o = by(`ai_${id}`);
+  assert.ok(q && q !== "wait" && Math.hypot(q.x - px - 0.4, q.y - front.y) > q.len / 2 + 0.29, "not into the bike that fell right beside it"); assert.ok(o && o !== "wait" && Math.abs(o.x - px) < 0.3, "its own body is in nobody's way");
   const comes = sim.add({ e, dir: 1, s: a.s - 6, kind: sedan, v: 10, lane: 0 }); comes.off = a.off; assert.equal(at(0.5), "wait", "one comes up fast behind: it waits"); assert.equal(sim.agents.filter((q) => q.id === id).length, 1, "and is still where it was");
+  comes.s = 380; const wide = sim.rejoin({ id, kind: bike }, 0, 11, 1); assert.ok(wide && wide !== "wait" && wide.e === e, "thrown 11 m to the side of a wide road: it comes back to it"); assert.equal(sim.rejoin({ id, kind: bike }, 0, 40, 1), null, "not from the next street");
+}
+{ // nobody waits for an endless stream: out of a side road (no light) onto a main one full of motorbikes, it is let in
+  const x = buildGraph([[2, -300, 0, 0, 0, 300, 0], [4, 0, -200, 0, 0]]), bike = VEH.findIndex((k) => k.id === "scooter"), we = x.edges.find((e) => e.pts[0] === -300), side = x.edges.find((e) => Array.from(e.pts).includes(-200)), ea = x.edges.find((e) => e !== we && e !== side), up = Math.hypot(...side.pts.slice(-2)) < 1 ? 1 : -1;
+  const sim = createTraffic(x, { seed: 3, max: 0, radius: Infinity }), S0 = 500; let me = null, out = null;
+  for (let k = 0; k < S0 + 1600 && out === null; k++) { if (k % 10 === 0) for (const lane of [0, 1]) { const q = sim.add({ e: we, dir: 1, s: 150, kind: bike, v: 9, lane }); if (q) q.next = { e: ea, dir: 1 }; } if (k === S0) { me = sim.add({ e: side, dir: up, s: up > 0 ? side.len - 25 : 25, kind: bike, v: 4, lane: 0 }); me.next = { e: ea, dir: 1 }; } sim.step(0.05, k * 0.05, { x: 0, y: 0 }); if (me && me.e !== side) out = (k - S0) / 20; }
+  assert.ok(out !== null && out < 33, `out of the side road after ${out} s`);
+}
+{ // packed behind one that does not go on, a motorbike is walked out sideways (there is another thing in the way further on)
+  const road = buildGraph([[2, -200, 0, 200, 0]]), e = road.edges[0], bike = VEH.findIndex((k) => k.id === "scooter"), sim = createTraffic(road, { seed: 3, max: 0, radius: Infinity });
+  const front = sim.add({ e, dir: 1, s: 203, kind: bike, v: 0, lane: 0 }), me = sim.add({ e, dir: 1, s: 203 - front.len - 0.3, kind: bike, v: 0, lane: 0 }); me.off = front.off; me.fil = front.fil;
+  for (let k = 0; k < 600; k++) { front.v = 0; sim.step(0.05, k * 0.05, { x: 0, y: 0 }, [{ x: front.x + front.len / 2 + 0.7, y: front.y, v: 0, r: 0.4 }]); assert.ok(!boxesOverlap(front, me, 0.02), "and never through it"); }
+  assert.ok(me.s > front.s - 1.5, `beside it: ${me.s.toFixed(1)} of ${front.s.toFixed(1)}`);
+}
+{ // a turning stream follows on through its green: thirty scooters in one lane at a light in Hải Phòng, left round a corner of 125° (they went one by one, 6 of them)
+  const D = JSON.parse(readFileSync(new URL("../../data/core/roads/hai-phong.json", import.meta.url))), x = buildGraph([], { core: decodeRoads(D, (c) => c <= 4), half: D.half_m }), bike = VEH.findIndex((k) => k.id === "scooter");
+  const near = (e, X, Y) => Math.hypot(x.nodes[e.oneway > 0 ? e.b : e.a].x - X, x.nodes[e.oneway > 0 ? e.b : e.a].y - Y), at = (X, Y, name) => { const e = x.edges.filter((e) => e.oneway && e.name === name).sort((p, q) => near(p, X, Y) - near(q, X, Y))[0]; return { e, dir: e.oneway }; };
+  const [a, b, c, o] = [at(-197, -872, "Phố Trần Hưng Đạo"), at(-199.5, -872.5, "Phố Trần Hưng Đạo"), at(-210, -881, "Phố Trần Hưng Đạo"), at(-212, -858, "Phố Hoàng Văn Thụ")], sim = createTraffic(x, { seed: 3, max: 0, radius: Infinity }), my = [];
+  for (let i = 0; i < 30; i++) { const q = sim.add({ e: a.e, dir: a.dir, s: 34 - Math.floor(i / 3) * 2.2, kind: bike, v: 0, lane: 1 }); q.fil = [-1.67, 0.33, 2][i % 3]; q.next = { ...b }; q.plan = [{ ...c }, { ...o }]; my.push(q); }
+  for (let k = 0; k < 1100; k++) sim.step(0.05, 1798160400 + k * 0.05, { x: -190, y: -873 });
+  const over = my.filter((q) => q.e !== a.e || !sim.agents.includes(q)).length; assert.ok(over >= 10, `${over} of 30 over the line in one green`);
+}
+{ // a painted line far from a junction with neither light nor stop sign is no place to wait; one just behind its edge is, and any at a light
+  const x = buildGraph([[2, -100, 0, 0, 0, 100, 0], [4, 0, -100, 0, 0]]), e = x.edges.find((e) => Array.from(e.pts).includes(-100) && e.pts[1] !== 0 || e.cls === 4), up = x.nodes[e.b].e.length > 1 ? 1 : -1, n = up > 0 ? e.b : e.a, sl = stopLine(x, n), key = up > 0 ? "lineF" : "lineB";
+  e[key] = sl + 15; assert.equal(lineOf(x, e, up), sl, "18 m out: at the junction's edge"); e[key] = sl + 3; assert.equal(lineOf(x, e, up), sl + 3, "before a zebra crossing: there");
+  const was = x.nodes[n].light; x.nodes[n].light = { group: 0 }; e[key] = sl + 15; assert.equal(lineOf(x, e, up), sl + 15, "at a light: at its line"); x.nodes[n].light = was;
+}
+{ // two halves of a road drawn 7.5 m apart at the joint, cut in two pieces: their lanes do not lie on each other at the joint either
+  const mk = (a, b, x0, y0, x1, y1) => ({ a, b, oneway: 1, layer: 0, lanes: 3, lanesF: 3, lanesB: 0, laneW: 3, len: Math.hypot(x1 - x0, y1 - y0), pts: [x0, y0, x1, y1] });
+  const E = [mk(1, 2, 0, 0, 40, 0), mk(2, 3, 40, 0, 80, 0), mk(4, 5, 80, 10.5, 40, 7.5), mk(5, 6, 40, 7.5, 0, 10.5)]; narrowPairs(E);
+  assert.ok((E[1].laneW * E[1].lanes + E[2].laneW * E[2].lanes) / 2 <= 7.8, `at the joint they need ${((E[1].laneW * E[1].lanes + E[2].laneW * E[2].lanes) / 2).toFixed(1)} m of 7.5`);
 }
 console.log("core/sim ok");

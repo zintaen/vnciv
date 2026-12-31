@@ -1,8 +1,8 @@
 // Vehicle night lights: smooth elliptical Gaussian ground light pools, class-fitted circular/oval lens glow,
 // radial soft lens-flare corona sprites, and subtle Fresnel volumetric headlight cones.
 import {
-  AdditiveBlending, Box3, CanvasTexture, CylinderGeometry, DataTexture, DoubleSide,
-  Group, LinearFilter, Mesh, MeshBasicMaterial, PlaneGeometry, RGBAFormat,
+  AdditiveBlending, Box3, CanvasTexture, Color, CylinderGeometry, DataTexture, DoubleSide,
+  Group, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, RGBAFormat,
   ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
 import { RAINU } from "./materials.js";
@@ -155,6 +155,13 @@ export function ensureVehLights() {
     toneMapped: false, depthWrite: false, side: DoubleSide,
   });
 
+  // (a lamp that is a part of its model shines in its own shape: what lies behind a clear glass in its own colours, a coloured glass all over: own_head, own_head_glass, …)
+  const own = (color, k, glass) => new MeshBasicMaterial({
+    color: new Color(color).multiplyScalar(k), vertexColors: !glass, transparent: glass, opacity: glass ? 0.92 : 1, depthWrite: !glass,
+    toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  });
+  const owns = Object.fromEntries(Object.entries({ head: ["#fff7df", 1.6], signal: ["#ffaa1d", 1.3], tail: ["#cf2018", 1.6], brake: ["#ff3528", 1.6], meter: ["#ffffff", 1] }).flatMap(([n, [c, k]]) => [[`own_${n}`, own(c, k, false)], [`own_${n}_glass`, own(c, 1, true)]]));
+
   const mkPoolMat = (tex, opacity) => Object.assign(new MeshBasicMaterial({
     map: tex, color: "#fff2ce", transparent: true, opacity,
     depthWrite: false, blending: AdditiveBlending, polygonOffset: true,
@@ -207,7 +214,7 @@ export function ensureVehLights() {
   vehLtCache = {
     poolTex1, poolTex2, lensTex, coronaTex,
     lensGeo, poolGeo, coneGeo,
-    hlMat, tailMat, brkMat, ambMat,
+    hlMat, tailMat, brkMat, ambMat, ...owns,
     poolMat1, poolMat2, poolMat1Player, poolMat2Player,
     coronaMatHl, coronaMatBrk, coronaMatAmb, coneMat,
   };
@@ -336,6 +343,38 @@ function drawnLampLayout(P, { head, tail }, bb) {
   };
 }
 
+const A4 = new Matrix4(), B4 = new Matrix4();
+/** The node of a part by its name (`part` in its extras: docs/MODEL_STANDARD.md), or null. */
+export function partNode(object, part) { let o = null; object.traverse((n) => { if (!o && n.userData.part?.toLowerCase?.() === part.toLowerCase()) o = n; }); return o; }
+/** What shines on a model whose lamps are parts of their own (its manifest line `lights`: {part, does, at, lens, always}). The glow and the beam hang on the lamp: they turn with the handlebar and droop with a lamp
+ *  that hangs by its wires. (High beam and fog lamps: nothing in the game switches them yet; a plate lamp behind a red glass is seen by what it lights.) */
+function ownLamps(object, lights, P, lt) {
+  const S = { hls: [], coronas: [], cones: [], tails: [], brks: [], sigL: [], sigR: [], small: [], back: [], always: false }, heads = [];
+  for (const l of lights) {
+    const node = l.does?.length ? partNode(object, l.part) : null; if (!node) continue;
+    const aim = new Object3D(), dir = l.at[2] < 0 ? -1 : 1, tinted = !!l.lens && l.lens !== "clear", shapes = [], lamps = [l.part]; aim.name = "_veh_lit";
+    A4.copy(node.matrixWorld).invert().multiply(object.matrixWorld).multiply(B4.makeTranslation(...l.at)).decompose(aim.position, aim.quaternion, aim.scale);
+    node.traverse((n) => { if (n.isMesh && !!n.userData.lens === tinted) shapes.push(n); });
+    node.add(aim);
+    const lit = (list, kind) => { for (const n of shapes) { const m = new Mesh(n.geometry, lt[`own_${kind}${tinted ? "_glass" : ""}`]); m.name = "_veh_lit"; m.userData = { lamps, of: n }; m.renderOrder = 3; n.add(m); list.push(m); } };
+    const glow = (list, mat, k) => { const s = new Sprite(mat); s.scale.set(k, k, 1); s.position.z = 0.035 * dir; s.renderOrder = 4; s.userData.lamps = lamps; aim.add(s); list.push(s); };
+    for (const d of l.does) {
+      if (d === "low") {
+        lit(S.hls, "head"); glow(S.coronas, lt.coronaMatHl, P.corona); heads.push([l, aim]); S.always ||= !!l.always;
+        const c = new Mesh(lt.coneGeo, lt.coneMat); c.name = "_veh_lit"; c.scale.set(P.coneW, P.coneH, P.coneL); c.position.z = 0.02; c.rotation.x = P.pitch; c.renderOrder = 2; c.userData.lamps = lamps; aim.add(c); S.cones.push(c);
+      } else if (d === "tail") lit(S.tails, "tail");
+      else if (d === "brake") { lit(S.brks, "brake"); glow(S.brks, lt.coronaMatBrk, P.corona * 0.7); }
+      else if (d === "signal") { const L = /l$/.test(l.part) ? S.sigL : S.sigR; lit(L, "signal"); glow(L, lt.coronaMatAmb, P.corona * 0.54); }
+      else if (d === "reverse") lit(S.back, "head");
+      else if (d === "meter" || (!tinted && (d === "position" || d === "plate"))) lit(S.small, d === "meter" ? "meter" : "head");
+    }
+  }
+  if (!heads.length) return S;
+  const [[l, aim]] = heads;
+  S.beam = heads.length > 1 ? { object, at: [0, l.at[1], l.at[2] + 0.05], half: Math.abs(l.at[0]), k: 1 } : { object: aim, at: [0, 0, 0.05], half: 0, k: 1 };
+  return S;
+}
+
 /**
  * Attach shared smooth headlights, ground light pool, lens-flare coronas, volumetric beam cones,
  * taillights, brake lights, and turn/hazard indicators to a drivable vehicle `object`.
@@ -390,26 +429,27 @@ export function attachVehLights(object, id, spec) {
     return c;
   };
 
-  const hls = P.dualHead
+  const own = spec?.lights ? ownLamps(object, spec.lights, P, lt) : null;
+  const hls = own?.hls || (P.dualHead
     ? [
         mkLens(lt.hlMat, P.lw, P.lh, lxF, lyF, fz + 0.012, P.tiltX),
         mkLens(lt.hlMat, P.lw, P.lh, -lxF, lyF, fz + 0.012, P.tiltX),
       ]
-    : [mkLens(lt.hlMat, P.lw, P.lh, 0, lyF, fz + 0.012, P.tiltX)];
+    : [mkLens(lt.hlMat, P.lw, P.lh, 0, lyF, fz + 0.012, P.tiltX)]);
 
-  const coronas = P.dualHead
+  const coronas = own?.coronas || (P.dualHead
     ? [
         mkCorona(lt.coronaMatHl, P.corona, lxF, lyF, fz + 0.035),
         mkCorona(lt.coronaMatHl, P.corona, -lxF, lyF, fz + 0.035),
       ]
-    : [mkCorona(lt.coronaMatHl, P.corona, 0, lyF, fz + 0.035)];
+    : [mkCorona(lt.coronaMatHl, P.corona, 0, lyF, fz + 0.035)]);
 
-  const cones = P.dualHead
+  const cones = own?.cones || (P.dualHead
     ? [
         mkCone(lxF, lyF, fz + 0.02, 0.025),
         mkCone(-lxF, lyF, fz + 0.02, -0.025),
       ]
-    : [mkCone(0, lyF, fz + 0.02, 0)];
+    : [mkCone(0, lyF, fz + 0.02, 0)]);
 
   const pool = new Mesh(lt.poolGeo, P.dualHead ? lt.poolMat2 : lt.poolMat1);
   pool.scale.set(P.poolW, 1, P.poolL);
@@ -417,14 +457,14 @@ export function attachVehLights(object, id, spec) {
   pool.renderOrder = 1;
   grp.add(pool);
 
-  const tails = P.dualTail
+  const tails = own?.tails || (P.dualTail
     ? [
         mkLens(lt.tailMat, P.tw, P.th, lxR, lyR, rz - 0.012, 0, Math.PI),
         mkLens(lt.tailMat, P.tw, P.th, -lxR, lyR, rz - 0.012, 0, Math.PI),
       ]
-    : [mkLens(lt.tailMat, P.tw, P.th, 0, lyR, rz - 0.012, 0, Math.PI)];
+    : [mkLens(lt.tailMat, P.tw, P.th, 0, lyR, rz - 0.012, 0, Math.PI)]);
 
-  const brks = P.dualTail
+  const brks = own?.brks || (P.dualTail
     ? [
         mkLens(lt.brkMat, P.tw * 1.18, P.th * 1.22, lxR, lyR, rz - 0.016, 0, Math.PI),
         mkLens(lt.brkMat, P.tw * 1.18, P.th * 1.22, -lxR, lyR, rz - 0.016, 0, Math.PI),
@@ -434,34 +474,40 @@ export function attachVehLights(object, id, spec) {
     : [
         mkLens(lt.brkMat, P.tw * 1.22, P.th * 1.25, 0, lyR + 0.006, rz - 0.016, 0, Math.PI),
         mkCorona(lt.coronaMatBrk, P.corona * 0.68, 0, lyR + 0.006, rz - 0.035),
-      ];
+      ]);
 
-  const sigL = [
+  const sigL = own?.sigL || [
     mkLens(lt.ambMat, 0.11, 0.085, sigRx, lyR, sigRz - 0.016, 0, Math.PI),
     mkLens(lt.ambMat, 0.095, 0.08, sigFx, lyF, sigFz + 0.016),
     mkCorona(lt.coronaMatAmb, P.corona * 0.56, sigRx, lyR, sigRz - 0.032),
     mkCorona(lt.coronaMatAmb, P.corona * 0.52, sigFx, lyF, sigFz + 0.032),
   ];
-  const sigR = [
+  const sigR = own?.sigR || [
     mkLens(lt.ambMat, 0.11, 0.085, -sigRx, lyR, sigRz - 0.016, 0, Math.PI),
     mkLens(lt.ambMat, 0.095, 0.08, -sigFx, lyF, sigFz + 0.016),
     mkCorona(lt.coronaMatAmb, P.corona * 0.56, -sigRx, lyR, sigRz - 0.032),
     mkCorona(lt.coronaMatAmb, P.corona * 0.52, -sigFx, lyF, sigFz + 0.032),
   ];
 
+  // (which parts' names, drive/dents.js, make each dark: a model with one lamp in the middle goes by either corner's too, one with two by the single one's)
+  const HEAD = P.dualHead ? [["lamp_fl", "headlamp"], ["lamp_fr", "headlamp"]] : [["headlamp", "lamp_fl", "lamp_fr"]], TAIL = P.dualTail ? [["lamp_rl", "tail_lamp"], ["lamp_rr", "tail_lamp"]] : [["tail_lamp", "lamp_rl", "lamp_rr"]];
+  if (!own) for (const [list, N] of [[hls, HEAD], [coronas, HEAD], [cones, HEAD], [tails, TAIL], [brks, TAIL], [sigL, [["signal_rl"], ["signal_fl"]]], [sigR, [["signal_rr"], ["signal_fr"]]]]) list.forEach((m, i) => { m.userData.lamps = N[i % N.length]; });
+  const small = own?.small || [], back = own?.back || [], all = [...hls, ...coronas, ...cones, ...tails, ...brks, ...sigL, ...sigR, ...small, ...back];
   pool.visible = false;
-  for (const m of [...hls, ...coronas, ...cones, ...tails, ...brks, ...sigL, ...sigR]) m.visible = false;
+  for (const m of all) m.visible = false;
   object.add(grp);
 
-  const beam = { object, at: [0, lyF, fz + 0.05], half: P.dualHead ? lxF : 0, k: 1 };
-  let out = null; // the lamps that broke: {fL, fR, rL, rR} (drive/dents.js)
-  const works = (list, k, i) => !out || (list.length < 2 ? !(out[`${k}L`] || out[`${k}R`]) : !out[`${k}${i % 2 ? "R" : "L"}`]);
-  let lastH = false, lastB = false, lastSL = false, lastSR = false, lastPlayer = false;
-  const set = ({ headlights = false, brake = false, turn = 0, hazard = false, t = 0, isPlayer = false } = {}) => {
-    const h = !!headlights, b = !!brake, pl = !!isPlayer;
+  const beam = own ? own.beam : { object, at: [0, lyF, fz + 0.05], half: P.dualHead ? lxF : 0, k: 1 };
+  let out = null; // the lamps that broke, by their parts' names (drive/dents.js); true: all
+  const works = (m) => !out || (out !== true && !m.userData.lamps.some((k) => out[k])), put = (list, on) => { for (const m of list) m.visible = on && works(m); };
+  let lastH = false, lastLow = false, lastB = false, lastSL = false, lastSR = false, lastBack = false, lastRun = false, lastPlayer = false;
+  /** run: it is being ridden or driven (some headlamps burn all day then); reverse: it backs. */
+  const set = ({ headlights = false, brake = false, turn = 0, hazard = false, t = 0, isPlayer = false, run = false, reverse = false } = {}) => {
+    const h = !!headlights, b = !!brake, pl = !!isPlayer, low = h || (!!run && !!own?.always), bk = !!reverse;
     const blink = (turn !== 0 || hazard) && Math.sin(t * 9.0) > 0;
     const sL = blink && (turn > 0 || hazard);
     const sR = blink && (turn < 0 || hazard);
+    lastRun = run;
     if (pl !== lastPlayer) {
       lastPlayer = pl;
       const k = pl ? 1.18 : 1.0;
@@ -470,26 +516,25 @@ export function attachVehLights(object, id, spec) {
       for (const c of cones) c.scale.set(P.coneW * (pl ? 1.10 : 1.0), P.coneH * (pl ? 1.08 : 1.0), P.coneL * k);
       for (const s of coronas) s.scale.setScalar(P.corona * (pl ? 1.16 : 1.0));
     }
-    if (h !== lastH) {
-      lastH = h;
-      const lit = (list) => list.forEach((m, i) => { m.visible = h && works(list, "f", i); });
-      lit(hls); lit(coronas); lit(cones);
-      beam.k = hls.filter((m) => m.visible).length / hls.length; if (!h) dark(beam);
-      tails.forEach((m, i) => { m.visible = h && !lastB && works(tails, "r", i); });
+    if (h !== lastH || low !== lastLow) {
+      lastH = h; lastLow = low;
+      put(hls, low); put(coronas, h); put(cones, h); put(small, h); put(tails, h && !lastB);
+      if (beam) { beam.k = hls.filter(works).length / hls.length; if (!h) dark(beam); }
     }
-    if (h) shine(beam);
-    pool.visible = flat && h && beam.k > 0 && HOUR.value > 0.2;
-    if (b !== lastB) {
-      lastB = b;
-      brks.forEach((m, i) => { m.visible = b && works(tails, "r", i); });
-      tails.forEach((m, i) => { m.visible = lastH && !b && works(tails, "r", i); });
-    }
-    if (sL !== lastSL) { lastSL = sL; for (const m of sigL) m.visible = sL; }
-    if (sR !== lastSR) { lastSR = sR; for (const m of sigR) m.visible = sR; }
-    if (out) { if (out.rL) sigL[0].visible = sigL[2].visible = false; if (out.fL) sigL[1].visible = sigL[3].visible = false; if (out.rR) sigR[0].visible = sigR[2].visible = false; if (out.fR) sigR[1].visible = sigR[3].visible = false; }
+    if (h && beam) shine(beam);
+    pool.visible = flat && h && beam?.k > 0 && HOUR.value > 0.2;
+    if (b !== lastB) { lastB = b; put(brks, b); put(tails, lastH && !b); }
+    if (sL !== lastSL) { lastSL = sL; put(sigL, sL); }
+    if (sR !== lastSR) { lastSR = sR; put(sigR, sR); }
+    if (bk !== lastBack) { lastBack = bk; put(back, bk); }
   };
-  set.broken = (o) => { out = o ? { ...o } : null; const h = lastH, b = lastB; lastH = null; lastB = null; set({ headlights: h, brake: b, isPlayer: lastPlayer }); };
-  set.lampAt = { fL: [lxF, lyF, fz], fR: [P.dualHead ? -lxF : 0, lyF, fz], rL: [P.dualTail ? lxR : 0, lyR, rz], rR: [P.dualTail ? -lxR : 0, lyR, rz] };
+  set.broken = (o) => {
+    out = o && o !== true ? { ...o } : o || null;
+    for (const m of all) if (m.userData.of) m.geometry = m.userData.of.geometry; // (bent with its lamp, or whole again)
+    const s = { headlights: lastH, brake: lastB, run: lastRun, reverse: lastBack, isPlayer: lastPlayer }; lastH = lastLow = lastB = lastSL = lastSR = lastBack = null; set(s);
+  };
+  const at = (N, x, y, z) => N.flatMap((L, i) => L.map((n) => [n, [i ? -x : x, y, z]]));
+  set.lampAt = own ? {} : Object.fromEntries([...at(HEAD, lxF, lyF, fz), ...at(TAIL, lxR, lyR, rz)]); // (where the body round a broken one is dark; a lamp that is a part of its own breaks itself)
   return set;
 }
 

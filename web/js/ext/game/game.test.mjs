@@ -351,18 +351,20 @@ for (const id of L.CITIES) {
     near(surf(x, 0), topR(x, 0), 1e-5);
   }
 }
-// a house nobody has measured yet: a plain block of its true outline and height, near and far alike, nothing invented on it
+// a house without a typical front (heritage, temples, state buildings: world/typical.js): a plain block of its true outline and height, near and far alike, nothing invented on it
 {
-  const L = [100, 1, 0, 0, 12, 0, 12, 5, 5, 5, 5, 14, 0, 14], b = buildings0([L, [60, 5, 20, 0, 20, 8, 24, 8, 24, 0]], () => 2, { roads: [[4, -20, -3, 40, -3]], withFar: true }), P = b.position;
+  const L = [100, 1, 0, 0, 12, 0, 12, 5, 5, 5, 5, 14, 0, 14], b = buildings0([L, [60, 5, 20, 0, 20, 8, 24, 8, 24, 0]], () => 2, { roads: [[4, -20, -3, 40, -3]], withFar: true, fronts: false }), P = b.position;
   assert.deepEqual([b.n, b.kit.length, b.blocks.length, b.tanks.length], [2, 0, 0, 0]);
-  assert.ok([b, b.far].every((q) => q.groups.every((g) => g.mat === MAT.ROOF || g.mat === MAT.PLAIN)), "bare walls and a roof");
+  assert.ok([b, b.far].every((q) => q.groups.every((g) => g.mat === MAT.PITCH || g.mat === MAT.PLAIN)), "bare walls and a roof");
   const spot = b.uv.filter((_, i) => i % 2 && b.uv[i] * 8 < 7), foot = b.uv.filter((v, i) => i % 2 && v * 8 >= 7);
-  assert.ok(spot.every((v) => v >= BARE[1] - 1e-7 && v <= BARE[1] + BLOCK_UV || !v) && b.far.uv.every((v, i) => v >= BARE[i % 2] - 1e-7 && v <= BARE[i % 2] + BLOCK_UV || !v) && foot.length === (6 + 4) * 4, "one spot of the picture, no windows; the hatched foot near by only");
+  assert.ok(spot.every((v) => v >= BARE[1] - 1e-7 && v <= BARE[1] + BLOCK_UV || !v) && b.far.uv.every((v, i) => v >= BARE[i % 2] - 1e-7 && v <= BARE[i % 2] + BLOCK_UV || !v || v === 3000) && !foot.length, "one spot of the picture, no windows, no hatched line at the foot");
+  const plate = (q) => { const o = []; for (let i = 0; i < q.color.length / 3; i++) if (Math.abs(q.color[i * 3] - 0.12) < 1e-3 && Math.abs(q.color[i * 3 + 2] - 0.11) < 1e-3) o.push([q.position[i * 3], q.position[i * 3 + 1], -q.position[i * 3 + 2]]); return o; }; // (its three strokes, four corners each)
+  assert.deepEqual([plate(b).length, plate(b.far).length], [24, 0], "the mark not measured yet: one plate a block, near by");
+  assert.ok(plate(b).every(([, h, y]) => Math.abs(y + 0.018) < 1e-4 && h > 2.4 && h < 2.6), "on the wall that looks at the road, not on the longest one");
+  { const tall = [300, 5, -40, -6, 50, -6, 50, -16, -40, -16], q = plate(buildings0([L], () => 2, { fronts: false, roads: [[4, -20, -3, 40, -3]], grid: heightGrid([L, tall], 60) })); assert.ok(q.length === 12 && q.every(([, , y]) => Math.abs(y + 0.018) < 1e-4), "in a narrow street with a tall house opposite too"); }
   const ys = [], up = (i) => P[i * 3 + 1]; for (let i = 0; i < P.length / 3; i++) ys.push(up(i));
   assert.ok(Math.abs(Math.min(...ys) - 1.65) < 1e-6, "its foot goes under the open land, 0.3 m lower than the pavement"); assert.equal(Math.max(...ys), 12);
-  { const g = (x) => 2 + 0.1 * x, q = buildings0([L], g, { slopedGround: true }), lows = new Map(); // (on a slope the hatch stands on the ground at each corner)
-    for (let i = 0; i < q.uv.length / 2; i++) if (Math.abs(q.uv[i * 2 + 1] * 8 - 7.03) < 1e-4) assert.ok(Math.abs(q.position[i * 3 + 1] - g(q.position[i * 3])) < 1e-4, "hatch in the ground"), lows.set(i, 1);
-    assert.equal(lows.size, 12); }
+  { const g = (x) => 2 + 0.1 * x, q = plate(buildings0([L], g, { slopedGround: true, fronts: false })); assert.ok(q.length === 12 && q.every(([x, h]) => h - g(x) > 0.2 && h - g(x) < 1.8), "on a slope: over the ground"); }
   let roof = 0; for (let t = 0; t < b.index.length; t += 3) { const [i, j, k] = [b.index[t], b.index[t + 1], b.index[t + 2]]; if ([i, j, k].every((q) => up(q) === 12)) { const a = ((P[j * 3] - P[i * 3]) * -(P[k * 3 + 2] - P[i * 3 + 2]) + (P[j * 3 + 2] - P[i * 3 + 2]) * (P[k * 3] - P[i * 3])) / 2; assert.ok(a > 0, "the roof looks up"); roof += a; } }
   assert.ok(Math.abs(roof - 105) < 0.01, `the whole L, not its box: ${roof}`);
 }

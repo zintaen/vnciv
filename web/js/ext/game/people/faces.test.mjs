@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { BODY, geometries, loadBody, shape } from "./body.js";
-import { FACES, SCANNED } from "./faces.js";
+import { FACES, HEADS, SCANNED, STREET } from "./faces.js";
 import { hair } from "./hair.js";
 
 const D = await loadBody(BODY.map((n) => new Response(readFileSync(new URL(`../../../../assets/game/people/${n}`, import.meta.url))))), names = new Set([...D.faces, ...D.scan.names]);
@@ -17,4 +17,7 @@ for (const s of [...FACES, ...SCANNED]) {
   if (process.argv.includes("-v")) console.log(s.id, "lid in eye", cut.toFixed(2), "mm, gap shut", gap.toFixed(2), "mm; hair in skin", bad.length, "of", n, Math.min(0, ...bad).toFixed(1), "mm;", ms.toFixed(0), "ms;", g.head.index.count / 3, "+", h.index.count / 3, "triangles");
   assert.ok(cut < 0.3, `${s.id}: a lid ${cut.toFixed(2)} mm inside the eye`); assert.ok(gap < 2.5, `${s.id}: lids ${gap.toFixed(2)} mm apart when shut`); assert.ok(bad.length <= n * 0.01, `${s.id}: ${bad.length} of ${n} points of hair inside skin or cloth`);
 }
+// everybody of the street looks at rest: the upper lid lies 1 to 2 mm over the iris (to 3 in old age), the lower at its edge, and no white line under it
+for (const s of [...STREET, ...HEADS]) { const B = shape(D, s), mm = B.H / 1600; for (const [e, { c, U, L, dy }] of B.eyes.balls.entries()) { const at = (T) => { const x = c[0] * (e ? -1 : 1); let k = 0; while (k < T.length - 2 && x > T[k + 1][0]) k++; const f = (x - T[k][0]) / (T[k + 1][0] - T[k][0]); return T[k][1] + (T[k + 1][1] - T[k][1]) * f; }, m = c[1] + dy, over = 5.89 - (at(U) - m) / mm, under = 5.89 - (m - at(L)) / mm;
+  assert.ok(over > 0.85 && over < 2.1 + Math.max(0, Math.min(1, (s.age - 45) / 25)), `${s.id}: the lid covers ${over.toFixed(1)} mm of the iris`); assert.ok(under > 0 && under < 1.6, `${s.id}: ${under.toFixed(1)} mm under the lower lid`); } }
 console.log("faces: ok");

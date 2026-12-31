@@ -36,9 +36,9 @@ The heavy gates run on CI (`.github/workflows/gates.yml`) on every pull request 
    the work is done and you report "ready: #N sha", mark it ready in the same step: `gh pr ready N` (the full gates
    start), then `gh pr merge --auto --merge` unless you were told to leave auto-merge off.
 4. `gh pr checks --watch`. Red: fix on the branch and push (the run restarts). "Behind main" (another PR landed
-   first): `gh pr update-branch`, which re-runs the gates. When it has merged, `gh run watch` the pages deploy on
-   main, then open the live page at the spots you changed, in models mode as well as the default.
-5. If anything visible breaks live, revert your own merge first (`git revert -m 1 <merge>`, through a PR like any
+   first): `gh pr update-branch`, which re-runs the gates. When it has merged, `gh run watch` the pages run on
+   main (test and build; nothing goes online before the next version's tag).
+5. If anything visible breaks on main, revert your own merge first (`git revert -m 1 <merge>`, through a PR like any
    change), then diagnose.
 
 ## New machine
@@ -72,7 +72,7 @@ Ports: feature 8780–8784, FIX 2D 8785–8789, FIX 3D 8790–8794, temporary ch
 - 3D role-play & desktop performance: memory B ≤ 3 GB (3072 MB) and GPU ≤ 2 GB (2048 MB) on the desktop profile
   (`tools/perf_heap.py`: 1440×900, no throttle), medians of 5, direct entry and map→A1; V8's "global consumed"
   churn ratchet (no worse than main) on the desktop measurement.
-- 3D role-play downloads, first visit, cold cache (`tools/perf_entry.py`): ≤ 80 MB until the first view is ready, ≤ 120 MB
+- 3D role-play downloads, first visit, cold cache (`tools/perf_entry.py`): ≤ 80 MB until the first view is ready, ≤ 125 MB
   in all, 60 s after landing on a street (owner 2026-12-24).
 - Lazy loading & platform limits: role-play phases load in order (first/late/landmarks/levels/people); every static
   file under Cloudflare Workers' 25 MiB hard cap (`tests/test_payload_budget.py`, `tests/test_repo_budget.py`); no `.blend`

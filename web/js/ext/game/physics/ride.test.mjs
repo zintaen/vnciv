@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { watchRide } from "./ride.js";
 import { attachLivingState, createVehicle, stepLivingVehicle } from "../drive/vehicle.js";
-const R = { slip_after: 0.35, slip_speed: 4, kerb_step: 0.07, kerb_angle: 25, kerb_speed: 3 }, flat = () => 0;
+const R = { slip_after: 0.35, slip_speed: 4, kerb_step: 0.07, kerb_slope: 0.35, kerb_angle: 25, kerb_speed: 3 }, flat = () => 0;
 /** Rides at v, turning with `lat` m/s², braking with `dec`; the first event within `t` s. */
 const ride = (v, lat, dec, mu, t = 2, high = flat, h = 0, x = 0, y = 0) => { const w = watchRide(R), st = { v, x, y, h, yawRate: 0 }; for (let i = 0; i < t * 60; i++) { st.yawRate = lat / Math.max(1, st.v); const e = w.step(st, 1 / 60, mu, high); if (e) return e; st.v = Math.max(0, st.v - dec / 60); st.x += Math.cos(h) * st.v / 60; st.y += Math.sin(h) * st.v / 60; } return null; };
 assert.equal(ride(10, 6, 0, 0.7), null, "a full bend on a dry road holds");
@@ -16,6 +16,10 @@ assert.equal(ride(5, 0, 0, 0.7, 3, kerb, 12 * deg, 0, -0.8), "kerb", "a kerb at 
 assert.equal(ride(5, 0, 0, 0.7, 3, kerb, 80 * deg, 0, -4), null, "straight up a kerb");
 assert.equal(ride(2, 0, 0, 0.7, 3, kerb, 12 * deg, 0, -0.8), null, "slowly");
 assert.equal(ride(5, 0, 0, 0.7, 3, (x) => x * 0.1, 0), null, "a slope is no kerb");
+assert.equal(ride(5, 0, 0, 0.7, 3, (x, y) => y * 0.4, 12 * deg, 0, -0.8), null, "nor is the mouth of two steep lanes, 40 % aslant");
+assert.equal(ride(5, 0, 0, 0.7, 3, (x, y) => Math.max(0, y) * 0.4, 12 * deg, 0, -0.8), null, "nor where it begins");
+assert.equal(ride(5, 0, 0, 0.7, 3, (x, y) => y * 0.1 + kerb(x, y), 12 * deg, 0, -0.8), "kerb", "a kerb on a slope is one");
+for (const k of [0.12, 0.2, 0.27, 0.32]) assert.equal(ride(5, 0, 0, 0.7, 3, (x, y) => y * k, 12 * deg), null, `nor is a lane of ${k} ridden aslant`);
 // ten minutes of ordinary riding by the keys (whole or nothing, a rider who looks every 0.15 s): blocks of 120 m, 6 m wide streets with a kerb of 14 cm, corners, a stop
 // now and then: nobody falls, dry or wet. Then what a rider does fall by: the wheel locked in a bend, a kerb met flat.
 { const B = 120, HW = 3, near = (v) => Math.abs(v - Math.round(v / B) * B), high = (x, y) => { const d = Math.min(near(x), near(y)) - HW; return d <= 0 ? 0 : Math.min(1, d / 0.25) * 0.14; }, cap = { scooter: 11, underbone: 13, bicycle: 6 };

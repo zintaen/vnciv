@@ -142,7 +142,7 @@ export function simChecks(C, core, rows, sp, args) {
       const rem = a.e.len - a.s, p = prev.get(a.id), n = a.dir > 0 ? a.e.b : a.e.a, SL = rem < 45 ? stopLine(g, n) : 0;
       if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6 && lightAt(g, n, a.e.id, t) === "red") {
         const could = (p.v * p.v) / (2 * B[a.group]) <= p.rem - SL, committed = a.go === n || a.rs?.some((q) => q.n === n && q.chain);
-        if (could && !committed) { counts.redRun++; worst.push({ what: "redRun", x: Math.round(a.x), y: Math.round(a.y), t: +(t - T0).toFixed(1) }); }
+        if (could && !committed && a.bad !== "early") /* (nor one of the few who set off before the green on purpose: core/offence.js) */ { counts.redRun++; worst.push({ what: "redRun", x: Math.round(a.x), y: Math.round(a.y), t: +(t - T0).toFixed(1) }); }
       }
       prev.set(a.id, { e: a.e, rem, v: a.v });
     }

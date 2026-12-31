@@ -228,7 +228,7 @@ export function parkBan(g, x, y, kind, { hour = null, bay = false } = {}) {
 /** What the end of (e, dir) asks: {stop, yield, main}. */
 const NONE = { stop: false, yield: false, main: false };
 export const endLaw = (e, dir) => at(e, dir) || NONE;
-/** The least distance (m) to the one ahead at speed v (m/s): Circular 38/2024 art. 11 from 60 km/h on; slower, the driver's own care. */
+/** The least distance (m) to the one ahead at speed v (m/s): Circular 38/2024 art. 11 from 60 km/h on; slower, the driver's own care. [up to km/h, m]: the one table. */
 const GAPS = [[60, 35], [80, 55], [100, 70], [Infinity, 100]];
 export const safeGap = (v) => { const k = v * 3.6; return k < 59.5 ? 0 : GAPS.find(([to]) => k <= to + 0.5)[1]; };
 /** The least distance (m) at speed v to one ahead at vl that lets it come down in time, at 1.2 m/s², to the speed each lesser distance asks: 70 km/h behind somebody at 50 eases off before the 55 m are gone, not after. */

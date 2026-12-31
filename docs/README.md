@@ -10,6 +10,7 @@ Start with ARCHITECTURE, then CONTRIBUTING before you change anything.
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How work is done: sourcing rules, isolation, worktrees and merges, i18n, verification, audits |
 | [DATA_CONTRACTS.md](DATA_CONTRACTS.md) | The reference: every data file's shape, the browser extension API, motion, layout, per-feature sections |
 | [BUILD_GUIDE.md](BUILD_GUIDE.md) | For everybody: build a street, an area or a model with an AI agent (Vietnamese, English); the agent's own page is [agents/BUILD.md](agents/BUILD.md) |
+| [MAINTAINER_GUIDE.md](MAINTAINER_GUIDE.md) | For people with write access: rights, keys, the daily round of claims and hand-ins (Vietnamese, English) |
 | [DAMAGE.md](DAMAGE.md) | What a blow does to every class of thing in the 3D: energy, thresholds, sources |
 | [DATA_REFRESH.md](DATA_REFRESH.md) | Each source's release schedule, its `pipeline refresh` command and gotchas |
 | [usability-test.md](usability-test.md) | Script for a 5-person moderated desktop usability test (Vietnamese) |

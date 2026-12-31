@@ -252,8 +252,12 @@ export async function loadFeed(name, { fetch: f = globalThis.fetch, now = Date.n
 }
 /** Wind (km/h, GFS 10 m) from which small boats stay in harbour (Beaufort 6, a strong breeze; both views, core/life). */
 export const WINDY_KMH = 39;
-/** Rain intensity 0 … 1 from mm/h (an illustrative ramp: 0.2 mm/h drizzle starts it, 8 mm/h is a downpour). */
+/** °C at 2 m: under this people put on warm clothes. */
+export const COLD_C = 18;
+/** How hard it rains, 0 … 1, from mm/h, on the map and in the game alike (an illustrative ramp: 0.2 mm/h drizzle starts it, 8 mm/h is a downpour). Rain is what is over 0. */
 export const rainLevel = (mm) => Math.max(0, Math.min(1, ((mm ?? 0) - 0.2) / 7.8));
+/** mm/h from which rainLevel is over 0, for the map's key. */
+export const RAIN_MM = 0.2;
 
 // --- all at once -------------------------------------------------------------------------------------------------------
 /** What both views read for a place {lon, lat} at time ms. docs: {living (living.json), seasons (seasons.json),

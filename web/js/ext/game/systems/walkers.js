@@ -66,7 +66,8 @@ register("scene", { id: "walkers", order: 950, build(w) {
   };
 
   let pedSig = null, lastWT = null, simT = null, obstacles = [];
-  const canGo = (z) => {
+  const asked = new Map(), canGo = (z) => { let g = asked.get(z); if (g === undefined) asked.set(z, (g = lets(z))); return g; }; // (a crossing is asked once a picture, however many wait at it)
+  const lets = (z) => {
     if ((z.sig ? z.sig(Date.now() / 1000) : pedSig?.(z, Date.now() / 1000)) === false) return false;
     if (!z.free && w.ext?.agents.some((a) => blocksZebra(z, a))) return false; // (those that stand at their red, or can still stop, give way: live.js obstacles)
     if (z.free) { const T = z.w / 1.2 + 2; if (w.ext?.agents.some((a) => { const dx = z.x - a.x, dy = z.y - a.y, f = dx * Math.cos(a.h) + dy * Math.sin(a.h); return f > -3 && f < 15 + a.v * T && Math.abs(dy * Math.cos(a.h) - dx * Math.sin(a.h)) < z.w; })) return false; } // (nothing painted: those on foot let by whatever would be there before they are across)
@@ -79,7 +80,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
     const dt = Math.min(0.5, Math.max(0, t - (lastWT ?? t))); lastWT = t; simT = t;
     stepCtx.t = t;
     stepCtx.rain = w.rainLevel ?? 0;
-    stepNpcCrowd(crowd, dt, stepCtx, WP, WH, WV);
+    asked.clear(); stepNpcCrowd(crowd, dt, stepCtx, WP, WH, WV);
     w.clearOfCars?.(WP, 0.3, onFoot);
     separate(WP, onFoot, 12, WV);
     stepRound(WP, [...obstacles, { x: pl[0], y: pl[1], r: 0.3 }], onFoot); // (and round the player: one walked through him where he had just landed)
@@ -161,7 +162,8 @@ register("scene", { id: "walkers", order: 950, build(w) {
     return false;
   };
 
-  w.crowdBodies = ((put) => { for (let i = 0; i < crowd.length; i++) if (WP[2 * i] < 9e4) { const d = w.drawn?.get(i); put({ cls: "person", id: `walker${i}`, way: crowd[i].way, get alt() { return surfaceOn(this.x, this.y, crowd[i].way || "low"); }, x: d ? d[0] : WP[2 * i], y: d ? d[1] : WP[2 * i + 1], r: 0.25, z0: 0, z1: d?.[2] ? 0.5 : 1.7, down: !!d?.[2] }); } }); // (as drawn: live.js; down: thrown, a jointed body of the physics)
+  w.crowdBodies = ((put, x = 0, y = 0, R = Infinity) => { for (let i = 0; i < crowd.length; i++) if (WP[2 * i] < 9e4) { const d = w.drawn?.get(i), X = d ? d[0] : WP[2 * i], Y = d ? d[1] : WP[2 * i + 1]; if (Math.abs(X - x) >= R || Math.abs(Y - y) >= R) continue; /* (as carBodies: only those round who asks are written out) */ put({ cls: "person", id: `walker${i}`, way: crowd[i].way, get alt() { return surfaceOn(this.x, this.y, crowd[i].way || "low"); }, x: X, y: Y, r: 0.25, z0: 0, z1: d?.[2] ? 0.5 : 1.7, down: !!d?.[2] }); } }); // (as drawn: live.js; down: thrown, a jointed body of the physics)
+  w.pace = (i, v, turn) => { const o = crowd[i]; if (o?.p) { o.baseV = v; o.turn = turn; } }; // (live.js: by the figure who walks there; until it is drawn the plan's own)
   const walkerOut = crowd.map((_, i) => ({ kind: "local", i, x: 0, y: 0, h: 0, v: 0, state: "WALK", clip: null }));
   w.walkers = (t) => {
     for (let i = 0; i < crowd.length; i++) if (crowd[i]) crowd[i].held = walkerOut[i].held; // (live.js: whose person is busy elsewhere)

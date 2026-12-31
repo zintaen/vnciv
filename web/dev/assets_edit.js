@@ -4,7 +4,8 @@
 import { ICONS, badge, esc, showToast, showConfirmDialog } from "./assets_ui.js";
 
 export const SAND = new URLSearchParams(location.search).get("sandbox") === "1";
-const SB = SAND ? `&sandbox=1${new URLSearchParams(location.search).get("as") === "builder" ? "&as=builder" : ""}` : "";
+const AS = new URLSearchParams(location.search).get("as");
+export const SB = SAND ? `&sandbox=1${AS ? `&as=${encodeURIComponent(AS)}` : ""}` : "";
 
 async function api(path, body) {
   const r = await fetch(`/dev-api/${path}${path.includes("?") ? "" : "?x=1"}${SB}`, {
@@ -13,6 +14,7 @@ async function api(path, body) {
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j.error || `Lỗi ${r.status}`).replace(/^\w+: /, ""));
+  if (body && parent !== window) parent.postMessage("hq-saved", location.origin); // (HQ, around this page, shows the marks too)
   return j;
 }
 export const getDoc = (name) => api(`doc?name=${name}`);

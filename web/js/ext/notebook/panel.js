@@ -8,7 +8,7 @@ import { RED, paintStar } from "../../core/flag.js";
 import { t, lang } from "../../i18n.js";
 import { esc, int, fixed } from "../../format.js";
 import { lonLatToMap } from "../../core/util.js";
-import { lunarDate, vnParts } from "../../core/clock.js";
+import { rainLevel, lunarDate, vnParts } from "../../core/clock.js";
 import * as S from "./store.js";
 import { readExif } from "./exif.js";
 import { memIndex, roadsSince } from "./mem.js";
@@ -297,7 +297,7 @@ export function decodeCard(v) {
 const linkOf = (c) => { const u = new URL(location.href); u.hash = `pc=${encodeCard(c)}`; return u.href; };
 function wxText(w) {
   if (!w) return t("Weather: not recorded");
-  const sky = w.mm >= 0.5 ? "🌧️" : w.cloud >= 60 ? "☁️" : w.cloud >= 25 ? "⛅" : "☀️";
+  const sky = rainLevel(w.mm) > 0 ? "🌧️" : w.cloud >= 60 ? "☁️" : w.cloud >= 25 ? "⛅" : "☀️";
   return `${sky} ${Math.round(w.t)}°C${w.mm >= 0.1 ? ` · ${t("rain {mm} mm/h", { mm: fixed(w.mm, 1) })}` : ""} · ${t("live GFS model then")}`;
 }
 /** The postcard: photo (or the place's name when it is a link's card), stamp, solar + lunar postmark, weather, note. */

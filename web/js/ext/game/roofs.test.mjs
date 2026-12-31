@@ -5,7 +5,7 @@ import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { convexHull, orientedBox, clipHalf, makeRoof, polygonArea } from "./roofs.js";
 import { buildings as buildings0, MAT, kitq, NO_KIT, inside, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum, roofLevel } from "./geom.js";
 const buildings = (rows, ground, o = {}) => buildings0(rows, ground, { massing: false, ...o }); // (the guessed fronts and roofs)
-import { blocker } from "./logic/collide.js";
+import { overHim, blocker } from "./logic/collide.js";
 import { shapedRoofs, piece } from "./world/shaped.js";
 import { buildBuildings } from "./detail/worker.js";
 
@@ -418,6 +418,13 @@ const vertsOfMat = (mesh, matId) => {
   assert.equal(block.rayAt(46, -20, 13.4, 46, 4, 13.4, 0.2) < 1, true, "a throw at the ridge meets the tiles"); assert.equal(block.rayAt(43, -20, 13.4, 43, 4, 13.4, 0.2), 1, "over the slope it is free");
   const court = shapes.add({ box: [40, 0, 52, 8], tris: () => [] }); shapes.drop(key); assert.equal(block.top(46, 4, 0), 0, "a court: nothing drawn over it, so its ground");
   shapes.drop(court); near(block.roof(46, 4, 0), roofLevel(tiled, slope, null, true)); // (its model is not there yet)
+}
+
+{ // a tower (x > 0, 30 m) on its podium (10 m): who stands up there keeps his own width from it, and set down too near he gets away
+  const at = (x) => (x > 0 ? 30 : 10), on = (x, fx = x) => overHim(at, x, 0, 0.4, 10.5, fx, 0);
+  assert.equal(on(-0.45), false); assert.equal(on(-0.35, -0.5), true, "not nearer than his width"); assert.equal(on(-0.2), true);
+  assert.equal(on(-0.25, -0.2), false, "away from it he may go"); assert.equal(on(-0.1, -0.35), true, "and not on into it");
+  assert.equal(overHim((x) => 10 + x, 0, 0, 0.4, 10.5), false, "a roof of 45 degrees is walked on");
 }
 
 console.log("roofs tests passed");

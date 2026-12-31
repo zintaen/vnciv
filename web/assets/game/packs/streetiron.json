@@ -1,0 +1,592 @@
+{
+ "pack": {
+  "file": "streetiron.glb.gz",
+  "bytes": 80680,
+  "glb_bytes": 307560,
+  "assets": [
+   "mh_round",
+   "mh_cover",
+   "mh_inlet",
+   "mh_mouth",
+   "mh_slab",
+   "mh_ditch",
+   "mh_ditch_old",
+   "mh_ditch_grate"
+  ]
+ },
+ "assets": {
+  "mh_cover": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.07,
+    1.0
+   ],
+   "min": [
+    -0.5,
+    -0.05,
+    -0.5
+   ],
+   "verts": 4639,
+   "tris": 3101,
+   "tint": [],
+   "note": "nắp hố ga khung vuông nắp tròn: The same lid in a square frame, 860 mm; TCVN 10333-3; the frame's size chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_ditch": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.09,
+    0.84
+   ],
+   "min": [
+    0.0,
+    -0.086,
+    -0.42
+   ],
+   "verts": 368,
+   "tris": 360,
+   "tint": [],
+   "note": "rãnh thoát nước có tấm đan, một mét: 1 m of the covered channel along a pavement: two concrete edges, two slabs 0.49 x 0.5 m with finger holes; 0.71 m wide; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_ditch_grate": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.09,
+    0.84
+   ],
+   "min": [
+    0.0,
+    -0.086,
+    -0.42
+   ],
+   "verts": 856,
+   "tris": 440,
+   "tint": [],
+   "note": "rãnh có tấm song thép, một mét: 1 m of the channel under a steel grating of flat bars, where water runs in; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_ditch_old": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.16,
+    0.84
+   ],
+   "min": [
+    0.0,
+    -0.086,
+    -0.42
+   ],
+   "verts": 863,
+   "tris": 604,
+   "tint": [],
+   "note": "rãnh có tấm đan cũ, sứt góc: The same metre grown old: a slab with a broken corner, one rocking a finger's breadth out of line, grass in the joint; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_inlet": {
+   "pack": "streetiron",
+   "size": [
+    1.02,
+    0.07,
+    0.52
+   ],
+   "min": [
+    -0.51,
+    -0.05,
+    -0.26
+   ],
+   "verts": 784,
+   "tris": 428,
+   "tint": [],
+   "note": "song chắn rác gang ở mép đường: The gully's grating against the kerb, 800 x 300 mm in a frame 900 x 400 mm, two rows of slots 25 mm wide; TCVN 10333-3, table 2; a photograph from Hanoi",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_mouth": {
+   "pack": "streetiron",
+   "size": [
+    1.0,
+    0.19,
+    0.28
+   ],
+   "min": [
+    -0.5,
+    -0.026,
+    -0.015
+   ],
+   "verts": 208,
+   "tris": 144,
+   "tint": [],
+   "note": "miệng thu nước hàm ếch ở bó vỉa: The gully's mouth in the kerb, a concrete surround 1 m long lying in the sloping face of the kerb (0.14 m up over 0.25 m), with a dark opening of 0.7 x 0.17 m behind three bars; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_round": {
+   "pack": "streetiron",
+   "size": [
+    0.84,
+    0.07,
+    0.84
+   ],
+   "min": [
+    -0.422,
+    -0.05,
+    -0.422
+   ],
+   "verts": 4079,
+   "tris": 2821,
+   "tint": [],
+   "note": "nắp hố ga tròn bằng gang: A round cast-iron manhole cover, 705 mm over its frame, lid 643 mm with studs, vents and lettering, in a mortar bed; TCVN 10333-3",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "mh_slab": {
+   "pack": "streetiron",
+   "size": [
+    0.84,
+    0.08,
+    0.84
+   ],
+   "min": [
+    -0.42,
+    -0.05,
+    -0.42
+   ],
+   "verts": 464,
+   "tris": 316,
+   "tint": [],
+   "note": "tấm đan bê tông khung thép trên hố ga: A concrete slab 0.7 m square in a steel angle frame, with two lifting eyes; the size the game's own, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  }
+ },
+ "lod": {
+  "mh_cover": {
+   "pack": "streetiron",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.708,
+   "lods": [
+    {
+     "level": 0,
+     "file": "streetiron.glb.gz",
+     "tris": 3101,
+     "verts": 4639,
+     "bytes": 80680,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/streetiron-l1.glb.gz",
+     "tris": 2237,
+     "verts": 3163,
+     "bytes": 61358,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/streetiron-l2.glb.gz",
+     "tris": 620,
+     "verts": 800,
+     "bytes": 23675,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/streetiron-l3.glb.gz",
+     "tris": 275,
+     "verts": 388,
+     "bytes": 9716,
+     "screen": 0
+    }
+   ]
+  },
+  "mh_ditch": {
+   "pack": "streetiron",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.653,
+   "lods": [
+    {
+     "level": 0,
+     "file": "streetiron.glb.gz",
+     "tris": 360,
+     "verts": 368,
+     "bytes": 80680,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/streetiron-l1.glb.gz",
+     "tris": 180,
+     "verts": 257,
+     "bytes": 61358,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/streetiron-l2.glb.gz",
+     "tris": 84,
+     "verts": 159,
+     "bytes": 23675,
+     "screen": 0.04
+    }
+   ]
+  },
+  "mh_ditch_grate": {
+   "pack": "streetiron",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.653,
+   "lods": [
+    {
+     "level": 0,
+     "file": "streetiron.glb.gz",
+     "tris": 440,
+     "verts": 856,
+     "bytes": 80680,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/streetiron-l1.glb.gz",
+     "tris": 420,
+     "verts": 836,
+     "bytes": 61358,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mh_ditch_old": {
+   "pack": "streetiron",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.653,
+   "lods": [
+    {
+     "level": 0,
+     "file": "streetiron.glb.gz",
+     "tris": 604,
+     "verts": 863,
+     "bytes": 80680,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/streetiron-l1.glb.gz",
+     "tris": 396,
+     "verts": 718,
+     "bytes": 61358,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/streetiron-l2.glb.gz",
+     "tris": 372,
+     "verts": 666,
+     "bytes": 23675,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/streetiron-l3.glb.gz",
+     "tris": 84,
+     "verts": 158,
+     "bytes": 9716,
+     "screen": 0
+    }
+   ]
+  },
+  "mh_inlet": {
+   "pack": "streetiron",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.574,
+   "lods": [
+    {
+     "level": 0,
+     "file": "streetiron.glb.gz",
+     "tris": 428,
+     "verts": 784,
+     "bytes": 80680,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/streetiron-l1.glb.gz",
+     "tris": 348,
+     "verts": 704,
+     "bytes": 61358,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mh_mouth": {
+   "pack": "streetiron",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.521,
+   "lods": [
+    {
+     "level": 0,
+     "file": "streetiron.glb.gz",
+     "tris": 144,
+     "verts": 208,
+     "bytes": 80680,
+     "screen": 0.25
+    }
+   ]
+  },
+  "mh_round": {
+   "pack": "streetiron",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.424,
+   "lods": [
+    {
+     "level": 0,
+     "file": "streetiron.glb.gz",
+     "tris": 2821,
+     "verts": 4079,
+     "bytes": 80680,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/streetiron-l1.glb.gz",
+     "tris": 1949,
+     "verts": 2439,
+     "bytes": 61358,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/streetiron-l2.glb.gz",
+     "tris": 564,
+     "verts": 755,
+     "bytes": 23675,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/streetiron-l3.glb.gz",
+     "tris": 168,
+     "verts": 265,
+     "bytes": 9716,
+     "screen": 0
+    }
+   ]
+  },
+  "mh_slab": {
+   "pack": "streetiron",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.595,
+   "lods": [
+    {
+     "level": 0,
+     "file": "streetiron.glb.gz",
+     "tris": 316,
+     "verts": 464,
+     "bytes": 80680,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/streetiron-l1.glb.gz",
+     "tris": 158,
+     "verts": 279,
+     "bytes": 61358,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/streetiron-l2.glb.gz",
+     "tris": 84,
+     "verts": 180,
+     "bytes": 23675,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/streetiron-l3.glb.gz",
+     "tris": 60,
+     "verts": 109,
+     "bytes": 9716,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

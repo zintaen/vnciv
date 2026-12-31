@@ -10,9 +10,10 @@
 //   /api/game/{start,event} (POST, signed in), /api/game/board (GET, public)   worker/progress.js (G3 competition)
 //   GET|PUT|DELETE /api/save           the end-to-end encrypted cloud save (signed in): worker/save.js
 //   POST /api/perf (one beacon of coarse performance buckets), GET /api/perf (owner, PERF_KEY)   worker/perf.js
-//   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows; chat.js mailReportCount: the day's chat report count to the owner
+//   POST /api/report                    a player's fault report → a public GitHub issue (worker/report.js); works while online play is off
+//   scheduled (cron, wrangler.jsonc triggers)   report.js dropOldPictures; auth.js purge:expired sessions / reset codes, spent rate windows; chat.js mailReportCount: the day's chat report count to the owner
 // Playing together is off until the legal side is clear (the one switch: web/js/ext/game/online.js): every route answers a
-// plain 503 (the page then plays alone) but /api/perf, /api/ask (its own switch) and what deleting an old account needs (sign in, sign out, delete); the purge goes on, the
+// plain 503 (the page then plays alone) but /api/perf, /api/report, /api/ask (its own switch) and what deleting an old account needs (sign in, sign out, delete); the purge goes on, the
 // report mail does not.
 // Every /api request needs an allowed Origin (the site itself, atlasvn.online, www) except the public count.
 import { Room, Counter, isRoom, originOk, roomKey, capOf, MAX_SHARDS, PID_HEADER } from "./presence.js";
@@ -21,6 +22,7 @@ import { handleAsk } from "./ask.js";
 import { handleAuth, purge, hit, currentPlayer } from "./auth.js";
 import { handleGame } from "./progress.js";
 import { handlePerf } from "./perf.js";
+import { handleReport, dropOldPictures } from "./report.js";
 import { handleSave } from "./save.js";
 import { mailReportCount } from "./chat.js";
 import { onlineIn } from "../web/js/ext/game/online.js";
@@ -33,12 +35,13 @@ const withSec = (res) => { const r = new Response(res.body, res); for (const [k,
 export default {
   async scheduled(_ev, env, ctx) {
     ctx.waitUntil(purge(env).catch((err) => console.error("purge failed", err?.name || "error")));
+    ctx.waitUntil(dropOldPictures(env, Date.now()).catch((err) => console.error("old pictures", err?.message || "error")));
     if (onlineIn(env)) ctx.waitUntil(mailReportCount(env, Date.now()).catch((err) => console.error("report mail failed", err?.name || "error")));
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
-    if (!onlineIn(env) && !/^\/api\/(perf|ask|auth\/(login|logout|delete))$/.test(url.pathname)) return new Response("off", { status: 503, headers: SEC });
+    if (!onlineIn(env) && !/^\/api\/(perf|ask|report|auth\/(login|logout|delete))$/.test(url.pathname)) return new Response("off", { status: 503, headers: SEC });
     try {
       if (url.pathname === "/api/presence/count") {
         if (req.method !== "GET" || !env.COUNTER) return new Response(null, { status: env.COUNTER ? 405 : 404 });
@@ -60,6 +63,7 @@ export default {
       }
       if (url.pathname === "/api/party") return joinParty(req, env, url); // (a 101 answer is passed on as it is)
       if (url.pathname === "/api/perf") return withSec(await handlePerf(req, env));
+      if (url.pathname === "/api/report") return withSec(await handleReport(req, env, ctx));
       if (url.pathname === "/api/save") return withSec(await handleSave(req, env));
       if (url.pathname === "/api/ask") return withSec(await handleAsk(req, env, ctx));
       const m = url.pathname.match(/^\/api\/auth\/([a-z-]{2,16})$/);

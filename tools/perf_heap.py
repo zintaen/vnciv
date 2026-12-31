@@ -231,7 +231,7 @@ def run_once():
                     at(f"streets {k + 1}")
                     pg.evaluate(f"(() => {{ __game.px = {x}; __game.py = {y}; }})()")
                     t1 = time.time()
-                    pg.wait_for_function("(__game.stream?.detail?.stats.tiles || 0) >= 2", timeout=300000)  # (software drawing on a runner: 75 to over 120 s)
+                    pg.wait_for_function("(__game.stream?.detail?.stats.tiles || 0) >= 2", timeout=900000)  # (software drawing: 62 to 395 s in 30 runs)
                     print(f"two street tiles after {time.time() - t1:.1f} s")
                     pg.wait_for_timeout(9000)
                     heap(f"streets {k + 1} ({x}, {y})")

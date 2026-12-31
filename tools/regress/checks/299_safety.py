@@ -49,7 +49,7 @@ _RUN = r"""(async () => { const G = __game, w = G.world, d = G.livingData, T = (
     await run(when + ': three people talking close by', 3, (q) => [[2, 0, 1.2], [2.5, -0.9, -1.4], [3, 0.9, 1.4]].forEach(([m, side, v], i) => { const u = (q + 0.7) / 1.4; fx.trackActor('talk' + i, ...front(m, side + v * 1.4 * (u % 1 - 0.5) * (u % 2 < 1 ? 1 : -1))); }));
     await run(when + ': the strongest shake, kept up', 2, (q, i) => { if (i % 6 === 0) G.shake(0.45, 600); }); }
   // the meter itself: a patch that blinks 5 times a second, white, then red; a small one; one that blinks twice a second
-  const blink = (hz, c, s) => (x, q) => { x.fillStyle = Math.floor(q * hz * 2) % 2 ? c : '#000'; x.fillRect(40, 20, 34 * s, 25 * s); };
+  const blink = (hz, c, s) => (x, q) => { x.fillStyle = '#000'; x.fillRect(0, 0, 128, 72); /* (nothing of the street behind it: its light still changed after the shake, one flash more) */ x.fillStyle = Math.floor(q * hz * 2) % 2 ? c : '#000'; x.fillRect(40, 20, 34 * s, 25 * s); };
   await run('meter: white, 5 a second', 1.5, null, blink(5, '#fff', 0.7)); await run('meter: red, 5 a second', 1.5, null, blink(5, '#f00', 0.7)); await run('meter: small, 5 a second', 1.5, null, blink(5, '#fff', 0.35)); await run('meter: twice a second', 1.5, null, blink(2, '#fff', 0.7));
   dispatchEvent(new Event('focus')); return out; })()"""
 

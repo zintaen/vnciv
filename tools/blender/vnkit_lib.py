@@ -724,5 +724,6 @@ class Asset:
                **({"attrs": attrs} if attrs else {}),
                **({"primitives": primitives} if primitives else {}),
                "size": [round(hi[i] - lo[i], 2) for i in range(3)], "min": [round(x, 3) for x in lo],
+               "reach": round(max((math.hypot(v[0], v[2]) for v in self.V), default=0) + 0.005, 2),  # m from its origin on the ground to its farthest point
                "tint": sorted({t for t in self.ft if t})}
         return rec

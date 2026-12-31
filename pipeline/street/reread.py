@@ -11,7 +11,7 @@ import re
 import unicodedata
 from collections import Counter
 
-YESNO = {"trees": "Is there a tree trunk at the red mark? yes or no", "lamps": "Is there a street lamp pole at the red mark? yes or no",
+YESNO = {"trees": "Is there the trunk or stem of a tree or a palm at the red mark? A young or low palm and a clipped little tree count if they stand on a stem; a bush, flowers or grass without one do not. yes or no", "lamps": "Is there a street lamp pole at the red mark? yes or no",
          "covers": "Is there a manhole cover or a drain grating at the red mark on the ground? yes or no",
          "bays": "Does a painted line of a parking bay lie within half a metre of the red mark? yes or no"}
 ASK = {**YESNO, "code": "Which one traffic sign or plate is inside the red ring in the middle? If the two views differ, take the one that shows a sign. Give its code from the list in codes.json, or none",
@@ -32,7 +32,7 @@ def joints(D):
     R = []
     for s in ("left", "right"):
         F = sorted((f for f in D["fronts"] if f["side"] == s), key=lambda f: f["a0"])
-        R += [(s, round((f["a1"] + g["a0"]) / 2, 2)) for f, g in zip(F, F[1:]) if abs(f["a1"] - g["a0"]) < .8]
+        R += [(s, round((f["a1"] + g["a0"]) / 2, 2)) for f, g in zip(F, F[1:]) if abs(f["a1"] - g["a0"]) < .8 and not f.get("kind") == g.get("kind") == "fence"]  # (two lengths of fence are no houses)
     return R
 
 
@@ -45,11 +45,11 @@ def askable(D):
     """-> {kind: [{a, o | side, true, id}]}: everything of the street a second reader could be asked about"""
     L = D["length"]
     P = {}
-    seen = lambda t: t.get("src") != "inferred"
+    seen = lambda t: t.get("src") != "inferred" and t.get("photo") != "google_look"  # (no picture to show the reader: check lists them)
     for k in ("trees", "lamps", "covers"):
         P[k] = [dict(a=t["a"], o=t["o"], true="yes") for t in D.get(k, []) if seen(t) and 0 < t["a"] < L]
     P["bays"] = [dict(a=t["a"], o=round((t["o0"] + t["o1"]) / 2, 2), true="yes") for t in D.get("bays", []) if seen(t)]
-    P["code"] = [dict(a=t["a"], o=t["o"], y=t.get("y"), true=t["code"]) for t in D.get("signs", []) if seen(t) and t.get("code")]
+    P["code"] = [dict(a=t["a"], o=t["o"], y=t.get("y"), true=t["code"]) for t in D.get("signs", []) if seen(t) and t.get("code") and t["code"] != "text"]  # (an advertising panel is no traffic sign: "none" would be the right answer)
     P["storeys"] = [dict(a=f["a0"], a1=f["a1"], side=f["side"], true=str(f["storeys"])) for f in D["fronts"] if seen(f) and f.get("storeys") and 2.5 < f["a1"] - f["a0"] < 12]
     P["name"] = [dict(a=round((s["a0"] + s["a1"]) / 2, 2), side=f["side"], true=s["sign"]["text"]) for f in D["fronts"] for s in f.get("shops", []) if s.get("sign") and len(plain(s["sign"].get("text", ""))) > 2 and not UNREAD.search(s["sign"]["text"] + " " + s["sign"].get("gaps", ""))]
     P["joint"] = [dict(a=a, side=s, true="yes") for s, a in joints(D)]

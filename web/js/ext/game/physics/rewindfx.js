@@ -3,7 +3,7 @@
 // ground when the last piece has fitted. Never the whole screen, no flash. In normal play only a very faint trail; all of it in the
 // superhero mode. The nearest few at a time (physics.json rewindfx). Two meshes, filled each frame, nothing drawn when nothing goes back.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
-import { BODY } from "../drive/crash.js";
+import { hullOf } from "../drive/crash.js";
 
 const SEG = 14, DUST = 10, EDGE = 18, GOLD = [1, 0.86, 0.56], EARTH = [0.8, 0.73, 0.62], DROP = [0.78, 0.9, 0.97];
 const hash = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
@@ -34,17 +34,18 @@ export function createRewindFx(S, W, returns, at, K, full) {
     mesh, drums, get quads() { return n; },
     step(dt) {
       n = 0; const all = full(), E = W.camera.position;
+      for (const H of returns.heaps) { H.stood = H.at === H.seenAt ? (H.stood || 0) + dt : 0; H.seenAt = H.at; } // (s its clock has stood: held by somebody in the way, the trail goes out; it hung in the air as a thread)
       if (returns.heaps.size) {
         const L = []; for (const H of returns.heaps) for (const t of H.list) { t.way.at(H.at, p, q); const m = at(t, p, X); L.push([Math.hypot(m[0] - E.x, m[1] - E.y, m[2] - E.z), H, t, [...m]]); }
         L.sort((u, v) => u[0] - v[0]);
         for (const [d, H, t, m] of L.slice(0, K.things)) {
-          if (d > K.far) break; const k = Math.min(1, H.play.played / H.play.length), big = t.size !== "small" && t.size, al = (all ? K.trail : K.faint) * Math.min(1, (K.far - d) / 8), wd = big ? K.wide * 2 : K.wide;
+          if (d > K.far) break; const k = Math.min(1, H.play.played / H.play.length), big = t.size !== "small" && t.size, al = (all ? K.trail : K.faint) * Math.max(0, 1 - H.stood / 0.4) * Math.min(1, (K.far - d) / 8), wd = big ? K.wide * 2 : K.wide;
           b[0] = m[0]; b[1] = m[1]; b[2] = m[2]; // the trail: where it was during the last moments of the way back
           for (let i = 1; i <= SEG; i++) { t.way.at(H.play.ahead(-i * K.tail / SEG), p, q); const c = at(t, p, a); if (Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]) > 0.004) { const f0 = 1 - (i - 1) / SEG, f1 = 1 - i / SEG; strip(b, c, wd * f0, wd * f1, E, GOLD, al * f0 * f0, al * f1 * f1); } b[0] = c[0]; b[1] = c[1]; b[2] = c[2]; }
           if (!all) continue;
           const wet = W.water?.(m[0], -m[2]) != null, R = big ? 1.6 : 0.7, g = W.surface(m[0], -m[2]); // dust (drops, over water): from all round into the piece
           for (let i = 0; i < DUST; i++) { const s = hash(i + 1 + (t.fx ||= Math.random() * 1e4)), u = (k * 1.6 + s) % 1, r = R * (1 - u) ** 1.4 * (0.5 + s), an = s * 44 + u * 2.5, x = m[0] + Math.cos(an) * r, z = m[2] + Math.sin(an) * r, y = Math.max(g + 0.03, m[1] + (wet ? 0.4 : 0.15) * R * (1 - u) * (hash(i * 7) - 0.4)), w = (wet ? 0.012 : 0.03) * (big ? 1.5 : 1) * (1.2 - u); a[0] = x; a[1] = y - w; a[2] = z; b[0] = x; b[1] = y + w; b[2] = z; strip(a, b, w, w, E, wet ? DROP : EARTH, K.dust * Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, k * 1.05)), K.dust * Math.sin(Math.PI * u) * Math.sin(Math.PI * Math.min(1, k * 1.05))); }
-          const v = t.v && t.o, B = v && BODY[v.kind]; for (const h of (B && v.health?.dents?.hits || []).slice(0, 2)) { // the light's edge that closes round a dent and goes out
+          const v = t.v && t.o, B = v && hullOf(v); for (const h of (B && v.health?.dents?.hits || []).slice(0, 2)) { // the light's edge that closes round a dent and goes out
             const ph = Math.min(1, k * 1.15), rr = 0.45 * (1 - ph) + 0.04, c = Math.cos(v.h), s = Math.sin(v.h), end = h.side === "F" || h.side === "B", U = h.u * B[0] / 2, V = h.w * B[1] / 2, cx = v.x + c * U - s * V, cy = v.y + s * U + c * V, y0 = W.surface(v.x, v.y) + 0.62, tx = end ? -s : c, ty = end ? c : s, o = 0.03 * Math.sign(end ? h.u : h.w), nx = (end ? c : -s) * o, ny = (end ? s : c) * o, P = (j) => { const e = (j * 2 * Math.PI) / EDGE; return [cx + nx + tx * Math.cos(e) * rr, y0 + Math.sin(e) * rr, -(cy + ny + ty * Math.cos(e) * rr)]; }, run = ph * EDGE * 3;
             for (let j = 0; j < EDGE; j++) { const f = K.edge * (0.35 + 0.65 * (1 - ((run - j) % EDGE + EDGE) % EDGE / EDGE)) * (1 - ph ** 6); strip(P(j), P(j + 1), 0.012, 0.012, E, GOLD, f, f); } }
         }

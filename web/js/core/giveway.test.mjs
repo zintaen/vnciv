@@ -21,7 +21,7 @@ for (const at of [9, 12]) for (let seed = 1; seed < 9; seed++) {
   const g = buildGraph([[1, -300, 0, 0, 0, 300, 0], [3, 0, -120, 0, 0]]), side = byLine(g, 3, 1), sim = createTraffic(g, { seed, max: 0, radius: 5000, maxDt: 0.5 }), car = sim.add({ e: side, dir: toMid(g, side), s: side.len - 50, kind: kind("sedan"), v: 8 });
   for (let k = 0, was = 8; k < 60; k++) {
     sim.step(0.5, k * 0.5 + 0.5, { x: 0, y: 0 }, [-at, at].map((x) => ({ x, y: x < 0 ? 1.7 : -1.7, v: 0, r: 0.5, zebra: true }))); if (!sim.agents.includes(car)) break;
-    assert.ok((was - car.v) / 0.5 < 3.6, `it brakes with ${((was - car.v) / 0.5).toFixed(1)} m/s² for somebody ${at} m round the corner`); was = car.v;
+    assert.ok((was - car.v) / 0.5 < 4 /* (drivers differ: one with a long reaction brakes a little harder) */, `it brakes with ${((was - car.v) / 0.5).toFixed(1)} m/s² for somebody ${at} m round the corner`); was = car.v;
     assert.ok(Math.hypot(Math.abs(car.x) - at, Math.abs(car.y) - 1.7) > car.len / 2 + 0.5, "never into them"); if (car.e !== side && car.v < 0.1) { turned++; break; }
   }
 }

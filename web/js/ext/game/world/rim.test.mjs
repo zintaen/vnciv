@@ -31,8 +31,8 @@ else {
     const T = terrainOf(C, done(fitStreets(await CT.loadRelief(id), C.roads))), H = C.half_m, own = (x, y) => heightAt(T.ter, H, x, y), rim = await K.rimHeights((x, y) => toMap(C, x, y), H);
     if (!T.hasRelief) { let n = 0; for (let s = -1; s <= 1; s += 0.02) for (const [x, y] of [[-1, s], [1, s], [s, -1], [s, 1]]) n = Math.max(n, Math.abs((rim(x * (H + 560), y * (H + 560)) ?? T.base) - T.base)); rows.push([id, "level", +n.toFixed(1)]); continue; } // (drawn level on purpose: the delta towns)
     const now = groundWithRim(own, H, rim), was = groundWithRim(own, H, null), ends = (g) => { let n = 0; for (let s = -1; s <= 1; s += 0.02) for (const [x, y] of [[-1, s], [1, s], [s, -1], [s, 1]]) { const r = rim(x * (H + 560), y * (H + 560)); if (r != null) n = Math.max(n, Math.abs(g(x * (H + 560), y * (H + 560)) - r)); } return n; };
-    // ten rays over the edge: a step is what 5 m of the way climb beyond the 5 m before and after
-    let step = 0; for (let a = 0; a < 10; a++) { const c = Math.cos(a * 0.628), s = Math.sin(a * 0.628), q = Math.max(Math.abs(c), Math.abs(s)), h = []; for (let r = H - 60; r < H + 640; r += 5) h.push(now((c / q) * r, (s / q) * r)); for (let i = 1; i + 2 < h.length; i++) step = Math.max(step, Math.abs(h[i + 1] - h[i]) - Math.max(Math.abs(h[i] - h[i - 1]), Math.abs(h[i + 2] - h[i + 1]))); }
+    // ten rays over the edge: a step is what 1 m of the way climbs beyond the metre before and after (of 5 m the corner of one of the drawn ground's flat triangles was one, 2 m in Bắc Kạn: a hill's slope, no step)
+    let step = 0; for (let a = 0; a < 10; a++) { const c = Math.cos(a * 0.628), s = Math.sin(a * 0.628), q = Math.max(Math.abs(c), Math.abs(s)), h = []; for (let r = H - 60; r < H + 640; r += 1) h.push(now((c / q) * r, (s / q) * r)); for (let i = 1; i + 2 < h.length; i++) step = Math.max(step, Math.abs(h[i + 1] - h[i]) - Math.max(Math.abs(h[i] - h[i - 1]), Math.abs(h[i + 2] - h[i + 1]))); }
     rows.push([id, +ends(was).toFixed(1), +ends(now).toFixed(1), +step.toFixed(2)]); if (ends(now) >= 1 || step >= 1) bad.push(rows.at(-1));
   }
   rows.sort((a, b) => (b[1] > a[1] ? 1 : -1)); if (only.length || process.env.RIM) for (const r of rows) console.log(r.join(" "));
@@ -42,6 +42,8 @@ else {
   const { hillRay } = await import("../logic.js"), hill = (x) => 0.5 * x;
   assert.equal(hillRay(() => 3, 0, 0, 1.6, 6, 0, -1.4), 1); assert.equal(hillRay(hill, 0, 0, 1.6, -6, 0, 1), 1);
   const bank = (h) => (x) => (x > 0.8 ? h : (x / 0.8) * h), lets = (h, m) => hillRay(bank(h), 0, 0, 1.4, 6.4, 0, 1.45, m); assert.equal(lets(0.95, 0.1), 1, "a bank he looks over does not call the camera to his head at once"); let far = 0; for (let h = 1; h < 1.6; h += 0.02) { const soon = lets(h, 0.6), now = lets(h, 0.1); assert(soon > 0.1 && now > 0.1, `${h}: never to the head`); if (soon < 1 && now === 1) far += 0.02; } assert(far > 0.05, `${far} m of its rise in which the arm comes in slowly`);
+  const quay = (x) => (x > 0 ? 3.3 : 2.6), off = (x) => hillRay(quay, x, 0, 1.4 + 3.3 - quay(x), 5, 0, -0.6, 0.1); assert.equal(off(0.05), off(-0.05), "a step off the quay, his feet still as high: the arm over it stays as long as it was");
+  const wall = (x) => (x > 4.45 ? 2.3 : 0), end = (n) => hillRay(wall, 0, 0, 1.4, 5, 0, 0.8, 0.1, n) * 5; assert.ok(end(20) < 4.5, `${end(20)}: a step in the ground just before the arm's end`); const slab = (x) => (x > 2.6 && x < 3.2 ? 2.3 : 0); assert.equal(hillRay(slab, 0, 0, 1.4, 5, 0, 0.8, 0.1), 1); assert.ok(hillRay(slab, 0, 0, 1.4, 5, 0, 0.8, 0.1, 20) * 5 < 2.7, "a narrow one is seen by the arm as it is taken");
   const t = hillRay(hill, 0, 0, 1.6, 6, 0, 1); assert.ok(t > 0.3 && t < 0.6, `${t}`); assert.ok(1.6 + t - hill(6 * t) > 0.5);
 }
 console.log("ok rim");

@@ -23,7 +23,7 @@ const D = {
   "Overcast": "Nhiều mây",
   "Show how far each place is built": "Hiện mức độ dựng của từng nơi",
   "How far it is built": "Mức độ dựng",
-  "Stand-in block · true place · about {n} m high": "Nhà khối tạm · vị trí thật · cao khoảng {n} m",
+  "Stand-in block · true place · about {n} m high": "Nhà chưa đo · vị trí thật, mặt tiền điển hình · cao khoảng {n} m",
   "Changed, waiting for photos": "Đã đổi, chờ ảnh",
   "Partly cloudy": "Có mây",
   "Clear sky": "Trời quang",

@@ -2,6 +2,7 @@
 repository of its own; nothing in it is checked out or run."""
 import contextlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -10,13 +11,17 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from pipeline import rights
+from pipeline import model_gate, review, rights
 from pipeline.street import check
+from pipeline.street.plan import clusters
+from tests import small_street
+from tests.test_review import files as recipe
 
 M, ROOT = "web/data/game/measured/", check.ROOT
 A, Z, R = M + "hcm-01-02/", M + "hcm-03-04/", "tools/blender/recipes/"
 WHO = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@example.org", "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@example.org", "GIT_CONFIG_GLOBAL": os.devnull}
 SIGN = "x\n\nSigned-off-by: a <a@example.org>"
+OPENED = unittest.mock.patch.multiple(model_gate, WAIT={}, OPEN=(*model_gate.WAIT, *model_gate.OPEN))  # (as when models are open)
 
 
 class Gate(unittest.TestCase):
@@ -61,8 +66,15 @@ class Gate(unittest.TestCase):
             self.assertFalse(ok, said)
             self.assertIn(word, said)
 
+    def test_a_finished_model_waits_until_its_kind_is_open(self):
+        good = {R + "guide_post/" + f: b for f, b in recipe().items()}
+        with unittest.mock.patch.multiple(model_gate, WAIT=dict.fromkeys((*model_gate.WAIT, *model_gate.OPEN), "Chưa mở"), OPEN=()):
+            self.no("a model", good, "Chưa mở", title="[model] guide_post")
+            self.assertTrue(*self.gate({A + "claim.json": b'{"cluster":"hcm-01-02"}'}, draft=True))
+
+    @OPENED
     def test_what_build_makes_is_taken(self):
-        for name, files, k in (("a claim", {A + "claim.json": b'{"cluster":"hcm-01-02"}'}, dict(draft=True)), ("a new recipe", {R + "guide_post/recipe.py": b"1", R + "guide_post/figures.json": b"{}"}, dict(title="[model] guide_post"))):
+        for name, files, k in (("a claim", {A + "claim.json": b'{"cluster":"hcm-01-02"}'}, dict(draft=True)), ("a new recipe", {R + "guide_post/" + f: b for f, b in recipe().items()}, dict(title="[model] guide_post"))):
             with self.subTest(name):
                 self.assertTrue(*self.gate(files, **k))
 
@@ -70,6 +82,32 @@ class Gate(unittest.TestCase):
         ok, said = self.gate({A + "claim.json": b"rubbish"}, draft=True)
         self.assertNotIn("passes", said)
         self.no("the same, ready", {A + "claim.json": b"rubbish"}, "not a JSON object")
+
+    @OPENED
+    def test_what_a_recipe_holds(self):
+        """A model's files are read here too, not only when somebody opens it in HQ; a claim holds an empty recipe."""
+        T, empty = dict(title="[model] guide_post"), {R + "guide_post/recipe.py": b'"""x: claimed"""\n'}
+        good = {R + "guide_post/" + f: b for f, b in recipe().items()}
+        self.assertTrue(*self.gate(empty, draft=True, **T))
+        self.no("an empty one is no model", empty, "còn trống", **T)
+        self.no("a phone number in it", {**good, R + "guide_post/recipe.py": good[R + "guide_post/recipe.py"] + b"\n# 0912 345 678\n"}, "số điện thoại", **T)
+        self.no("not signed off", good, "sign-off", msg="x", **T)
+        self.no("not signed off, a claim", empty, "sign-off", msg="x", draft=True, **T)
+
+    def test_a_street_lies_where_the_map_has_it(self):
+        s = next(s for c in clusters() if c["id"] == "hcm-68-78" for s in c["stretches"] if s["name"])
+        P = [s["ends"][0], *s["via"], s["ends"][1]]
+        B, T = M + "hcm-68-78/", dict(title="[street] hcm-68-78")
+        with unittest.mock.patch.object(check, "cluster", return_value=([], [])), unittest.mock.patch.object(check, "joins", return_value=[]):
+            for name, axis, ok in (("there", P, True), ("300 m east", [[x + .003, y] for x, y in P], False), ("nowhere", [], False)):
+                with self.subTest(name):
+                    good, said = self.gate({B + "a.json": json.dumps(dict(name=s["name"], axis=axis)).encode()}, **T)
+                    self.assertEqual((good, "not at its place" in said), (ok, not ok), said)
+
+    def test_git_that_fails_is_a_no(self):
+        for f in (review.signed, review.places):
+            with self.assertRaises(review.No):
+                f("0" * 40, self.main, self.tmp.name)
 
     def test_nothing_else_is(self):
         T = dict(title="tidy")
@@ -132,18 +170,33 @@ class Gate(unittest.TestCase):
                 self.assertTrue(any("not a JSON object" in e for e in check.cluster({"a.json": t})[0]))
         self.assertEqual(check.read('{"a":[1,2.5,"x"]}'), {"a": [1, 2.5, "x"]})
 
-    def test_the_proof_picture_is_what_the_data_gives(self):
-        d = ROOT / M / "hcm-68-78"
-        F = {str(p.relative_to(d)): p.read_text() for p in d.rglob("*") if p.is_file()}
-        s, p = F["duong-so-25.json"], "proof/duong-so-25-plan.svg"
-        self.assertEqual(F[p], check.plan(check.read(s)))
-        said = lambda **k: " ".join(check.cluster({**F, **k})[0])
-        self.assertNotIn("proof", said())
-        self.assertIn("a proof picture of no street here", said(**{"proof/x-plan.svg": "<svg/>"}))
-        with unittest.mock.patch.object(check, "street", return_value=[]), unittest.mock.patch.object(check, "second", return_value=[]), unittest.mock.patch.object(check, "scene", return_value=[]):
-            self.assertNotIn("proof", said())
-            for bad in ("<x:script>1</x:script></svg>", "<!-- -->\n</svg>", " </svg>"):
-                self.assertIn("not the one this data gives", said(**{p: F[p].replace("</svg>", bad)}))
+    def test_a_street_without_fault_and_one_thing_wrong_at_a_time(self):
+        """Each bad street is a good one but for one thing, and the check names that thing alone."""
+        S, L = small_street, ["entry-passed"]
+        self.assertEqual(check.cluster(S.files(), L), ([], []))
+        F, D = S.files(), S.data
+        p, s = f"proof/{S.SLUG}-plan.svg", "</svg>"
+        wrong = {
+            "code in the proof picture": (F | {p: F[p].replace(s, "<script>alert(1)</script></svg>")}, "not the one this data gives"),
+            "code under another name": (F | {p: F[p].replace(s, "<x:script>1</x:script></svg>")}, "not the one this data gives"),
+            "a hidden word": (F | {p: F[p].replace(s, "<!-- -->\n</svg>")}, "not the one this data gives"),
+            "a blank more": (F | {p: F[p].replace(s, " </svg>")}, "not the one this data gives"),
+            "no proof picture": ({k: v for k, v in F.items() if k != p}, "no proof picture"),
+            "a picture of no street": (F | {"proof/x-plan.svg": "<svg/>"}, "of no street here"),
+            "not claimed": ({k: v for k, v in F.items() if k != "claim.json"}, "claim.json is missing"),
+            "no second reader": (F | {"reread.json": "{}"}, "no second reading"),
+            "another scene": (F | {"built.json": F["built.json"].replace('"sha": "', '"sha": "0')}, "compared with other data"),
+            "a tree in the road": (S.files(D(trees=[D()["trees"][0] | {"o": 0.}])), "stands in the carriageway"),
+            "a phone number": (S.files(D(name="Gọi 0912 345 678")), "phone number"),
+            "a link": (S.files(D(name="www.example.org")), "a link"),
+            "older rules": (S.files(D(rules="0123456789ab")), "the newest are"),
+            "another's source": (S.files(D(sources=["mapillary", "streetview"])), "sources must come from"),
+        }
+        for name, (f, words) in wrong.items():
+            with self.subTest(name):
+                E = check.cluster(f, L)[0]
+                self.assertEqual((len(E), words in " ".join(E)), (1, True), E)
+        self.assertIn("not graded", " ".join(check.cluster(F, ["none"])[0]))
 
     def test_the_reviewers_list(self):
         f = Path(self.tmp.name) / "summary.md"
@@ -151,7 +204,7 @@ class Gate(unittest.TestCase):
             self.gate({A + "a.json": b"{}", A + "claim.json": b"{}"})
             self.assertIn("Not yet", f.read_text())
             self.assertNotIn("[x]", f.read_text())
-            with unittest.mock.patch.object(check, "cluster", return_value=([], [])), unittest.mock.patch.object(check, "joins", return_value=[]):
+            with unittest.mock.patch.object(check, "cluster", return_value=([], [])), unittest.mock.patch.object(check, "joins", return_value=[]), unittest.mock.patch.object(review, "places", return_value=[]):
                 self.assertTrue(*self.gate({A + "a.json": b"{}", A + "claim.json": b"{}"}))
         self.assertEqual((f.read_text().count("[x]"), f.read_text().count("[ ]")), (len(check.MACHINE), len(check.EYE)))
 

@@ -47,7 +47,8 @@
     "share": 0.03,
     "sticker": null
    },
-   "standalone_file": "entities/cay_da.glb.gz"
+   "standalone_file": "entities/cay_da.glb.gz",
+   "reach": 9.29
   },
   "chum_vai": {
    "pack": "culture-village",

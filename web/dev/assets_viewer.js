@@ -8,6 +8,7 @@ import * as C from "../js/ext/game/chars.js";
 import { obliqueMatrix } from "../js/ext/twofive/proj.js";
 import { THINGS, throwThing } from "../js/ext/game/world/knock.js";
 import { createDebris } from "../js/ext/game/world/debris.js";
+import { furOf } from "../js/ext/game/world/fur.js";
 
 const base = new URL("../", location.href).href;
 const noStoreFetch = (u, o) => fetch(u, { cache: "no-store", ...o });
@@ -740,6 +741,7 @@ export function createViewer() {
     if (!a.visual.model) {
       return { object: new THREE.Group(), loadedFig: null };
     }
+    if (a.visual.rig && !lod) return boned(a.visual, rec.k || 1, clip);
     await K.lodTable();
     await K.loadPack(a.visual.pack);
     let key = a.visual.model;
@@ -769,6 +771,28 @@ export function createViewer() {
     K.dress(m);
     m.frustumCulled = false;
     return { object: m, loadedFig: null };
+  }
+
+  /** A model with the bones of a shared skeleton (kit.json "rig"), playing that skeleton's own motion file (model-states.json, plans). */
+  async function boned(visual, k, clip) {
+    const load = async (f) => {
+      let b = await (await noStoreFetch(new URL(`assets/game/${f}`, base))).arrayBuffer();
+      if (new Uint8Array(b, 0, 2)[0] === 0x1f) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+      return new GLTFLoader().parseAsync(b, "");
+    };
+    const m = await load(visual.rig), plans = (await (await noStoreFetch(new URL("data/game/model-states.json", base))).json()).plans;
+    const u = m.scene.children[0].userData, moves = await load(u.moves ? `animals/${u.moves}.glb.gz` : plans[u.plan].file), x = moves.scene.children[0].userData, mixer = new THREE.AnimationMixer(m.scene), acts = new Map();
+    for (const c of moves.animations) acts.set(c.name, mixer.clipAction(c));
+    m.scene.scale.setScalar(k); const coats = []; m.scene.traverse((o) => { if (o.isSkinnedMesh) coats.push(o); }); coats.push(...coats.map(furOf).filter(Boolean)); for (const o of coats) o.frustumCulled = false;
+    let now = null;
+    const play = (name, fade = 0.2) => {
+      const n = acts.get(name) || acts.get("idle"); if (n === now) return;
+      n.reset().setLoop(x.loop.includes(name) ? THREE.LoopRepeat : THREE.LoopOnce).play(); n.clampWhenFinished = true;
+      if (now) n.crossFadeFrom(now, fade); now = n;
+    };
+    play(clip || "idle", 0);
+    const g = new THREE.Group(); g.add(m.scene); mixer.update(0);
+    return { object: g, loadedFig: { object: m.scene, clips: [...acts.keys()], play, update: (dt) => mixer.update(dt) } };
   }
 
   async function buildCatalog3d(a, rec, { pair = 0, lod = 0, turn = 0, preserveOrbit = false, clip = null } = {}) {
@@ -1030,6 +1054,7 @@ export function createViewer() {
     playClip: async (clipName) => {
       state.activeClip = clipName;
       if (!fig) return;
+      if (fig.clips) return fig.play(clipName);
       const cMan = await C.manifest();
       if (cMan?.clips?.[clipName]?.file && !C.hasClip(clipName)) {
         await C.loadPart(cMan.clips[clipName].file);
@@ -1038,6 +1063,7 @@ export function createViewer() {
     },
     refreshTheme: () => applyEnvironment(),
     getStudioEnv,
+    clips: () => fig?.clips || [], // (names of the motions a boned model can play)
     showExternalObject: (o, { turn = 0, preserveOrbit = false, boundsTarget = null } = {}) => {
       fig = null;
       return showObject(o, turn, preserveOrbit, boundsTarget);

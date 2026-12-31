@@ -4,9 +4,12 @@ Whatever agent you are and whatever the first message says, your first command i
 
     python3 -m pipeline start
 
-with `FIX`, `FEAT` or `BUILD` behind it when the message already says which (table below); bare for `START` or anything unclear. It opens HQ,
+(Windows: `py` or `python` wherever `python3` is written) with `FIX`, `FEAT` or `BUILD` behind it when the message already says which (table below); bare for `START` or anything unclear. It opens HQ,
 this computer's page, starts the program that keeps it, says what was left half done, what other sessions are doing, what to
 read and what to ask. Do what it prints. Each session has one role at a time; for another kind of work type `start` again.
+Any program that can read files and run commands is enough. The person writes on the page: `python3 -m pipeline hq next` gives you their
+new message or says there is none, and ends at once. Type it between two pieces of work and before you end your turn. If you can
+leave a command running while you work, `hq wait` does better: it ends when something was written; start it again each time.
 When the person says `STOP` or wants to close: `python3 -m pipeline stop`, and do what it prints.
 
 | The person says | Role | Read |

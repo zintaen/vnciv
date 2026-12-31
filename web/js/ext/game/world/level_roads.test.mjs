@@ -62,6 +62,12 @@ for (const gap of [100, 40, 12]) {
   const was = worst(0), is = worst(E); console.log("on the side of two tiles: step before", was[0].toFixed(2), "m, now", is[0].toFixed(2), "; along the street in 27 cm", was[1].toFixed(2), is[1].toFixed(2));
   assert.ok(is[0] < 0.05 && is[1] < 0.3, `${is}`);
 }
+for (const [name, g] of /** @type {[string, (x: number, y: number) => number][]} */ ([["on a slope", (x, y) => 0.2 * (x + y)], ["on the flat", (x, y) => 0.2 * x * Math.max(0, 1 - Math.max(0, y) / 6)]])) {
+  // a graded road 6 m over the land, a lane that climbs to it, and 9 m along the lane another one that ends there: it takes that height too (it stood against a wall of 5 m within 3 m)
+  const own = (x, y) => g(x, y) + (Math.abs(y) < 0.1 ? 6 : 0), V = run(levelRoads([[2, -80, 0, 0, 0, 80, 0], [6, 0, 0, 0, 9, 0, 80], [6, 0, 9, 3, 9, 80, 9]], g, (r) => (r[0] === 2 ? 5 : 2.5), () => false, own, () => null)); let step = 0;
+  for (let x = 0; x < 78; x += 0.25) step = Math.max(step, Math.abs(V.ground(x + 0.25, 9) - V.ground(x, 9)));
+  console.log("a second meeting beside a raised road,", name, ": largest step in 25 cm along the side lane", step.toFixed(2), "m"); assert.ok(step < 0.15, `a wall of ${step.toFixed(2)} m`);
+}
 const WEB = fileURLToPath(new URL("../../../../", import.meta.url)), gm = JSON.parse(readFileSync(`${WEB}data/game/manifest.json`));
 if (!existsSync(WEB + gm.archive.dev_url)) console.log("skipped on real data: the archive is not built here");
 else {
@@ -84,5 +90,9 @@ else {
     if (a[1] / a[0] > 0.002) bad.push([id, ...a]);
   }
   console.log("at their own height", JSON.stringify(own)); console.log("crossings asked at", cross[0], "places, a kerb or footway over the carriageway: streets as the ground lies", cross[1], "levelled", cross[2]); console.log("streets asked at", sum[0], "places, under the ground before", sum[1], "now", sum[2], "; the slowest town ms", Math.round(slow), "longest slice", +slice.toFixed(1)); assert.ok(cross[2] < 0.015 * cross[0], "crossings on slopes are level"); assert.deepEqual(bad, [], "ground over the streets: [town, asked, under it, the most m, steps]");
+}
+{ // a street from a bridge's end at its true height, the hill 3 m over that end: it begins at the deck's height, not lifted towards the hill
+  const deck = [2, -40, 0, 0, 0], st = [2, 0, 0, 60, 0], V = run(levelRoads([deck, st], () => 15, half, (r, x) => (r.src ?? r) === deck && x < -0.1, () => 12));
+  for (const x of [1, 4, 9, 30]) assert.ok(Math.abs(V.ground(x, 0) - 12) < 0.05, `the street at ${x} m from the deck lies at ${V.ground(x, 0)}, its deck at 12`);
 }
 console.log("ok level roads");

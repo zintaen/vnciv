@@ -1,16 +1,19 @@
 // A crashed vehicle as drawn: the record of drive/dents.js applied to one vehicle() (chars.js). Its meshes get their own
 // geometry (the shared one stays whole): pushed in where it was hit, scuffed there, soot when burnt; glass cracked or
 // gone; mirrors, bumpers and plates taken off and handed to the caller as loose pieces. The catalog models are one
-// textured body, doors, a glass mesh, wheels and joints, so everything here works by place, not by part names.
+// textured body, doors, a glass mesh, wheels and joints, so there everything goes by place; a rebuilt model (tier
+// "recipe": docs/MODEL_STANDARD.md) has a node for each thing hurt.json names, and that one hangs or comes off.
 import {
   Box3, BufferAttribute, BufferGeometry, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace, UnsignedByteType, Vector3,
 } from "../../../vendor/three/three.module.js";
 import { crushOf } from "../drive/dents.js";
+import { barTop } from "../physics/shapes.js";
 import { TWO_WHEELS } from "../drive/crash.js";
 import { preserveGm } from "../detail/mask.js";
 import { track, wear } from "../look/shade.js";
 import { cutOut } from "./knock.js";
+import { partNode } from "./veh_lights.js";
 import { bentRim, flatDrop, flatTyre } from "./wheel_shape.js";
 
 /** Vehicles drawn damaged at once (each has its own ~2 MB of geometry); past it the longest undrawn one looks whole again. */
@@ -27,8 +30,8 @@ function scuffMat(src) {
   let m = scuffed.get(src);
   if (m) return m;
   m = src.clone();
-  m.vertexColors = true;
-  const before = src.onBeforeCompile, key = src.customProgramCacheKey?.() || "";
+  m.vertexColors = true; m.onBeforeRender = src.onBeforeRender;
+  const before = src.onBeforeCompile, key = src.customProgramCacheKey?.() || "", at = src.map ? "#include <map_fragment>" : "#include <color_fragment>"; // (a scratch lies over the paint: over the picture, or over the corners' colours)
   m.onBeforeCompile = function (s, r) {
     before?.call(this, s, r);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 dent;\nvarying vec4 vDent;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvDent = dent;");
@@ -39,10 +42,10 @@ function scuffMat(src) {
       float scratched() { float along = vDent.x + vDent.z; // fine streaks lying down, broken along their way, over patches rubbed through
         float s = dn(vec2(vDent.y * 260.0 + along * 9.0, along * 5.0)) * 0.55 + dn(vec2(vDent.y * 70.0 - along * 6.0, along * 3.0 + 7.0)) * 0.3 + dn(vec2(vDent.y * 14.0, along * 11.0)) * 0.35;
         return smoothstep(0.0, 0.16, s - 1.02 + vDent.w * 0.62) * step(0.01, vDent.w); }`)
-      .replace("#include <map_fragment>", `#include <map_fragment>
+      .replace(at, `${at}
       float scr = scratched(), bare = step(0.55, dn(vec2(vDent.y * 60.0, (vDent.x - vDent.z) * 23.0)));
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16), vec3(0.42, 0.43, 0.45), bare), scr * 0.85);`)
-      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.72, scr);")
+      .replace("#include <lights_physical_fragment>", "roughnessFactor = mix(roughnessFactor, 0.72, scr);\n#include <lights_physical_fragment>")
       // (what is bent down mirrors the warm ground, brown as rust: a crushed car's light is taken without its colour, and dimmer where it is crushed)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
       { const vec3 Y = vec3(0.2126, 0.7152, 0.0722); float in_ = 1.0 - 0.55 * smoothstep(0.02, 0.4, vDent.w); vec3 pd = max(material.diffuseColor, vec3(0.004)), li = reflectedLight.indirectDiffuse / pd;
@@ -133,16 +136,17 @@ const paneOf = (name, c, box) => { // which pane a glass triangle (centre c, mod
  *  pieces that have just come off: [{object: Mesh placed in the model frame, own: its geometry is its own, part}] */
 export function createVehicleDamage(v, kind) {
   let rev = 0, state = null; // state: what to put back
-  const root = v.object, seats = new Set(Object.values(v.seats || {})); // (who sits there is no part of it)
+  const named = v.spec?.tier === "recipe", root = v.object, seats = new Set(Object.values(v.seats || {})); // (who sits there is no part of it)
   const walk = (o, f) => { if (seats.has(o)) return; f(o); for (const c of [...o.children]) walk(c, f); };
   function restore() {
+    live.delete(api); // (first, state or not: one whose set() threw stayed in the list for good, and whoever made room there went round for ever, the game stood still)
     if (!state) return;
     for (const [m, g, mat] of state.meshes) { m.userData.was = null; m.geometry.dispose(); m.geometry = g; m.material = wear(mat); }
     for (const [o, p, vis] of state.nodes) { o.position.copy(p); o.visible = vis; }
     for (const m of state.extra) { m.removeFromParent(); m.geometry.dispose(); }
     for (const f of state.undo) f();
     v.setLights?.broken?.(null);
-    state = null; live.delete(api);
+    state = null;
   }
   function box() {
     const b = new Box3(), inv = M.copy(root.matrixWorld).invert().clone(), t = new Box3();
@@ -182,14 +186,15 @@ export function createVehicleDamage(v, kind) {
     state = { meshes: [], nodes: [], extra: [], undo: [], wheels: [], twist: 0, lost: { ...(d?.lost || {}) } };
     if (apron && B.nose > -9) { const h = d.hits.find((q) => q.side === "F") || { w: 0 }; hits.push({ x: h.w * B.skin * 0.5, y: B.min.y + (B.max.y - B.min.y) * 0.56, z: B.nose, nx: (h.w > 0 ? -1 : 1) * 0.25, nz: -0.97, D: [0, 0.035, 0.08, 0.13][apron], R: 0.2 + apron * 0.05, ry: 0.24 + apron * 0.03, L: 0.3, scuff: [0, 0.65, 0.85, 1][apron] }); }
     if (d?.parts?.fender_f === 3 && B.axle) state.lost.fenderF = true;
-    const parts = d?.parts || {}, pieces = [], hung = []; hood = null;
+    const parts = d?.parts || {}, pieces = [], hung = [], limp = []; hood = null;
+    const off = (n, k) => { state.lost[k] = true; if (!had[k]) { const q = whole(n, inv, k); if (q) pieces.push(q); } state.nodes.push([n, n.position.clone(), n.visible]); n.visible = false; };
+    if (named) for (const [k, s] of [...Object.entries(parts), ["mirror_l", d?.lost?.mirrorL ? 3 : 0], ["mirror_r", d?.lost?.mirrorR ? 3 : 0]]) {
+      const n = s > 1 && !v.doors?.has?.(k) && !state.lost[k] && !/^(wheel|fork|handlebar|block)/.test(k) ? partNode(root, k) : null; if (n) s === 3 ? off(n, k) : limp.push(n);
+    }
     for (const e of v.doors?.values?.() || []) { // a door, the boot (a bonnet of its own): loose it hangs ajar, off it lies on the road
       const s = parts[e.key] || 0;
-      if (s === 3) {
-        state.lost[e.key] = true;
-        if (!had[e.key]) { const q = whole(e.node, inv, e.key); if (q) pieces.push(q); }
-        state.nodes.push([e.node, e.node.position.clone(), e.node.visible]); e.node.visible = false;
-      } else if (s === 2) { e.ajar = e.key === "bonnet" && d.open ? 1 : e.key === "trunk" ? 0.4 : 0.16; hung.push(e); state.undo.push(() => { e.ajar = 0; swing?.(e); }); }
+      if (s === 3) off(e.node, e.key);
+      else if (s === 2) { e.ajar = e.key === "bonnet" && d.open ? 1 : e.key === "trunk" ? 0.4 : 0.16; hung.push(e); state.undo.push(() => { e.ajar = 0; swing?.(e); }); }
     }
     if (parts.bonnet >= 2 && !v.doors?.has?.("bonnet") && B.skin > 0.55) hood = hinge(B);
     const wheelNodes = new Set((v.wheels || []).map((w) => w.node)), lampAt = v.setLights?.lampAt || {};
@@ -213,12 +218,17 @@ export function createVehicleDamage(v, kind) {
         } else jobs.push(() => shift(n));
         return;
       }
-      if (!n.isMesh || !n.geometry?.attributes.position || underWheel(n) || inOwn(n, root)) return; // (an empty part has no skin to bend)
+      if (!n.isMesh || !n.geometry?.attributes.position || underWheel(n) || n.name === "_veh_lit" || inOwn(n, root)) return; // (an empty part has no skin to bend)
       jobs.push(() => mesh(n, inv, B, hits, d, dark, dead, had, pieces));
     });
     for (const j of jobs) j();
     for (const [n, p, q] of rest) { n.position.copy(p); n.quaternion.copy(q); }
     for (const e of hung) swing?.(e);
+    for (const n of limp) { // (it hangs by what still holds it: its far end sinks round its foot)
+      const q = n.quaternion.clone(), b = new Box3(); for (const m of skins(n)) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); b.union(new Box3().copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); }
+      const r = b.getSize(V).length() / 2, c = n.worldToLocal(b.getCenter(P)); state.nodes.push([n, n.position.clone(), n.visible]); state.undo.push(() => n.quaternion.copy(q));
+      n.rotateX(Math.sign(c.z || 1) * Math.min(0.6, 0.05 / Math.max(r, 0.05))); n.position.y -= 0.012;
+    }
     for (const [n, r] of wheelQ) n.rotation.copy(r);
     if (hood?.idx.length) bonnet(hood, B, d, had, pieces);
     for (const w of v.wheels || []) { const k = /_wheel_(\w+)$/.exec(w.node.name)?.[1], flat = d?.flat?.[k] ? 1 : 0, bent = [0, 0.6, 0.85, 1][parts[`wheel_${k}`] || 0]; if (flat || bent) wheel(w, flat, bent); }
@@ -226,7 +236,7 @@ export function createVehicleDamage(v, kind) {
       const n = v.steer, x = n.rotation.x; n.rotation.x = x + [0, 0.16, 0.3, 0.4][parts.fork]; state.twist = -(d.forkTo || 1) * 0.09 * parts.fork; state.undo.push(() => { n.rotation.x = x; });
     }
     turn();
-    v.setLights?.broken?.(dead ? { fL: true, fR: true, rL: true, rR: true } : d?.lamps || null);
+    v.setLights?.broken?.(dead || d?.lamps || null);
     root.updateMatrixWorld(true);
     if (d) d.off = { ...state.lost };
     return pieces;
@@ -282,13 +292,13 @@ export function createVehicleDamage(v, kind) {
 
   function mesh(n, inv, B, hits, d, dark, dead, had, pieces) {
     const g = n.geometry, pos = g.attributes.position, nor = g.attributes.normal, N = pos.count, toModel = new Matrix4().multiplyMatrices(inv, n.matrixWorld), back = toModel.clone().invert();
-    const glass = /_glass$/i.test(n.name) || n.userData.part === "glass", textured = !!n.material.map || !!n.userData._embeddedPbr;
+    const glass = /_glass$/i.test(n.name) || n.userData.part === "glass", textured = !!n.material.map || !!n.userData._embeddedPbr, lamp = n.userData.lens ? n.userData.part.replace(/_glass$/, "") : "";
     // (nothing of this part is near a blow, a dead lamp or a thing that came off: it stays the shared one)
     if (!g.boundingBox) g.computeBoundingBox(); const bb = new Box3().copy(g.boundingBox).applyMatrix4(toModel), near = (x, z, r) => bb.distanceToPoint(V.set(x, clamp(0.6, bb.min.y, bb.max.y), z)) < r;
-    if (!dead && !glass && !hits.some((h) => near(h.x, h.z, h.R * 1.2 + 0.3)) && !dark.some((l) => near(l[0], l[2], 0.25)) && !(textured && Object.keys(state.lost).length)) return;
+    if (!dead && !glass && !hits.some((h) => near(h.x, h.z, h.R * 1.2 + 0.3)) && !dark.some((l) => near(l[0], l[2], 0.25)) && !Object.keys(state.lost).length) return;
     // (a door's lining, a few big faces: it cannot follow a dent, so it goes in as a whole, or it would show through the skin)
     const stiff = N < 80 && !glass ? hits.filter((h) => { n.getWorldPosition(P).applyMatrix4(inv); return Math.abs(h.nx) > 0.5 && P.x * h.x > 0 && Math.abs(P.z - h.z) < h.R + 1.2; }) : null;
-    const at = new Float32Array(N * 3), np = new Float32Array(N * 3), nn = nor ? new Float32Array(N * 3) : null, dent = textured && !glass ? new Float32Array(N * 4) : null;
+    const at = new Float32Array(N * 3), np = new Float32Array(N * 3), nn = nor ? new Float32Array(N * 3) : null, dent = (textured || named) && !glass ? new Float32Array(N * 4) : null;
     const col = !glass ? new Uint8Array(N * 3) : null, c0 = g.attributes.color, old = !!c0 && !textured, nm = new Vector3(), n2 = new Vector3();
     let any = dead; const tall = B.max.y - B.min.y, sag = B.skin > 0.55 && [["bumper_f", 1, "F"], ["bumper_r", -1, "B"]].filter(([k]) => d?.parts?.[k] === 2).map(([, z, s]) => [(d.hits.find((q) => q.side === s)?.w || 0) < 0 ? -1 : 1, z]);
     const soot = dead ? 0.09 : 1;
@@ -314,14 +324,15 @@ export function createVehicleDamage(v, kind) {
     // what is taken off: triangles by place
     const ix = g.index, T = (ix ? ix.count : N) / 3, tri = (t, k) => (ix ? ix.getX(t * 3 + k) : t * 3 + k), keep = [], part = {}, crack = {};
     const lost = state.lost, hx = B.skin, H = B.max.y - B.min.y, bike = hx < 0.55, sx = (i) => at[i * 3], sy = (i) => at[i * 3 + 1] - B.min.y, sz = (i) => at[i * 3 + 2];
-    const ax = bike && /_steer/.test(n.name) && B.axle, guard = (i) => { const y = at[i * 3 + 1] - ax.y, q = Math.hypot(y, sz(i) - ax.z); return q > ax.r * 0.97 && q < ax.r * 1.4 && y > -ax.r * 0.45 && Math.abs(sx(i)) < 0.2; };
+    const ax = bike && !named && /_steer/.test(n.name) && B.axle, guard = (i) => { const y = at[i * 3 + 1] - ax.y, q = Math.hypot(y, sz(i) - ax.z); return q > ax.r * 0.97 && q < ax.r * 1.4 && y > -ax.r * 0.45 && Math.abs(sx(i)) < 0.2; };
     if (ax && d?.parts?.fender_f === 2) for (let i = 0; i < N; i++) if (guard(i)) { // (loose: slid forward round the wheel)
       const c = Math.cos(0.3), s = Math.sin(0.3); V.fromArray(np, i * 3).applyMatrix4(toModel); const y = V.y - ax.y, z = V.z - ax.z; V.y = ax.y + y * c - z * s; V.z = ax.z + y * s + z * c; V.x += 0.02; V.applyMatrix4(back).toArray(np, i * 3); any = true;
     }
+    let bar = Infinity; if (bike && /_steer/.test(n.name) && (lost.mirrorL || lost.mirrorR)) { let top = 0; for (let i = 0; i < N; i++) top = Math.max(top, at[i * 3 + 1]); bar = barTop(top, root.userData.anchors?.grip_l?.[1]) - B.min.y; } // (from the road up: the box round it is up to 11 cm too large below and above)
     const cls = (i) => {
-      if (glass) return null;
+      if (glass || named) return null;
       const x = sx(i), y = sy(i), z = sz(i), side = x > 0 ? "mirrorL" : "mirrorR";
-      if (lost[side] && (bike ? /_steer/.test(n.name) && y > H * 0.8 && Math.abs(x) > 0.13 : y > H * 0.5 && y < H * 0.85 && z > B.max.z * 0.1 && Math.abs(x) > hx + 0.015)) return side;
+      if (lost[side] && (bike ? y > bar && Math.abs(x) > 0.13 : y > H * 0.5 && y < H * 0.85 && z > B.max.z * (B.max.z > 2.9 ? 0.6 : 0.1) /* (a lorry's are on its cab, not on what it carries) */ && Math.abs(x) > hx + 0.015)) return side;
       return null;
     };
     const bon = [], lies = (a, b, c) => { // (a face of the bonnet: between the wings, behind the grille, looking up)
@@ -332,7 +343,7 @@ export function createVehicleDamage(v, kind) {
       const a = tri(t, 0), b = tri(t, 1), c = tri(t, 2);
       if (glass) {
         V.set((sx(a) + sx(b) + sx(c)) / 3, B.min.y + (sy(a) + sy(b) + sy(c)) / 3, (sz(a) + sz(b) + sz(c)) / 3);
-        const p = paneOf(n.name, V, B), lv = dead ? 2 : p === "lampL" ? (d?.lamps.fL ? 2 : 0) : p === "lampR" ? (d?.lamps.fR ? 2 : 0) : d?.glass[p] || 0;
+        const p = lamp || paneOf(n.name, V, B), dim = (k) => (d?.lamps[k] || d?.lamps.headlamp ? 2 : 0), lv = dead ? 2 : lamp ? Math.min(2, d?.parts?.[lamp] || 0) : p === "lampL" ? dim("lamp_fl") : p === "lampR" ? dim("lamp_fr") : d?.glass[p] || 0;
         if (lv === 2) { any = true; continue; }
         if (lv === 1) (crack[p] ||= []).push(a, b, c);
         keep.push(a, b, c); continue;
@@ -359,15 +370,15 @@ export function createVehicleDamage(v, kind) {
     state.meshes.push([n, g, n.material]);
     n.userData.was = [g, n.material]; n.geometry = out; if (dent) n.material = wear(scuffMat(n.material));
     if (bon.length > (hood?.idx.length || 0)) Object.assign(hood, { idx: bon, g: out, m: toModel, mat: n.material });
-    for (const [k, idx] of Object.entries(crack)) webOn(n, np, nn, at, idx, k, hits);
+    for (const [k, idx] of Object.entries(crack)) webOn(n, np, nn, at, idx, k, hits, lamp ? 0.16 : 0);
     for (const [k, idx] of Object.entries(part)) if (!had[k] && idx.length > 30) pieces.push(piece(out, idx, toModel, n.material, k.slice(0, -1), k));
   }
   /** The web of cracks over one pane, centred where the blow came closest. */
-  function webOn(n, np, nn, at, idx, pane, hits) {
-    const g = new BufferGeometry(), p = [], q = [], uv = [], flat = pane === "F" || pane === "B";
+  function webOn(n, np, nn, at, idx, pane, hits, wide) { // (wide: m across, a lamp's glass; 0: a window)
+    const g = new BufferGeometry(), p = [], q = [], uv = [], flat = wide || pane === "F" || pane === "B";
     let cx = 0, cy = 0, best = 1e9; const h = hits.reduce((a, b) => (b.scuff > (a?.scuff ?? 0) ? b : a), null) || { x: 0, z: 0 };
     for (const i of idx) { const e = (at[i * 3] - h.x) ** 2 + (at[i * 3 + 2] - h.z) ** 2 - at[i * 3 + 1] * 0.4; if (e < best) { best = e; cx = flat ? at[i * 3] * 0.75 : at[i * 3 + 2]; cy = at[i * 3 + 1]; } }
-    for (const i of idx) { p.push(np[i * 3], np[i * 3 + 1], np[i * 3 + 2]); if (nn) q.push(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]); uv.push(((flat ? at[i * 3] : at[i * 3 + 2]) - cx) / 1.5 + 0.5, (at[i * 3 + 1] - cy) / 1.1 + 0.5); }
+    for (const i of idx) { p.push(np[i * 3], np[i * 3 + 1], np[i * 3 + 2]); if (nn) q.push(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2]); uv.push(((flat ? at[i * 3] : at[i * 3 + 2]) - cx) / (wide || 1.5) + 0.5, (at[i * 3 + 1] - cy) / (wide || 1.1) + 0.5); }
     g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); if (nn) g.setAttribute("normal", new BufferAttribute(new Float32Array(q), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
     const m = new Mesh(g, wear(crackMaterial())); m.name = "_crack"; m.renderOrder = (n.renderOrder || 0) + 1; n.add(m); state.extra.push(m);
   }
@@ -387,15 +398,18 @@ function centred(g, material, part, key = part) {
   const object = new Mesh(g, material); object.position.set(...at);
   return { object, own: true, part, key };
 }
-/** A door or the boot as it is, all its meshes in one piece about the middle of the biggest. */
+/** The meshes a part is made of (not its light). */
+const skins = (node) => { const all = []; node.traverse((n) => { if (n.isMesh && n.visible && n.name !== "_veh_lit" && n.geometry?.attributes.position?.array) all.push(n); }); return all; };
+/** A door, the boot, a lamp as it is, all its meshes in one piece about the middle of the biggest. */
 function whole(node, inv, key) {
-  const all = []; node.traverse((n) => { if (n.isMesh && n.visible && n.geometry?.attributes.position?.array) all.push(n); }); if (!all.length) return null;
+  const all = skins(node); if (!all.length) return null;
   all.sort((a, b) => b.geometry.attributes.position.count - a.geometry.attributes.position.count);
   const [top] = all, g = top.geometry.clone(), o = new Mesh(g, top.material), at = top.matrixWorld.clone().invert(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new Vector3()); g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere();
   for (const n of all.slice(1)) { const k = new Mesh(n.geometry, n.material); M.multiplyMatrices(at, n.matrixWorld).decompose(k.position, k.quaternion, k.scale); k.position.sub(c); o.add(k); }
   M.multiplyMatrices(inv, top.matrixWorld).decompose(o.position, o.quaternion, o.scale); o.position.add(c.multiply(o.scale).applyQuaternion(o.quaternion));
-  return { object: o, own: true, part: key === "bonnet" || key === "trunk" ? "bonnet" : "door", key };
+  return { object: o, own: true, part: key === "bonnet" || key === "trunk" ? "bonnet" : partOf(key), key };
 }
+const partOf = (key) => (/^(mirror|fender|muffler|rail|signal|horn)|lamp/.exec(key)?.[0] || "door");
 /** A plate's backing with its face on it. */
 function platePiece(wrap, inv) {
   const [face, back] = wrap.children; if (!back) return null;

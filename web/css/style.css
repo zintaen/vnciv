@@ -427,6 +427,7 @@ body.lp-front #lens-area { z-index: 29; }
 #lens-area > #dock-row { display: flex; flex-direction: row-reverse; flex-wrap: wrap-reverse; align-items: flex-end; gap: 8px; width: 100%; pointer-events: none; }
 #dock-row > * { pointer-events: auto; }
 #dock-row > .lens-dock { flex: 0 1 auto; }
+.btn-bug { padding: 6px 8px; border-color: rgba(255,90,77,.55); }
 /* On short screens the legend gives way (scrolls) before anything runs up over the top bar. */
 #legend { min-height: 0; overflow-y: auto; flex-shrink: 1; }
 

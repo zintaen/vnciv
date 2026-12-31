@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createChecks, FINE, offenceOf, SHARE } from "./offence.js";
 
 const N = 40000, day = Array.from({ length: N }, (_, i) => offenceOf(i, 7, 14, true)), n = (k) => day.filter((x) => x === k).length;
-assert.ok(Math.abs((n("weave") + n("speed")) / N - SHARE) < 0.005 && n("weave") > 100 && n("speed") > 100 && !n("race"));
+assert.ok(Math.abs(day.filter(Boolean).length / N - SHARE) < 0.005 && ["weave", "speed", "early", "phone"].every((k) => n(k) > 400) && !n("race"));
 assert.ok(Array.from({ length: N }, (_, i) => offenceOf(i, 7, 0.5, true)).includes("race") && !Array.from({ length: N }, (_, i) => offenceOf(i, 7, 0.5, false)).some((x) => x === "race" || x === "weave"));
 
 // one street, one check: it stops who is waved over, for FINE s, then lets it go

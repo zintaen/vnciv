@@ -2,10 +2,13 @@
 import assert from "node:assert/strict";
 import { BoxGeometry, BufferAttribute, Mesh, MeshBasicMaterial } from "../../../vendor/three/three.module.js";
 import { mergeGeometries } from "../../../vendor/three/addons/utils/BufferGeometryUtils.js";
-import { pieces, throwThing, THINGS } from "./knock.js";
+import { readFileSync } from "node:fs";
+import { pieces, setClay, shatters, throwThing, THINGS } from "./knock.js";
 import { FRONT_BODY } from "./place.js";
 
 const box = (w, h, d, x, y, z, tint = 0) => { const g = new BoxGeometry(w, h, d).translate(x, y, z); g.clearGroups(); g.setAttribute("tint", new BufferAttribute(new Float32Array(24).fill(tint), 1)); return g; };
+assert.equal(shatters("pot_plant", 20), false, "nothing known of clay: it falls over"); setClay(JSON.parse(readFileSync(new URL("../../../../data/game/physics.json", import.meta.url))));
+for (const k in THINGS) if (THINGS[k].clay) assert.ok(!shatters(k, 3) && shatters(k, 4.5), k); else assert.ok(!shatters(k, 50), k);
 const tris = (g) => g.index.count / 3;
 for (const k in THINGS) assert.ok(THINGS[k].post || FRONT_BODY[k], `${k} has a body on the ground`);
 { // a table and two stools apart from it: three pieces, every triangle in one of them

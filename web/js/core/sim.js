@@ -20,7 +20,7 @@ export const DENSITY = 6, SPARSE = 2, PER_VEHICLE = 100, MAX_AGENTS = 1800; // v
 
 /** To a lane-km: so many of the usual mix at most, at any hour; at the height of the rush, where many live (CROWD × their vehicles by PER_VEHICLE), up to FULL, those above
  *  the usual ones motorbikes; RUSH_MAX in all (what a step costs). Ours, measured on TP.HCM and Hà Nội at 17:15: at 9 they drive 18 to 19 km/h and 2 to 4 % stand over 45 s. */
-export const USUAL = 3.8, FULL = 9, CROWD = 1.5, RUSH_MAX = 3100;
+export const USUAL = 3.8, FULL = 9, CROWD = 1.5, RUSH_MAX = 3100; const CALM = 0.35; // (of the way from the usual number to the peak's: up to there it is no rush hour; noon is at 0.3)
 const laneKm = (g) => { let lk = 0; for (const e of g.edges) lk += (e.len / 1000) * ((e.lanesF ?? e.lanes) + (e.lanesB ?? e.lanes)); return lk; };
 
 /** The population size for a graph: by its people and its lane-km (both directions); DENSITY where nobody was counted. */
@@ -44,16 +44,16 @@ export function demandAt(hour, weekend = false, n = BIG) {
 export const numberAt = (n, hour, weekend = false) => Math.max(1, Math.round(Math.min(n, MAX_AGENTS / PEAK) * demandAt(hour, weekend, n)));
 
 /**
- * createWorldSim(graph, {scene, year, tourist, max, seed}) → {
+ * createWorldSim(graph, {scene, year, tourist, region, max, seed}) → {
  *   advance(t, budgetMs = Infinity, obstacles = [], view = null) → true when caught up with t (Unix s; false: call again: it steps in
  *     slices); view {x, y, r, hour}: who looks sees no farther than r (none given: anywhere may be in sight), and what time their world has (none: the real one's in Vietnam),
  *   agents (after advance): [{id, kind, group, x, y, h, alpha, e, dir, lane, len, w (m: the kind's catalog size)}] interpolated at t,
  *   max (the usual number, settable; byHour: by the hour of day more or fewer, numberAt), steps (sim steps run), sim (core/traffic.js, once started), wall (the views' time of its last step), next (its own clock's next one), left (s from the t asked to its last step) }.
  * seam: {inside, pass, share() → the part of its streets that are its own} where other traffic goes on (core/simworker.js).
  * @param {any} g
- * @param {{scene?: string, year?: number | null, tourist?: boolean, max?: number, urgent?: number | null, seed?: number, byHour?: boolean, id0?: number, seam?: any}} [opts]
+ * @param {{scene?: string, year?: number | null, tourist?: boolean, region?: string | null, max?: number, urgent?: number | null, seed?: number, byHour?: boolean, id0?: number, seam?: any}} [opts]
  */
-export function createWorldSim(g, { scene, year = null, tourist = false, max = populationOf(g), urgent = null, seed = 0, byHour = true, id0 = 1, seam = null } = {}) {
+export function createWorldSim(g, { scene, year = null, tourist = false, region = null, max = populationOf(g), urgent = null, seed = 0, byHour = true, id0 = 1, seam = null } = {}) {
   let sim = null, T = 0, off = 0, steps = 0, left = 0, ahead = false; // (T: its own clock at the last step; off: the views' time less it)
   const out = [], pool = [], F = { x: 0, y: 0 };
   const lk = laneKm(g), most = Math.max(10, lk * USUAL), top = Math.min(RUSH_MAX, lk * Math.max(USUAL, Math.min(FULL, (CROWD * (g.people || 0)) / PER_VEHICLE / lk)));
@@ -63,7 +63,8 @@ export function createWorldSim(g, { scene, year = null, tourist = false, max = p
     const hour = view?.hour ?? vnHour(t), weekend = (Math.floor((t / 3600 + 7) / 24) + 4) % 7 % 6 === 0, n = Math.min(most, numberAt(max, hour, weekend)); // (day 0 was a Thursday; 0 Sunday, 6 Saturday)
     return [n * part(), (n + Math.max(0, demandAt(hour, weekend, max) - 1) / (PEAK - 1) * Math.max(0, top - n)) * part()];
   };
-  const fill = (t, view) => { const [n, all] = wanted(t, view); sim.max = Math.round(all); sim.more = 1 - n / all; };
+  const full = Math.max(0, Math.min(1, (top / lk - USUAL) / (FULL - USUAL))); // (how much of a rush hour the place has at all: by its people)
+  const fill = (t, view) => { const [n, all] = wanted(t, view); sim.max = Math.round(all); sim.more = 1 - n / all; const b = Math.max(0, all - n) / Math.max(1, (top - n) * part()); sim.rush = full * Math.max(0, (b - CALM) / (1 - CALM)); }; // (by day, between the rushes, the street is as full as the city: no crowd round the player at noon)
   function step(obstacles, view) {
     fill(T + off, view);
     for (const a of sim.agents) if (!(a.upTo >= T + DT)) { a.px = a.x; a.py = a.y; a.ph = a.h; } // (where each was a step ago: interpolation)
@@ -89,7 +90,7 @@ export function createWorldSim(g, { scene, year = null, tourist = false, max = p
     const t0 = performance.now();
     if (!sim) {
       T = Math.floor(t / DT) * DT;
-      sim = createTraffic(g, { seed: hashStr(`${scene}:${seed}`), max: 0, radius: Infinity, year, tourist, maxDt: DT, urgent, id0, seam });
+      sim = createTraffic(g, { seed: hashStr(`${scene}:${seed}`), max: 0, radius: Infinity, year, tourist, region, maxDt: DT, urgent, id0, seam });
       fill(T, view); sim.populate(F, T, view?.hour);
       for (const a of sim.agents) { a.alpha = 1; a.state = "live"; }
     }

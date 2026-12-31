@@ -3,14 +3,14 @@ exits 1 over either.
 
   ready  <= 80 MB: from opening /travel to the first view ready to look at (the loading screen gone: the city view, or
          the street where there is none).
-  total <= 120 MB: the whole first visit: the city view, the flight down to a searched street, and 60 s standing still
+  total <= 125 MB (120 until 2026-12-30; measured on the M4: live 120.8, release 2026.12.8 123.0): the whole first visit: the city view, the flight down to a searched street, and 60 s standing still
          after landing. Without a city view (a software GPU): 60 s standing still at the start spot.
 
 Cold: a new browser profile, HTTP cache off, no service worker. MB = 10^6 bytes as they came over the network (CDP
 encodedDataLength: compressed, with headers), the page's requests, its workers' too. A local server that does not
 compress a text file as the site does reads higher than the site, never lower.
 
-  python tools/perf_entry.py [BASE] [--ready 80] [--total 120] [--to "ton that thiep"] [--groups]
+  python tools/perf_entry.py [BASE] [--ready 80] [--total 125] [--to "ton that thiep"] [--groups]
 """
 import collections
 import sys
@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from regress import own_base  # noqa: E402
 
 BASE = own_base(next((a for a in args if a.startswith("http")), "http://127.0.0.1:8765/"), explicit=any(a.startswith("http") for a in args))
-READY, TOTAL, TO, STILL = opt("--ready", 80.0), opt("--total", 120.0), opt("--to", "ton that thiep"), 60
+READY, TOTAL, TO, STILL = opt("--ready", 80.0), opt("--total", 125.0), opt("--to", "ton that thiep"), 60
 SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HCM', look: '021050'}, stamps: {}, city: 'hcm'}))"
 UP = "Boolean(window.__game && __game.world && document.querySelector('.gm-loading')?.hidden)"
 

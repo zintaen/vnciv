@@ -160,6 +160,10 @@ assert.ok(spots.some((q) => q.codes.length === 2 && q.codes[0][1] === "50"), "tw
 
   const roads = [[1, -60, 0, 0, 0], [1, 0, 0, 60, 0], [2, 0, -60, 0, 60]];
   const { useMarks } = await import("../../core/markings.js"); useMarks(JSON.parse(readFileSync(new URL("../../../data/signs/markings.json", import.meta.url), "utf8")));
+  { const { roundLine } = await import("./geom.js"), bent = [1, 0, 0, 20, 0, 40, 6, 58, 16], q = roundLine(bent), P = []; for (let k = 1; k < q.length; k += 2) P.push([q[k], q[k + 1]]); // a road mapped in pieces with corners: its painted lines have none
+    const turn = (a, b, c) => Math.abs(Math.atan2(Math.sin(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])), Math.cos(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])))) * 57.3;
+    assert.ok(P.slice(2).every((c, k) => turn(P[k], P[k + 1], c) < 5), "no corner over 5 degrees"); for (const [x, y] of [[20, 0], [40, 6]]) assert.ok(Math.min(...P.slice(1).map((b, k) => { const a = P[k], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); })) <= 0.251, "at most 0.25 m off the corner: clear of the kerb");
+    assert.deepEqual([P[0], P.at(-1)], [[0, 0], [58, 16]]); assert.deepEqual(roundLine([1, 0, 0, 50, 0]), [1, 0, 0, 50, 0]); }
   const mk = markings(roads, (r) => lanesOn(null, r[0], 16));
   { const z = { x: 50, y: 0, ux: 1, uy: 0, w: 16, stops: [1] }, at = markings([[1, -100, 0, 0, 0], [1, 0, 0, 100, 0], [2, 0, 0, 0, 90]], (r) => lanesOn(null, r[0], 16), () => 0, null, [z]).position; // (no line through a crossing, past its stop line or out in the junction)
     let n = 0; for (let i = 0; i < at.length; i += 3) if (Math.abs(at[i + 2]) < 7) { assert.ok(at[i] <= 46.6 || at[i] >= 51.8, `a line on the crossing at ${at[i]}`); if (at[i] > 0 && at[i] < 46.6) n++; } assert.ok(n > 8); }

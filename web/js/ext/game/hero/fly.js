@@ -12,7 +12,7 @@ const ROLL = 0.26; // rad (15 degrees): the most the view rolls
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A body taking off at (x, y), alt m; yaw: its heading (0 north, clockwise). */
-export const flyer = (x, y, alt, yaw = 0, vx = 0, vy = 0, vz = 0) => ({ x, y, alt, vx, vy, vz, yaw, lean: 0, bank: 0, roll: 0, t: 0, landing: false, dive: 0, fell: 0, slam: 0 });
+export const flyer = (x, y, alt, yaw = 0, vx = 0, vy = 0, vz = 0) => ({ x, y, alt, vx, vy, vz, yaw, lean: 0, bank: 0, sway: 0, fast: 0, brake: 0, roll: 0, t: 0, landing: false, dive: 0, fell: 0, slam: 0 });
 
 /** One frame. env {surface(x, y), top(x, y, r, z) (the roof over the ground there; in a broken wall's room, for feet z over the ground, its floor), solidAt(x, y, r, z), wall(x, y, r)}; inp {f, r, up (each
  *  -1..1), boost, yaw, look (the view's elevation, rad, + up), glide, fast (m/s)}. Mutates b (slam: m/s it ran into a wall with,
@@ -48,8 +48,9 @@ export function step(b, env, inp, dt) {
   }
   // how it lies in the air: along its way when fast, upright when it hovers, into the turn
   const hv = Math.hypot(b.vx, b.vy), v = Math.hypot(hv, b.vz), to = hv > 1.5 ? Math.atan2(b.vx, b.vy) : yaw, d = wrap(to - b.yaw), turn = d * (1 - Math.exp(-dt / 0.22)); b.yaw = wrap(b.yaw + turn);
-  const s = clamp(v / glide, 0, 1), flat = s * s * (3 - 2 * s) * (boost ? 1 : hv / (v || 1)), lean = b.landing ? 0 : flat * (Math.PI / 2 - Math.max(boost ? -1.2 : -0.3, Math.atan2(b.vz, hv || 1e-6))) * 0.92;
-  b.lean += (lean - b.lean) * (1 - Math.exp(-dt / 0.25)); b.bank += (clamp((turn / dt) * v * 0.045, -0.9, 0.9) - b.bank) * (1 - Math.exp(-dt / 0.2));
+  b.fast += ((boost && !b.landing ? 1 : 0) - b.fast) * (1 - Math.exp(-dt / 0.3)); b.brake += ((!go && !b.landing ? clamp((v - 1.5) / 7, 0, 1) : 0) - b.brake) * (1 - Math.exp(-dt / 0.22)); // (how much he lies in the boost; how hard he checks himself: he sits back in the air, no longer flat)
+  const s = clamp(v / glide, 0, 1), flat = s * s * (3 - 2 * s) * (boost ? 1 : hv / (v || 1)), lean = b.landing ? 0 : -0.24 * b.brake + (1 - b.brake) * flat * (Math.PI / 2 - Math.max(boost ? -1.2 : -0.3, Math.atan2(b.vz, hv || 1e-6))) * (0.68 + 0.2 * b.fast);
+  b.lean += (lean - b.lean) * (1 - Math.exp(-dt / 0.25)); b.bank += (clamp((turn / dt) * v * 0.045, -0.9, 0.9) - b.bank) * (1 - Math.exp(-dt / 0.2)); b.sway += (b.bank - b.sway) * (1 - Math.exp(-dt / 0.35));
   b.roll = clamp(b.bank * 0.35, -ROLL, ROLL); return null;
 }
 /** The slight bob of who hovers (m, for the picture only). */

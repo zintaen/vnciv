@@ -5,6 +5,7 @@ shophouses round a tower.
     uv run --group h3 python -m pipeline.build.game_heights hcm [hn …]    fetch: the scene's square cut out of Google's tiles
         → data/raw/big/game_google_heights/<scene>.tif (uint16 decimetres, 0 = no building there; UTM, 0.5 m)
     uv run --group h3 python -m pipeline.build.game_heights --area VN56 … fetch: under a province's street squares, at 1 m, whole files
+    uv run --group h3 python -m pipeline.build.game_heights --table       the list of the files the country needs (pipeline/google_heights.json)
     uv run --group h3 python -m pipeline.build.game_heights --rows hcm    set them in web/data/game/<scene>.json as it is
         (game_city.py does the same in a full build)
 """
@@ -13,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import shutil
 import sys
 import urllib.request
 
@@ -82,29 +84,89 @@ def s2_token(lon, lat, level=7):
 
 
 def _area_file(job):
-    """One of Google's files at 1 m (its own overview; the heights are 4 m sharp) where a square lies under it → DIR/area/<file>.tif."""
-    n, lo, la = job
-    os.environ["GDAL_DISABLE_READDIR_ON_OPEN"] = "EMPTY_DIR"
+    """One of Google's files at 1 m (its own overview; the heights are 4 m sharp) → DIR/area/<file>.tif, and (file, None or what went wrong)."""
+    f, folder = job
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="8", GDAL_HTTP_RETRY_DELAY="2", GDAL_HTTP_TIMEOUT="120")
     import rasterio
     from rasterio.enums import Resampling
-    from rasterio.warp import transform
-    out = DIR / "area" / n.rsplit("/", 1)[1]
+    out = DIR / "area" / f
     if out.exists():
-        return
-    with rasterio.open(f"/vsicurl/https://storage.googleapis.com/open-buildings-temporal-data/{n}") as r:
-        x, y = (np.array(v) for v in transform("EPSG:4326", r.crs, lo, la))
-        b = r.bounds
-        if not ((x > b.left - 600) & (x < b.right + 600) & (y > b.bottom - 600) & (y < b.top + 600)).any():
-            return
-        shape = (r.height // 2, r.width // 2)
-        h, p = (r.read(k, out_shape=shape, resampling=Resampling.nearest) for k in (2, 3))
-        v = np.where(p > PRESENT, np.clip(h, 0, 200) * 10, 0).astype("uint16")
-        tmp = out.with_suffix(".part")
-        with rasterio.open(tmp, "w", driver="GTiff", width=shape[1], height=shape[0], count=1, dtype="uint16", crs=r.crs,
-                           transform=r.transform * r.transform.scale(2, 2), compress="deflate", predictor=2, tiled=True) as o:
-            o.write(v, 1)
+        return f, None
+    if shutil.disk_usage(DIR).free < SPARE:
+        return f, "the disk is nearly full"
+    tmp = out.with_suffix(".part")
+    try:
+        with rasterio.open(f"/vsicurl/https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/{folder}_{YEAR}/{f}") as r:
+            shape = (r.height // 2, r.width // 2)
+            h, p = (r.read(k, out_shape=shape, resampling=Resampling.nearest) for k in (2, 3))
+            v = np.where(p > PRESENT, np.clip(h, 0, 200) * 10, 0).astype("uint16")
+            with rasterio.open(tmp, "w", driver="GTiff", width=shape[1], height=shape[0], count=1, dtype="uint16", crs=r.crs,
+                               transform=r.transform * r.transform.scale(2, 2), compress="deflate", predictor=2, tiled=True) as o:
+                o.write(v, 1)
+        with rasterio.open(tmp) as t:  # (read back whole before it counts as there)
+            if not np.array_equal(t.read(1), v):
+                raise OSError("what was written reads back otherwise")
         tmp.rename(out)
-        print(f"    {out.name}: {out.stat().st_size / 1e6:.0f} MB", flush=True)
+    except Exception as e:  # (one file's trouble is not the others'; the next call asks for it again)
+        tmp.unlink(missing_ok=True)
+        return f, str(e)[:200]
+    return f, None
+
+
+FILES = ROOT / "pipeline" / "google_heights.json"  # {Google's file: [EPSG, left, bottom, right, top, folder]}: every one under a square of the builder's list or its ring
+SPARE = 30e9  # bytes of the disk that stay free
+MARGIN = 600  # m round a square's middle: the square and what it reads past its edge
+
+
+def table():
+    """FILES anew from Google's own list (minutes): needed when the builder gets squares elsewhere, or YEAR changes."""
+    from concurrent.futures import ThreadPoolExecutor
+    import rasterio
+    from .game_country import to_lonlat
+    from .game_streets import SIDE, ringed, squares
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="8")
+    want = ringed(set().union(*squares().values()))
+    t = np.array(sorted(want), float)
+    folders = sorted({s2_token(*p) for p in zip(*(v.tolist() for v in to_lonlat((t[:, 0] + .5) * SIDE, (t[:, 1] + .5) * SIDE)))})
+
+    def names(tok):  # (a folder has under 100 files: one page)
+        with urllib.request.urlopen(f"{BUCKET}prefix=v1/geotiffs/{tok}_{YEAR}/", timeout=60) as r:
+            return [(tok, i["name"]) for i in json.load(r).get("items", []) if i["name"].endswith(".tif")]
+
+    def frame(job):
+        with rasterio.open(f"/vsicurl/https://storage.googleapis.com/open-buildings-temporal-data/{job[1]}") as r:
+            return job[1].rsplit("/", 1)[1], [r.crs.to_epsg(), *(round(v) for v in r.bounds), job[0]]
+    with ThreadPoolExecutor(32) as ex:
+        T = dict(ex.map(frame, [j for js in ex.map(names, folders) for j in js]))
+    rows = ",\n".join(f'"{f}":{json.dumps(T[f], separators=(",", ":"))}' for f in files_under(want, T))
+    what = json.loads(FILES.read_text())["what"]
+    FILES.write_text(f'{{"what":{json.dumps(what)},"files":{{\n{rows}\n}}}}\n')
+
+
+def files_under(want, table=None):
+    """The files of FILES that lie under these street squares {(x, y)}, sorted: what a build of them reads."""
+    from rasterio.warp import transform
+    from .game_country import to_lonlat
+    from .game_streets import SIDE
+    table = json.loads(FILES.read_text())["files"] if table is None else table
+    if not want:
+        return []
+    t = np.array(sorted(want), float)
+    lo, la = to_lonlat((t[:, 0] + .5) * SIDE, (t[:, 1] + .5) * SIDE)
+    at = {e: [np.array(v) for v in transform("EPSG:4326", f"EPSG:{e}", lo.tolist(), la.tolist())] for e in {b[0] for b in table.values()}}
+    m = MARGIN
+    return sorted(f for f, (e, x0, y0, x1, y1, *_) in table.items()
+                  if ((at[e][0] > x0 - m) & (at[e][0] < x1 + m) & (at[e][1] > y0 - m) & (at[e][1] < y1 + m)).any())
+
+
+def need(want, table=None):
+    """Stops a build whose height files are not all there: without them the houses took the average of their 100 m cell and nothing said so."""
+    need = files_under(want, table)
+    gone = [f for f in need if not (DIR / "area" / f).is_file()]
+    if gone:
+        raise SystemExit(f"game_heights: {len(gone):,} of the {len(need):,} height files under these {len(want):,} squares are not in {DIR / 'area'} "
+                         f"({', '.join(gone[:3])}{' …' if len(gone) > 3 else ''}). Their houses would get the average of a 100 m cell. "
+                         "Fetch them: uv run --group h3 python -m pipeline.build.game_heights --area all (what is there stays)")
 
 
 def fetch_area(codes, workers=3):
@@ -115,21 +177,36 @@ def fetch_area(codes, workers=3):
 
 
 def fetch_squares(want, workers=3):
-    """Google's files under these street squares {(x, y)}."""
-    from concurrent.futures import ProcessPoolExecutor
-    from .game_country import to_lonlat
-    from .game_streets import SIDE
-    t = np.array(sorted(want), float)
-    lo, la = to_lonlat((t[:, 0] + .5) * SIDE, (t[:, 1] + .5) * SIDE)
+    """Google's files under these street squares {(x, y)}; what is there stays. Ends with an error where one could not be had."""
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+    table = json.loads(FILES.read_text())["files"]
     (DIR / "area").mkdir(parents=True, exist_ok=True)
-    jobs, toks = [], np.array([s2_token(a, b) for a, b in zip(lo.tolist(), la.tolist())])
-    for tok in sorted(set(toks.tolist())):
-        with urllib.request.urlopen(f"{BUCKET}prefix=v1/geotiffs/{tok}_{YEAR}/", timeout=60) as r:
-            names = [i["name"] for i in json.load(r).get("items", []) if i["name"].endswith(".tif")]
-        jobs += [(n, lo[toks == tok], la[toks == tok]) for n in names]
-    print(f"    {len(t):,} squares, {len(set(toks.tolist()))} cells, {len(jobs)} files to look at", flush=True)
+    jobs = [(f, table[f][5]) for f in files_under(want, table) if not (DIR / "area" / f).exists()]
+    print(f"    {len(want):,} squares, {len(jobs):,} files to fetch", flush=True)
+    bad = []
     with ProcessPoolExecutor(workers) as pool:
-        list(pool.map(_area_file, jobs))
+        for n, q in enumerate(as_completed([pool.submit(_area_file, j) for j in jobs]), 1):
+            f, why = q.result()
+            if why:
+                bad.append(f)
+                print(f"    {f}: {why}", flush=True)
+            if not n % 50:
+                print(f"    {n:,} of {len(jobs):,}", flush=True)
+    sums()
+    if bad:
+        raise SystemExit(f"game_heights: {len(bad):,} files could not be fetched; the same command goes on with them")
+
+
+def sums():
+    """DIR/area.sha256 (`shasum -a 256 -c` in DIR reads it): a line for each file that has none yet; one that is no longer what its line says stops it."""
+    import hashlib
+    p = DIR / "area.sha256"
+    had = dict(reversed(v.split("  ", 1)) for v in p.read_text().splitlines()) if p.exists() else {}
+    now = {f"area/{f.name}": hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted((DIR / "area").glob("*.tif"))}
+    if odd := [f for f, h in now.items() if had.get(f, h) != h]:
+        raise SystemExit(f"game_heights: {len(odd):,} files are not what they were when fetched ({', '.join(odd[:3])}): delete them and fetch again")
+    p.write_text("".join(f"{h}  {f}\n" for f, h in sorted((had | now).items()) if f in now))
+    print(f"    {len(now):,} files, {len(set(now) - set(had)):,} of them new in {p}", flush=True)
 
 
 BLUR = 8  # m
@@ -335,6 +412,8 @@ if __name__ == "__main__":
             d["sources"] = list(dict.fromkeys([*d["sources"], "game_google_heights"]))
             p.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")))
             print(f"    {s}: {n:,} heights from the raster")
+    elif args == ["--table"]:
+        table()
     elif args[:1] == ["--area"]:
         fetch_area(args[1:])
     else:

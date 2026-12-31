@@ -85,3 +85,10 @@ test("while the superhero is about nobody loses health: a blast, a fall, a blow;
     const v = createVitals(); applyDamage(v, hit, 0); assert.equal(v.hp, left);
   }
 });
+
+test("their own time on the ground begins when the body has stopped, but nobody rises before it is still", () => {
+  const down = () => { const v = createVitals(); applyDamage(v, { dmg: 5, knockdown: true }, 0); v.state = "knockdown"; v.stateMs = v.restMs = 1000; return v; }, run = (v, n, o) => { for (let i = 0; i < n; i++) stepVitals(v, 0.05, o); };
+  const slides = down(); run(slides, 60, { ragdollActive: true }); assert.equal(slides.stateMs, 1000);
+  const sinks = down(); run(sinks, 60, { ragdollActive: true, stopped: true }); assert.equal(sinks.state, "knockdown"); assert.equal(sinks.stateMs, 0);
+  run(sinks, 1, { ragdollActive: false }); assert.equal(sinks.state, "getup");
+});

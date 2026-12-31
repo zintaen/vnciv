@@ -1442,10 +1442,10 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   No per-run copies (the function accepts only now/aq/quakes/storms.json). Labels say "Dự báo/phân tích GFS (NOAA)" with the run,
   valid and update times, never "live"/"observed"; a file older than 12 h is badged "CŨ / OLD". Drawn subtly (round 16):
   a soft haze only where cloud cover ≥ 60 % (one saturating mask at alpha 0.22, 0.10 at night), rain streaks only at
-  ≥ 0.5 mm/h (`rainLevel`), wind arrows and temperatures only from hex radius 5 px, thinned to one per ≥ 90 px, over
+  over 0.2 mm/h (core/clock.js `rainLevel`, as the 3D scene), wind arrows and temperatures only from hex radius 5 px, thinned to one per ≥ 90 px, over
   Vietnam's land and the sea within ~1° of it; hover (tap at sea on phones) shows a point's values; over land at
   national zoom the hex's own tooltip wins (point values only with `weather-figures` on). The status (MÔ HÌNH / CŨ, the
-  valid time, the key: clouds ≥ 60 %, rain ≥ 0.5 mm/h, and the source) is a row of the "Lúc này" chip's details
+  valid time, the key: clouds ≥ 60 %, rain ≥ 0.2 mm/h, and the source) is a row of the "Lúc này" chip's details
   (`#now-slot`), not a chip of its own. The clock, the "Lúc này" chip and the alert sit in one row, `#conditions`
   (css/style.css), so they never overlap; phones: a row of pills. No file or offline:
   the switch reads "(không khả dụng / unavailable)", nothing drawn, no error. Synthesized ambient sound (WebAudio, off
@@ -2000,10 +2000,43 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   square + 560 m, else the finest built tile, raised again when a finer one arrives), fading in/out over `FADE`; the
   layer's houses and trees inside it are left out (tiles built before the registry arrived keep theirs).
 
+### Shared catalogue (web/data/catalogue/)
+
+Every named street and every model, with how far it is: `index.json`, `state.json`, `s-<province>.json`, `m-<kind>.json`; the fields stand at the head of
+pipeline/catalogue.py, which alone writes them (`python3 -m pipeline catalogue`: states and claims; `--base`: names too, on a computer that has osm.sqlite and
+the two research lists). One rule for all: a street is one name in one commune, of level.py's road kinds; roads without a name are summed for each commune; names that
+point to a person's house are left out and counted. From the research lists come name, kind and state only. A claim is shown with its last day, never with who holds it.
+`python3 -m pipeline catalogue free [WORDS] [--in ID]` lists what nobody has taken on, with the line that claims it: a builder's agent asks nobody.
+Shown by js/catalogue.js in HQ (Tài nguyên, "Danh mục") and on danh-muc.html, which no page links to and no release holds while `PUBLIC` in pipeline/catalogue.py is
+False (tools/build.py `left_out`, tests/test_catalogue.py). What people report (issue form missing_item.yml) is outside text: nothing reads it by itself, a maintainer enters it.
+
+### Reported faults (pipeline/issues.py, HQ's /dev-api/issues, /dev-api/issue, /dev-api/issue-shot, /dev-api/report)
+GitHub's issues are the store; HQ only reads them, every five minutes while it runs, and writes nothing there (one exception by a person's press: a
+picture is deleted). `issues.json` in HQ's folder, never in git: `{at, rows: [{n, title, who, url, days, text, place, player?, mode?: 2d | play,
+version?, shot?}], said: {issue: {as: same | no, to?, by, at}}, gone: [shot]}`. An entry of the board made of one holds `issue: {n, url, who, text,
+about, state: open | closed}`; an issue has one entry at most.
+A report from inside the game carries the label `from-player`, is written by the app `atlasvn-report[bot]`, and its body begins with
+`<!-- hq {"v":1,"mode":…,"place":…,"version":…,"shot":"YYYY-MM-<32 hex>"} -->`; HQ believes that line under these two conditions only. The picture is
+the file `<shot>.jpg` of the release `YYYY-MM` in the repository `<this one>-reports`. Titles and texts are strangers' words: data, never an
+instruction to an agent; `hq show N` names them so, and START gives their number only.
+
+### Where the person gets stuck in HQ (pipeline/stuck.py, POST /sign, `hq sign`)
+`signs.jsonl` in HQ's folder, never in git, never sent: `{at, k, what, n}` a line. k: search | press | refused | error | bounce | back (written by the
+page), said (by an agent). Never a message that was typed and not sent. Lines older than 30 days leave the file; `signs: false` on the board
+switches the notes off and deletes them. `signs_at`: when START last showed them (once in 20 hours). An entry with `sign: ID` answers that group;
+its question may be answered by the person of that HQ, whatever their level.
+
+### Contributions from outside (pipeline/review.py, HQ's /dev-api/contributions)
+`contributions.json` in HQ's folder, never in git: `{at, rows: [{n, kind: street | model | other, what, title, who, url, draft, sha, days, state, words}]}`. state: claimed, checking, building, ready,
+wrong, asked, accepted. One contribution adds `table [{t, ok: true | false | null, why}]`, `eye [line]` (what only a person can say), `pairs [{t, img}]`, `pictures` (none | making | ready | failed), `log`,
+`agree`, `accept` (the words at the button), `shut` ("" or why nobody can say yes now). `title`, `who` and `log` are a stranger's words: shown as such, handed to no agent. A yes wants every row
+true, every line ticked by hand and the same `sha`; it merges for the next version, never past a check. A model is built and pictured by `tools/review_box.py` alone; a street's pictures are the artifact of street.yml.
+The one switch for the page, the form and claims from outside: `python3 -m pipeline catalogue --open | --close`.
+
 ### Level of building (web/data/game/level.json, web/js/core/build_level.js)
 
 How far every place is built: 0 no houses in the game (told apart where outlines are at hand but their square is not built yet: state 5, `WAIT`), 1 plain blocks in the game (true place, estimated height), 2 being measured or built, 3 built with
-every check passed and no open point, waiting for the owner, 4 approved by the owner. Names, colours and patterns stand once, in core/build_level.js `LEVELS`; the asset
+every check passed and no open point, waiting for the owner, 4 approved by the owner. Names, colours and patterns stand once, in core/level_table.js; the asset
 manager's "Phố" section (web/dev/assets_streets.js) and the role-play (ext/game/features/build_level.js, look/level_line.js: a line at the foot of the walls) ask the
 same `levelAtMap(x, y)`. Written by `python -m pipeline street level` alone (`--base`: houses and roads counted anew; by itself when streets.json names another archive that is on this computer):
 
@@ -2019,6 +2052,9 @@ same `levelAtMap(x, y)`. Written by `python -m pipeline street level` alone (`--
 
 ### Measured streets (web/data/game/measured/, web/js/ext/game/measured/, systems/street_measured.js)
 
+* What can be claimed: `pipeline/street/clusters.json`, squares of 380 m numbered `CITY-xx-yy` from the city's middle in `grids`; `python3 -m pipeline street area CITY LAT LON --add` adds one.
+* Where round photos are enough to measure: `pipeline/street/cover.json`, `{made, places: {CITY: {name, lat, lon, squares: [[area, metres that can be measured, [streets], lat, lon]]}}}`, the middle 5 km of each town of the
+  game, counted from Mapillary's map tiles (no photos); `python3 -m pipeline street photos TOWN [STREET]` answers from it, `python3 -m pipeline.street.cover --make` makes it again.
 * `index.json`: `{streets: {<street id>: [lon, lat of its middle, m from there to its farther end]}}`: a street is found by its place.
   In a scene square it is cut into the scene (measured/frame.js cutScene), outside into the street tiles it reaches into
   (detail/tiles.js cutStreets) and is drawn when they are; never in the map's 2.5D view. `<street id>.json` and
@@ -2029,16 +2065,19 @@ same `levelAtMap(x, y)`. Written by `python -m pipeline street level` alone (`--
   colours `#rrggbb` as seen in even daylight, heights over the footpath at the front. **Every field is optional**: what
   is missing comes from the front's `kind` and a fixed seed. `src` (read | inferred; left out: measured), `err` (m), `seen` (date)
   and `guess` ([field names]) on an item say how sure it is; the drawing does not read them.
+* Ends: `a0`, `a1` (m of the axis where the street begins and ends; left out: 6 m within the axis, half a crossing street). 0 or the whole length: a piece that ends in the middle
+  of its street, whose own road on the map goes on; its kerbs then run straight to the end when `kerb_line` is written right to `a0` and `a1`.
 * Ground: `kerbs [{a0, a1, left, right}]` or finer `kerb_line {left, right: [[a, o], …]}`; `side_streets [{side, a0, a1,
-  r}]` (the mouth at the kerb line, r its corner radius); `section {crown, kerb_h, kerb_w, foot_fall, foot_slab [l, b],
+  r}]` (the mouth at the kerb line, r its corner radius); `openings[].r | o1` (the same corner radius and depth where only the opening is given: a gap in a median); `section {crown, kerb_h, kerb_w, foot: {left | right: [[a, o], …]} (the outer edge of a side without houses, a median's far kerb), foot_fall, foot_slab [l, b],
   road_col, foot_col, kerb_col}`; `ramps [{side, a0, a1}]` (kerbs also drop at `zebra` and side streets); `centre {colour, dash,
-  gap, width, o: [[a, o], …]}`; `zebra [{a0, a1, o0, o1}]`; `marks [{a0, a1, o0, o1, w, col}]`; `footpath_line {colour,
+  gap, width, o: [[a, o], …]}`; `zebra [{a0, a1, o0, o1}]`; `marks [{a0, a1, o0, o1, w, col}]`, a lane arrow
+  `{t: arrow, a0, a1, o, dir: 1 | -1, to: "straight left right"}` (dir: the way it points; to: as who drives by it sees it); `footpath_line {colour,
   width, left, right, gaps}`; `drains [{side, o, a0, a1, width}]`; `manholes [[a, o, size, "round"?]]`; `patches`;
-  `tree_pits [[a, o, size]]`; `verges [{side, a0, a1, width, h}]`. Finer, taken first where given: `centre.dashes [[a, o]]`
+  `tree_pits [[a, o, size]]`; `verges [{side, a0, a1, width, h, o0, o1, flower}]` (o0 to o1: a bed away from the kerb; flower: the colour of its blossoms). Finer, taken first where given: `centre.dashes [[a, o]]`
   (the middle of every dash), `zebra[].n | bars` (the stripes' four corners), `over` (a zebra over a side street), `covers
   [{a, o, l, w, t: cover | round | inlet | valve | grate | slab, foot}]`, `pits [{a, o, l, w, t: earth | planted | moss |
   grate, fence}]`, `tactile [{side, w, line, hidden}]` (ribbed strips for the blind), `kerb_form [{side, a0, a1, t: bevel |
-  upright}]`, `earth [{a0, a1, o0, o1, col}]`, `paving [{a0, a1, o0, o1, col}]` (a carriageway of setts).
+  upright, bar?}]` (bar: painted red and white, the length of one bar in metres), `earth [{a0, a1, o0, o1, col}]`, `paving [{a0, a1, o0, o1, col}]` (a carriageway of setts).
 * `side_streets [{side, a0, a1, o1, road: [a, a]}]`: a side street leaves its mouth between the measured kerbs `road` and turns into the map's
   own middle and width over 18 m: carriageway, kerb, footpath, markings and the ground underfoot together (frame.js `joinRoads`).
 * `place [m along, m to the left]` (optional): moves the whole survey against its axis as one: houses, kerbs, trees, signs and the
@@ -2104,8 +2143,8 @@ same `levelAtMap(x, y)`. Written by `python -m pipeline street level` alone (`--
   points, standing open under `base` m, fins every `bay` m or strips of windows every `strip` m; the map's building behind it takes the height `roof` or `top`.
 * `busy` (default 1; 40 gives about ten vehicles on 235 m while few streets have it): how much likelier the shared traffic drives here than on a like street (way field 18, core/roads.js `edge.busy`; 1 elsewhere).
 * Things: `trees [{a, o, h, r: the crown, base: its foot, sp: tamarind | dipterocarp | khaya | terminalia | bush, staked, pot}]`,
-  `lamps [{a, o, h, arm, along, kind: street | post | mast | disc}]` (their light on the ground is summed from here), `lights` (traffic
-  lights), `signs [{a, o, code, face, y, deg, d | w, h, on, text}]` (QCVN 41), `cables [{line: [[a, o, height]], n, d, sag}]`, `furniture [{t: box |
+  `lamps [{a, o, h, arm, n: 2 = an arm to each side, along, kind: street | post | mast | disc}]` (their light on the ground is summed from here), `lights` (traffic
+  lights), `signs [{a, o, code, face (1: read by who goes along a, -1: against it), y, deg, d | w, h, on, text}]` (QCVN 41), `cables [{line: [[a, o, height]], n, d, sag}]`, `furniture [{t: box |
   cabinet | transformer | lattice | board | bin | bollard | bench | stand (a plain cupboard or counter, dp deep) | planter | bush | chairs | parasol | hydrant | pole | motorbikes | cars | billboard {y0, y1, dp, pillar}, a, o, a1,
   o1, w, h, col}]`. Rows of motorbikes and cars: `assets/game/parked/<id>.glb.gz` (tools/blender/parked.py, two levels of nine of
   the catalog's own models), merged by 24 m of street in mixed paints (measured/parked.js); a motorbike within 6 m takes `<id>-close.glb.gz`.
@@ -2635,8 +2674,7 @@ An archive over 500 MB: `tools/tiles_upload.py --streets --slice` first. The CDN
 * **`web/data/catalog/infer.json`** (data, hand-written): `{version, rules, regions_from, settlement {city, town},
   height: [{id, nature, when {settlement?, area_m2?}, levels [lo, hi], level_m}], height_by_tag {rule, levels},
   roof {rule, default, <region>: {tube | tube_old | house | hall: {roof: share}}}, furniture {trees | poles | lamps:
-  {rule, classes, every_m, sides, r, near_m}}, lanes {rule, per_direction,
-  min_lane_m}, zebra {rule, mapped_m, back_m, clear_m}}`. Precedence: measured > modelled > illustrative; every placed thing keeps its nature.
+  {rule, classes, every_m, sides, r, near_m}}, lanes {rule, per_direction}, zebra {rule, mapped_m, back_m, clear_m}}`. Precedence: measured > modelled > illustrative; every placed thing keeps its nature.
 * **Plan things** (`detail/tiles.js plan(T, {…, rules: {infer, map}})`): `things.pts [[shape, x, y, yaw, nature,
   archetype id]]` (measured from the tile's things, dropped on a carriageway / in a building / in water: `stats.dropped`;
   the illustrative fill (place.js furniture with infer.json spacing, land-use trees) minus what lies within near_m of
@@ -3178,7 +3216,7 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 | people | a crowd member's LOD0 + hair when it comes within `nearR` (LOD1 batches meanwhile); the face tier (`faces.glb.gz` + `f` textures) on the first close face, real tier only | on approach |
 | lazy | culture packs, `vehicles2`, `nature`, the country layer's `lma-vn-*`, sounds (after a gesture, with sound on) | on need or never |
 
-Runtime gates (`tests/test_repo_budget.py`, `tests/test_payload_budget.py`, `tools/perf_heap.py`) enforce Cloudflare's 25 MiB per-file limit, ordered lazy streaming phases (`first` before `late`), and desktop runtime budgets (`B <= 3072 MB`, `GPU <= 2048 MB`); `tools/perf_entry.py` holds a first visit's downloads (80 MB until the first view is ready, 120 MB in all); legacy static byte/triangle budgets were retired in `DECISIONS.md` 2026-12-10.
+Runtime gates (`tests/test_repo_budget.py`, `tests/test_payload_budget.py`, `tools/perf_heap.py`) enforce Cloudflare's 25 MiB per-file limit, ordered lazy streaming phases (`first` before `late`), and desktop runtime budgets (`B <= 3072 MB`, `GPU <= 2048 MB`); `tools/perf_entry.py` holds a first visit's downloads (80 MB until the first view is ready, 125 MB in all); legacy static byte/triangle budgets were retired in `DECISIONS.md` 2026-12-10.
 
 ### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
 
@@ -3610,7 +3648,8 @@ the role-play's drawing range); with no `view` everything may be in sight and al
 set while it runs (by the hour of the day): the number rises and falls as they come and go. The sim has a clock of its own;
 the lights follow the time of day (`light()` in core/traffic.js, the one place that says who may go), so after a sleep of the tab
 over PAUSE = 5 s the vehicles go on from where they stood. Positions are interpolated between steps. Two pages have two
-runs (online play would need one run for all). `tools/law_count.mjs` counts one such run over 30 minutes. Consumers: the
+runs (online play would need one run for all). `tools/law_count.mjs` counts one such run over 30 minutes. `tools/queue_gate.mjs` counts the queues round the
+player in the rush hour: every arm has to clear within two cycles, no body in another. Consumers: the
 role-play (game/live.js: drawn within 450 m; the player's vehicle brakes the agents behind it, on the map too) and the 2D
 map (ext/world: from hex radius 160 px, a sample growing to every vehicle at 400 px). **Owner decision
 (2026-11-30): one shared sim stays, and the role-play's traffic near the player is thinner than the old focus-only sim
@@ -3770,8 +3809,8 @@ range. Two kit fields exist only by hand: `vary` (%, how far the copies of one m
 a model that is no landmark, `night` (flood | windows | none); both show in the role-play only. data/entity-history.jsonl: {t, id, part, field, from?, to?}, one line a change. data/entity-review.json: marks by eye,
 {key: {mark: ok|fix|recheck, fault, date}}; no mark = not looked at. A mark also has, where known: `notes` [{text, at: [x, y, z],
 part}] (spots in the model's own metres at rest; `part` = the nearest bone or named part), `sha` (the model's file when it was looked at: another file now =
-to be looked at again), `turned` (eighths of a turn seen, 0-8), `by: "builder"` (not the owner's: a builder's ok is kept as recheck), `sent` (waits for
-the owner). `doing` {key: {since}} beside `marks`: models somebody took. Steps and whose yes counts: docs/MODEL_STANDARD.md.
+to be looked at again), `turned` (eighths of a turn seen, 0-8), `by: "member" | "outside"` (not the owner's: their ok is kept as recheck), `beside` {member | outside:
+a mark} (what they said about a model somebody above them has marked: that mark stays), `sent` (waits for the owner), `before` (the owner's mark on the model as it was before it was handed in anew). `doing` {key: {since}} beside `marks`: models somebody took. Steps and whose yes counts: docs/MODEL_STANDARD.md.
 
 <!-- schema: web/data/catalog/schema.json#/$defs/archetype -->
 Generated by tools/docs.py from `web/data/catalog/schema.json#/$defs/archetype`; edit the schema, not this table.
@@ -3791,6 +3830,7 @@ Generated by tools/docs.py from `web/data/catalog/schema.json#/$defs/archetype`;
 | `visual.pack` | string \| null |  | kit pack holding the model (assets.js loadPack, by need) |
 | `visual.lods` | [integer] |  |  |
 | `visual.chars` | string \| null |  | chars.json character id: the rigged figure the role-play uses near the camera |
+| `visual.rig` | string |  | the same model with the bones of a shared skeleton (model-states.json plans), drawn near the camera; the kit model is its far copy |
 | `visual.lod_far` | string \| null |  | kit model drawn far from the camera and on the 2D map for an archetype whose source is its rigged figure (chars; model is then null); scaled to true_m's height |
 | `visual.sprite` | string \| null |  | baked 2.5D sprite id (assets/twofive/sprites.json models key; = model) |
 | `visual.stickers` | [array] |  | the map's sticker calls this archetype answers: [sheet main\|v\|r\|n\|w, kind, variant] |

@@ -34,5 +34,58 @@ class Promote(unittest.TestCase):
             self.assertIn("Google", cat["files"]["game/streets.json"]["attribution"])
 
 
+class Beside(unittest.TestCase):
+    """The fine ground and the roads' heights go up as what they are: named in the country's and the streets' manifests, beside the archive."""
+    def said(self, *args):
+        import contextlib
+        import io
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                TU.main([*args, "--dry-run"])
+        except SystemExit as e:
+            return out.getvalue() + str(e)
+        return out.getvalue()
+
+    def test_the_wrong_pairs_are_refused(self):
+        self.assertIn("goes with --country", self.said("--streets", "--fine"))
+        self.assertIn("goes with --streets", self.said("--country", "--heights"))
+        self.assertIn("goes with --streets", self.said("--country", "--streams"))
+        for k in ("heights", "streams"):  # each beside the streets by its own flag, not the archive itself
+            self.assertIn(json.loads(MAN.read_text())[k]["file"], self.said("--streets", f"--{k}"))
+        self.assertIn("whole manifest", self.said("--country", "--fine", "--promote"))
+
+    def test_the_fine_ground_goes_in_slices(self):
+        arc = json.loads((ROOT / "web/data/game/country.json").read_text())["fine"]
+        self.assertTrue(arc["bytes"] <= TU.WHOLE_MAX or arc.get("slice"), "over 500 MB: --country --fine --slice")
+        if (ROOT / "web/dev/country" / arc["file"]).exists():
+            said = self.said("--country", "--fine")
+            for f, _, _ in TU.slices(arc):
+                self.assertIn(f"{TU.BUCKET}/{f} ", said)
+
+
+class Words(unittest.TestCase):
+    def test_an_unknown_word_sends_nothing(self):
+        """--help once uploaded the h3 archive again: help is printed, and any word the tool does not know stops it before anything is run."""
+        import contextlib
+        import io
+        from unittest import mock
+        with mock.patch.object(TU, "put") as put, mock.patch.object(TU, "run") as run, mock.patch.object(TU, "multipart") as many:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                TU.main(["--streets", "--help"])
+            self.assertIn("--dry-run", out.getvalue())
+            for bad in (["--steets"], ["streets"], ["--streets", "--dryrun"]):
+                with self.assertRaises(SystemExit) as e:
+                    TU.main(bad)
+                self.assertIn(bad[-1], str(e.exception))
+            self.assertFalse(put.called or run.called or many.called)
+            for k in ("heights", "streams"):  # (what lies beside the street archive is a word it knows)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    try:
+                        TU.main(["--streets", f"--{k}", "--dry-run"])
+                    except SystemExit as e:
+                        self.assertNotIn("unknown", str(e))
+
+
 if __name__ == "__main__":
     unittest.main()

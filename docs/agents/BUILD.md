@@ -47,11 +47,11 @@ what only a maintainer's computer has is listed under "For maintainers", and no 
 | Step | Command | What you do |
 |---|---|---|
 | 1 | `python3 -m pipeline street start` | Show the list to the person. For each `--` line give them the exact command. **Ask** before anything is installed. Then `street setup --install --person-agreed`. The Mapillary key is typed by the person in a terminal of their own (`setup --key`); never ask them to paste it to you. Run `setup` again until it says what is possible. |
-| 2 | `python3 -m pipeline street list` | **Ask**: a street, an area, or an entity (a missing part or model)? Then `list street NAME`, `list area` or `list entity`. A street is built with the area it lies in: read out metres, photos, hours. `(notes)`: somebody has begun there; `claim` prints how far. |
+| 2 | `python3 -m pipeline street list` | First, before anything is claimed or downloaded: `python3 -m pipeline street photos TOWN [STREET]` says whether the street has enough 360-degree photos to be measured, and names the nearest ones that have. It needs no key and no net. If there are none, show the person what it prints: how to take their own, and other work meanwhile. **Ask**: a street or an area? (Models are not open yet: "Entities" below.) Then `list street NAME` or `list area`. What is free anywhere in the country: `python3 -m pipeline catalogue free [WORDS] [--in PROVINCE or KIND]`, each with the line that claims it. A street is built with the area it lies in: read out metres, photos, hours. `(notes)`: somebody has begun there; `claim` prints how far. |
 | 3 | `python3 -m pipeline street claim AREA` | It says what becomes public under the person's name. **Ask**. Then again with `--person-agreed`. If somebody else holds the area, choose another. |
 | 4 | `python3 -m pipeline street entry` | Once per builder: a blind test on a known stretch. Look at every picture in the folder it names, write the answers, search for nothing. `street entry AREA ANSWERS.json` puts them beside the claim; a maintainer grades them. You can go on meanwhile; nothing is accepted before the grade. |
 | 5 | `python3 -m pipeline street measure AREA` | Hours of machine time. It can be stopped and started again at any time. Afterwards read what the machine could not: see below. |
-| 5b | `measure/recount.py` sheets | Two readers who do not see each other's list count every kind on both sides, before anybody opens the data. Put both numbers and the final one into `complete`. What differs is looked at again, not averaged. |
+| 5b | `measure/recount.py` sheets | Two readers who do not see each other's list count every kind on both sides, before anybody opens the data. Put both numbers and the final one into `complete`. What differs is looked at again, not averaged. Somebody who works alone may use a second machine helper as an independent reader, who has seen neither the street nor the others' numbers and is named as a machine in the record (`complete`): a whole street needs three such readers, two for these counts and one more for step 6. |
 | 5c | `measure/materials.py` (its first lines say how) | What walls and boards are made of, how deep they are, lit or not: read off sheets of 5 m, then `ask` for a second reader and `settle`. It stops until every row where the two differ has a decision after a third look, or `doubt`. Leave the result as `materials.json` in the work folder; `measure` writes it into the street. |
 | 5d | [STREET_COLOURS.md](../STREET_COLOURS.md) | Colours go through one way, so that every street has the same brightness and colour whoever builds it. `measure` finds for each photo how far it is from neutral. Photos it names as without road: open each, write the middle colour of a bit of asphalt in the same light as the wall into `known_eye.json` of the work folder, `{"PHOTO": {"asphalt": [r, g, b]}}`, then `measure` again. Write colours as the photo shows them, never corrected by hand; give no light, exposure or glow. |
 | 6 | `python3 -m pipeline street reread make AREA STREET` | Give the folder to **another** agent, a new session that has not seen the street; its README.txt says what to do. Then `reread score`. Look again at every answer that differs, and at every mark the reader calls misplaced. If that changes a front, tree, lamp, sign, cover or bay, the questions change too and a **new** reader is needed: so finish everything else first. |
@@ -110,7 +110,10 @@ You found a work that changes streets? Write it into your pull request's text wi
 
 ## What is allowed
 - Sources: Mapillary, KartaView, OpenStreetMap, Overture, Open Buildings, Wikimedia Commons pictures with their licence, and web pages for facts (open, closed,
-  renamed). **Google Street View, Google 3D and other closed sources are refused**, also as a memory aid.
+  renamed). **Google Maps, Street View and Earth are allowed, and preferred where they are newer** (the owner, 30 December 2026): look, measure, compare and build it anew yourself. Put
+  `"google_look"` into `sources`; a thing only seen there has `"photo": "google_look"` and the picture's date. On conflict the newer date wins; a measurement on the spot and official texts stand above it.
+  Never hand in Google's pictures, cuts of them or its 3D meshes, and send nothing from it back to OpenStreetMap. Use the ordinary site or the person's own key, never the owner's; do not get round a block.
+  Tell the person once, before the first look: Google's terms restrict making data from its services, so it is their decision; Mapillary and their own photographs remain welcome. Other closed sources are refused.
 - No photo, no cut of a photo, no face, number plate, private phone number or person's name goes into the repository.
 - From outside the project a pull request holds only what this page makes: one area's measured streets, or one new model recipe. Existing recipes and the project's lists are changed by the main developers; working rules are the owner's.
 - A street pull request holds only `web/data/game/measured/AREA/`. Changes to code or lists are a different pull request.
@@ -118,29 +121,37 @@ You found a work that changes streets? Write it into your pull request's text wi
 - One heavy step at a time (the commands see to it). Never `sudo`, never a script piped from the net into a shell.
 
 ## Entities
+**No model is open to people from outside yet**: things, plants, houses, vehicles and what is worn wait until the owner has approved the sample models ("Chưa mở: đang chờ duyệt mẫu chuẩn."). Offer none and claim none;
+only the practice piece below may be tried. A kind opens when it is taken out of `WAIT` in `pipeline/model_gate.py`; from then on what follows holds for it. Bodies, faces, skeletons and animals stay with the main developers.
+
 **Never made one? Do the example first**, two commands and no download but 32 MB: "A small example, start to check" below. `list entity` shows parts and models that measured streets need and nobody has made. A model is made in the eight steps of
 [MODEL_STANDARD.md](../MODEL_STANDARD.md); read it before the first line of a model. How a kit pack is written:
 [ARCHITECTURE.md](../ARCHITECTURE.md), `tools/blender/README.md`.
 
 1. The models come first, 0.86 GB: **ask**, then `python3 tools/store.py pull --web`. Without them the page has no pictures and every model reads "Chưa có tệp mẫu trên máy này".
-   Then `uv run python -m pipeline serve`, and show the person `http://127.0.0.1:8765/dev/assets.html`: the page lists what is missing and
+   Then show the person HQ, part Tài nguyên (`python3 -m pipeline hq open`): the page lists what is missing and
    what is to be mended, with pictures. **Ask** which one. "Nhận làm" there marks it as taken **on this computer only**; so that
-   others see it, claim it before you build: `python3 -m pipeline.model_claim NAME --vi "tên"` opens the draft pull request `[model] NAME` (ask first, it is public). The first
+   others see it, claim it before you build: `python3 -m pipeline.model_claim NAME --vi "tên" --kind KIND` (without `--kind` it lists the kinds) opens the draft pull request `[model] NAME` (ask first, it is public). The first
    one holds it, for 7 days after the last push. It names what exists already under a like name.
    **Better than one that exists?** `python3 -m pipeline.model_claim KEY --better "what"`, then wait: build only when a main developer has said yes on the draft (label
    `rebuild-agreed`). The new one lies beside the old, which stays; a main developer compares both and switches over. Where real life varies (trees, houses, stalls) both
    may stay as variants; of one certain thing (a vehicle type, a sign, a landmark) one stays.
    What models are made with, with licence and link: `uv run python -m pipeline.model_standard --makers`. Each model says its own (`made`,
    [MODEL_STANDARD.md](../MODEL_STANDARD.md), "What models are made with").
-2. Make it. `uv run python -m pipeline.model_standard KEY` (a file that is in no list yet: `--file FILE.glb thing`) says after each step what is still missing. Spots the owner pointed at
+   **States.** Before you draw, run `uv run python -m pipeline.model_states --kind KIND`: it lists what a model of this kind must be able to do, what
+   would be good, and the name each goes by in the file. A new model, and one built anew, has every "must", or says in the top node which the real thing
+   has not: `without: ["boot"]`, the reason in `note`. A state is never a second model: no "cat lying down", no "motorbike with flowers"; make the cat,
+   and the load as a part of its own. People and animals take the skeleton of their kind of body, bone names unchanged; its motions come with it.
+2. Make it. `uv run python -m pipeline.model_standard KEY` (a file that is in no list yet: `--file FILE.glb thing --kind KIND`; without `--kind` its states are not checked) says after each step what is still missing. Spots the owner pointed at
    stand in `data/entity-review.json` under the model: `at` is in metres from the model's own zero, `part` the part under it. You only read that file: what you find out
    about a model that exists goes into your pull request's text, and a main developer enters it.
 3. "Gửi chủ dự án xem" on the page works once steps 1 to 7 are met. Then **ask**, and mark the pull request ready.
 
 **Handing a model in.** Ask before the first push: it is public, under the person's GitHub name, with their sign-off ([CONTRIBUTING.md](../CONTRIBUTING.md#your-sign-off)).
 `git switch -c model/NAME`, `git commit -s`, then `gh repo fork --remote --remote-name fork` (once; not for people of this repository), `git push -u fork model/NAME`,
-`gh pr create --draft --title "[model] NAME"`. The pull request holds **one new folder**, `tools/blender/recipes/NAME/`, with the recipe `recipe.py` and its figures `figures.json` (NAME: small letters, figures and `_`),
-and in its text what you found out about models that exist, the output of the check, where each figure is from, and a picture of the model. The built files (`web/assets/game/**`, `data/web-assets.json`) stay on your computer: large files lie on
+`gh pr create --draft --title "[model] NAME"`. The pull request holds **one new folder**, `tools/blender/recipes/NAME/`, with the recipe `recipe.py` and its figures `figures.json` (NAME: small letters, figures and `_`).
+What the two files must hold, and the three commands that check, build and picture them as the review will: `tools/blender/README.md`, "A recipe from outside". Run all three before you hand in.
+In the pull request's text stands what you found out about models that exist, the output of the check, where each figure is from, and a picture of the model. The built files (`web/assets/game/**`, `data/web-assets.json`) stay on your computer: large files lie on
 the project's file server, where only a maintainer can put them, and a maintainer builds them again from your recipe. A model without a recipe (a scan, a generated shape) cannot be handed in this way yet: ask in a pull request or issue first.
 
 ### A small example, start to check
@@ -165,7 +176,7 @@ Now make a mistake on purpose: `python3 tools/blender/example_post.py --wrong` b
 Vehicles are made **by recipe**: outlines and widths in metres, drawn by you from the maker's published measures and the look of photos. No scan and no
 generated shape is needed. Two samples show the whole way: `honda_vision` (scooter) and `car_toyota_vios` (car), both in
 `tools/blender/vehicles/bodies.py`. The build reads that file, so you try your vehicle in it **on your own computer**; do not commit it. Handed in are your
-vehicle's functions and its `VEHICLES` entry as `recipe.py`, its `PUBLISHED` figures as `figures.json`; a main developer puts them into `bodies.py`.
+vehicle's functions and its `VEHICLES` entry as `recipe.py`, its `PUBLISHED` figures as `published` in `figures.json`; a main developer puts them into `bodies.py`.
 1. **Figures first**: length, width, height, wheelbase, seat height, tyre sizes, weight, the generation and where each is from. A tyre's radius is
    half its rim (inches x 25.4) plus width x profile. Put them in `PUBLISHED` and in `build` (`src`, `gen`, `kg`). What you do not find you say.
 2. **Take the body type's recipe** (`RECIPES`: `scooter`, `car`) and copy the nearest vehicle's numbers in `VEHICLES` under the new id (it must stand in
@@ -204,6 +215,7 @@ For whatever you build, show the person its row: `uv run python -m pipeline.mode
   7 GB, `python -m pipeline fetch` and the two h3 and game source lists), the map extract (0.4 GB), camera tracks (`mapillary_points`). They make
   `clusters.json`, the shift table and the list of lanes the map lacks, whose results are in the repository. The answers of the entry test lie
   outside the repository on purpose.
+- An area for a place that is not on the list: `python3 -m pipeline street area CITY LAT LON` shows what can be measured there, `--add` puts it into `clusters.json`; commit it. The table `street photos` answers from is made again by `python3 -m pipeline.street.cover --make` (its first lines say how).
 - `pipeline/street/places.json` is a maintainer's own file and not on GitHub; `street place` works without it. Do not commit it.
 - What earlier work left for the next builder goes into `pipeline/street/notes.json`.
 - The workflow "Street data" checks every pull request with main's own code and reads the PR only as data. Make it a
@@ -213,5 +225,5 @@ For whatever you build, show the person its row: `uv run python -m pipeline.mode
   the lane into `pipeline/osm_fixes.json` with its source and day. What nobody can settle stays on the list, not drawn.
 - Outlines of Microsoft and Google are moved by the table of `pipeline/outline_shift.py` before anything is compared.
 - At a release: `python3 -m pipeline street game --approved` puts every approved street into the game, and no other.
-- After a merge of street data, a claim or `street game`: `python3 -m pipeline street level` writes how far each street is (docs/DATA_CONTRACTS.md "Level of building"). Never edit web/data/game/level.json by hand.
+- After a merge of street data, a claim or `street game`: `python3 -m pipeline street level` writes how far each street is (docs/DATA_CONTRACTS.md "Level of building"), then `python3 -m pipeline catalogue` the shared catalogue. Never edit web/data/game/level.json or web/data/catalogue/ by hand.
 - Only the owner says approved, after the proof pictures: `web/data/game/measured/approved.json`.

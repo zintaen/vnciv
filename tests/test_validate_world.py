@@ -99,7 +99,8 @@ class ValidateWorld(unittest.TestCase):
         self.assertEqual({k: life[k] for k in rules}, dict.fromkeys(rules, 0), life.get("worst"))
         self.assertGreater(life["kinds"], 80)
         self.assertGreater(life["sea"], 100)
-        for d in ("building", "flora", "animal", "person", "vehicle", "vessel", "structure"):
+        # (no "structure": the ponds are painted ground, and the salt pans, all that is left of it, stand from January to July; this looks at 15 December. countrylife.test.mjs holds them)
+        for d in ("building", "flora", "animal", "person", "vehicle", "vessel"):
             self.assertGreater(life["byDomain"].get(d, 0), 0, d)
 
     def test_streets(self):

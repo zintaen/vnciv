@@ -1,15 +1,15 @@
 # height of road and footpath: at every spot the height is taken at which several round photos agree best (patches 1.6 m wide) -> joint/relief.json, and the smooth model used by everything else: road(a,o), foot(side,a)
 import sys,os; from pathlib import Path; H=Path(__file__).resolve().parent; sys.path.append(str(H)); import cfg
-import json,math,time,numpy as np
+import functools,json,math,time,numpy as np
 from concurrent.futures import ThreadPoolExecutor as T
 from flat import pickcams,photo,xy,sees,grey_at
 from geo import CUM,U
 PX=.05; N=33; ZZ=np.arange(-.9,1.0,.02)
 DAY=sys.argv[1] if sys.argv[0].endswith("relief.py") and sys.argv[-1][:2]=="20" else cfg.day()  # relief.py 2023-11-08 -> joint/relief_2023-11-08.json
-cs=pickcams(pano=True,dates=(DAY,)*2); GR={}
-def gray(c):
-    if c.name not in GR: GR[c.name]=photo(c.name).astype(np.float32)@np.array([.3,.59,.11],np.float32)
-    return GR[c.name]
+cs=pickcams(pano=True,dates=(DAY,)*2)
+@functools.lru_cache(40)  # (52 MB each; a spot asks for the 7 nearest, and the spots go along the street: all of a day's 241 photos took 12 GB)
+def grayof(n): return photo.__wrapped__(n).astype(np.float32)@np.array([.3,.59,.11],np.float32)
+def gray(c): return grayof(c.name)
 def cell(q):
     a,o=q; t=(np.arange(N)-N//2)*PX; A,O=np.meshgrid(a+t,o+t); p=xy(A.ravel(),O.ravel()); X=np.c_[p,np.zeros(len(p))]
     C=[(math.hypot(*(c.C[:2]-p[len(p)//2])),c) for c in cs]; C=sorted([x for x in C if 1.9<x[0]<(8.5 if x[1].pano else 14) and sees(x[1],X[len(p)//2])],key=lambda x:x[0])[:7]

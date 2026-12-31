@@ -84,6 +84,7 @@ LIFE.update({  # noqa: F821 (vnkit_d.py)
     "sugarcane_clump": _l("plant", ["field"], regions=[CEN, MEK, SE, HIGH], share=0.15),
     "banana_plant": _l("plant", RURAL, share=0.2),
     "mangrove_clump": _l("plant", ["coast", "wetland"], regions=[MEK, SE, CEN, NORTH], share=1),
+    "pole_power": _l("street", CITY, share=0),  # (stands by rule along the wired streets, never drawn by lot)
     "palm_coconut": _l("plant", ["village", "coast"], regions=[MEK, SE, CEN], share=0.4),
     "palm_royal": _l("plant", CITY, share=0.05),
     "tree_bang": _l("plant", CITY + ["village", "coast"], share=0.15),

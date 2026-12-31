@@ -26,14 +26,18 @@ register("feature", {
     const F = leapOf(S), W = S.world;
     let b = F.b;
     if (Math.hypot(b.x - S.px, b.y - S.py) > 3) b = F.b = A.body(S.px, S.py); // (moved by the mode: a travel leg, a car)
-    else if (!b.air && b.z === 0) { b.x = S.px; b.y = S.py; } // (the mode walked it)
+    else if (!b.air && b.z < 0.05) { b.x = S.px; b.y = S.py; } // (the mode walked it)
     F.t += dt; F.peak = Math.max(F.peak, b.z);
     const own = W.occupant?.(S.px, S.py, 0.4), was = b.air;
-    const mine = A.step(b, { top: W.block.top, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) },
+    const mine = A.step(b, { top: W.block.top, ground: W.surface, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) },
       { want: s ? [(s[0] - S.px) / dt, (s[1] - S.py) / dt] : [0, 0], go: ["f", "b", "l", "r"].some((k) => S.keys.has(k)), jump: F.press && !S.swim }, dt);
     F.press = false; if (!b.air && !was) F.met = false; else if (b.air) F.sink = -b.vz; // (m/s down)
     if (b.air || was) { const to = W.shove?.({ x: b.x, y: b.y, r: 0.3, z0: b.z, z1: b.z + 1.7 }, (x, y) => !W.block.built(x, y, 0.3), null); if (to && was && !F.met && F.sink > 4) { F.met = true; S.phys?.blow?.({ p: [b.x, b.y, W.surface(b.x, b.y) + b.z], J: 0.5 * kgOf(heightOf(S.livingData?.world?.player)) * F.sink ** 2, r: 0.7, by: "fall" }); } /* (from higher than a jump: whom or what it comes down on takes the blow) */ if (to) { b.x += to[0]; b.y += to[1]; } } // (beside what it comes down on: a parked vehicle, an animal, someone)
     if (b.air && b.z < 8 && b.z > W.block.top(b.x, b.y, 0.3, b.z)) { const q = W.beside?.(b.x, b.y, 0.3); if (q) { const n = Math.hypot(...q), k = Math.min(1, (6 * dt) / n), x = b.x + q[0] * k, y = b.y + q[1] * k; if (!W.block.built(x, y, 0.3)) { b.x = x; b.y = y; } } } // (over a thing: down at its side, not through it)
+    const wl = b.air ? W.water?.(b.x, b.y) ?? null : null, feet = W.surface(b.x, b.y) + b.z;
+    if (wl != null && feet <= wl) { // (into the water: under by his own fall, and the swim takes him from there: mode.js)
+      S.vel[0] = b.vx; S.vel[1] = b.vy; S.px = b.x; S.py = b.y; S.fall = { x: b.x, y: b.y, z: feet, v: -b.vz }; Object.assign(b, { z: 0, vz: 0, air: false }); S.feetZ = 0; S.air = false; S.pose = null; return;
+    }
     if (was && !b.air) { S.vel[0] = b.vx; S.vel[1] = b.vy; } // landed (on the ground or a roof): the walk goes on from the body's velocity
     S.feetZ = b.z; S.air = b.air; // (mode.js: no interaction prompt while off the ground)
     S.pose = A.poseOf(b, S.pose); // (the figure's clip in the air: mode.js → live.js figure)

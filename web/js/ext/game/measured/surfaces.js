@@ -4,6 +4,7 @@ import { RepeatWrapping, SRGBColorSpace, TextureLoader } from "../../../vendor/t
 import { assetURL } from "../assets.js";
 import { ktxOK, loadKTX2 } from "../world/ktx2.js";
 import { wear } from "../look/shade.js";
+import { lmMaterial } from "../lmdraw.js";
 import { matter } from "./matter.js";
 import { DAY, veiled } from "./veil.js";
 
@@ -37,6 +38,9 @@ export function street(m, walls = false, coat = false) {
   for (const x of new Set([m, wear(m)])) { x.onBeforeCompile = patch; x.customProgramCacheKey = () => `${key}|street2${walls ? 2 : 0}${coat ? 1 : 0}`; }
   return m;
 }
+/** The walls of the measured houses, their posts and yards (one place: regress 282 lays its card in it). No floodlight of its own: every wall there glowed at
+ *  night, lamp or none, 2.8 times as bright as a plain house's of the same colour. What the lamps give them the veil knows, lamp by lamp. */
+export const walls = () => street(lmMaterial({ windows: false }, 30, {}, true), true);
 /** What shines in a strong colour keeps it: the tone curve mixes the primaries and turns a bright red into salmon, so a share
  *  of the other two is taken away first (a tube's light is purer than the screen's red). */
 export function pure(m) {

@@ -35,15 +35,28 @@ pipeline/street/places.json
 /web/assets/game/far/hcm.jpg
 /web/assets/game/far/hcm.names.json.gz
 /web/assets/game/far/hcm.ways.bin.gz
+/web/assets/game/fleet.glb.gz
 /web/assets/game/animals.glb.gz
 /web/assets/game/animals2.glb.gz
+/web/assets/game/animals/buffalo.glb.gz
+/web/assets/game/animals/cow_yellow.glb.gz
+/web/assets/game/animals/dog_yellow.glb.gz
+/web/assets/game/animals/goat.glb.gz
+/web/assets/game/animals/pig.glb.gz
 /web/assets/game/basis/basis_transcoder.wasm
 /web/assets/game/boats.glb.gz
 /web/assets/game/boats2.glb.gz
+/web/assets/game/railway.glb.gz
+/web/assets/game/lod/railway-l1.glb.gz
+/web/assets/game/lod/railway-l2.glb.gz
+/web/assets/game/drains.glb.gz
+/web/assets/game/lod/drains-l1.glb.gz
+/web/assets/game/railworks.glb.gz
 /web/assets/game/chars/faces.glb.gz
 /web/assets/game/people/body.*.gz
 /web/assets/game/people/street-*.gz
 /web/assets/game/people/pl-*.gz
+/web/assets/game/people/near-*
 /web/assets/game/people/hero-armour_albedo.webp
 /web/assets/game/people/hero-armour_normal.webp
 /web/assets/game/chars/people-aodai.glb.gz
@@ -215,6 +228,7 @@ pipeline/street/places.json
 /web/assets/game/lod/boats2-l2.glb.gz
 /web/assets/game/lod/boats2-l3.glb.gz
 /web/assets/game/lod/culture-home-l1.glb.gz
+/web/assets/game/lod/fleet-l3.glb.gz
 /web/assets/game/lod/lma-dn-caurong-l1.glb.gz
 /web/assets/game/lod/lma-hcm-baotang_mythuat-l1.glb.gz
 /web/assets/game/lod/lma-hcm-baotang_tp-l1.glb.gz
@@ -288,6 +302,10 @@ pipeline/street/places.json
 /web/assets/game/tex/hero_stall_banhmi_albedo.webp
 /web/assets/game/tex/hero_stall_banhmi_orm.ktx2
 /web/assets/game/tex/hero_stall_banhmi_orm.webp
+/web/assets/game/tex/models_albedo.ktx2
+/web/assets/game/tex/models_albedo.webp
+/web/assets/game/tex/models_orm.ktx2
+/web/assets/game/tex/models_orm.webp
 /web/assets/game/tex/ground/albedo_512.ktx2
 /web/assets/game/tex/ground/albedo_512_a.webp
 /web/assets/game/tex/ground/albedo_512_b.webp
@@ -314,15 +332,20 @@ pipeline/street/places.json
 /web/assets/game/tex/trim_indochine_normal.webp
 /web/assets/game/tex/trim_indochine_orm.ktx2
 /web/assets/game/tex/trim_modern_albedo.ktx2
+/web/assets/game/trees.glb.gz
 /web/assets/game/trees2.glb.gz
 /web/assets/game/trees3.glb.gz
+/web/assets/game/trees4.glb.gz
+/web/assets/game/trees5.glb.gz
+/web/assets/game/trees6.glb.gz
+/web/assets/game/trees8.glb.gz
 /web/assets/game/vehicles.glb.gz
 /web/assets/game/vehicles/veh-*.glb.gz
 /web/assets/game/pieces/*.glb.gz
-# Paint masks and colour lists (tools/blender/vehicles/paint_mask.py): on this machine only until a release uploads them
-/web/assets/game/vehicles/paint/
 # The compressed twins of the catalogue vehicles' sheets (tools/ktx2_twins.py vehicles/; manifest.json "ktx"): likewise
 /web/assets/game/vehicles/tex/*
+# ... and the same vehicles as light copies for the street (tools/compose/street.mjs; manifest.json "st"): likewise
+/web/assets/game/vehicles/st/*
 /web/assets/game/chars/tex/people-*
 /web/assets/game/vehicles2.glb.gz
 /web/assets/game/vehicles3.glb.gz
@@ -338,6 +361,8 @@ pipeline/street/places.json
 /web/assets/twofive/sprites-24-2.webp
 /web/assets/twofive/sprites-24-3.webp
 /web/assets/twofive/sprites-24-4.webp
+/web/assets/twofive/sprites-24-5.webp
+/web/assets/twofive/sprites-24-6.webp
 /web/assets/twofive/sprites.webp
 /web/assets/game/lod/people2-l2.glb.gz
 /web/assets/game/props.glb.gz
@@ -368,3 +393,6 @@ pipeline/street/places.json
 
 # Supabase CLI state (project and account identifiers): never commit
 supabase/.temp/
+/tools/people/near/g/
+/tools/people/near/mp/
+/tools/people/near/mpv/

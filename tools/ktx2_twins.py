@@ -46,8 +46,8 @@ CHAR_TEX = (
     *[(f"facen_{s}", NORMAL) for s in CHAR_FACES],
 )
 
-# The vehicles of the models' catalogue that the streets show by themselves (live.js VN_CATALOG_ROSTER and AMBULANCE_MODELS, kit.json
-# "ride"): their three 2048 px sheets took 64 MB a vehicle on the GPU. Their twins: vehicles/tex/<id>_<sheet>.ktx2, told by manifest.json "ktx".
+# The vehicles of the models' catalogue that the streets show by themselves (web/js/ext/street/fleet.js, kit.json "ride"): their three 2048 px sheets take 64 MB a vehicle on the GPU. Two families of twins: vehicles/st/<id>_<sheet>.ktx2 at half size, the light level seen from
+# a few steps off (tools/compose/street.mjs has made its shapes; told by manifest.json "st"), and vehicles/tex/<id>_<sheet>.ktx2 at full size, told by "ktx".
 SHEETS = (("albedo", ALBEDO, lambda m: m["pbrMetallicRoughness"].get("baseColorTexture")), ("orm", ORM, lambda m: m["pbrMetallicRoughness"].get("metallicRoughnessTexture")), ("normal", NORMAL, lambda m: m.get("normalTexture")))
 
 # Red letters on white got pink fringes at 2 m: the paint of those with writing keeps the finer format (the same on the GPU, 2 MB to load in place of 0.4).
@@ -56,8 +56,7 @@ FINE = {**ALBEDO, "isUASTC": True, "needSupercompression": True, "uastcLDRQualit
 
 
 def vehicle_ids():
-    js = (ROOT / "web/js/ext/game/live.js").read_text()
-    ids = set(re.findall(r'"(\w+)"', re.search(r"AMBULANCE_MODELS = \[(.*?)\]", js, re.S)[1] + re.search(r"VN_CATALOG_ROSTER = \{(.*?)\n\};", js, re.S)[1]))
+    ids = set(re.findall(r"\w+", (ROOT / "web/js/ext/street/fleet.js").read_text()))
     for a in json.loads((GAME / "kit.json").read_text())["assets"].values():
         ids |= {q[0] for q in a.get("service", {}).get("ride", [])} if isinstance(a.get("service"), dict) else set()
     return sorted(ids & set(json.loads((GAME / "vehicles/manifest.json").read_text())["vehicles"]))
@@ -83,8 +82,10 @@ def model_jobs():
                 continue
             v = g["bufferViews"][g["images"][g["textures"][t["index"]]["source"]]["bufferView"]]
             o = bin0 + v.get("byteOffset", 0)
-            fine = sheet == "albedo" and kind == "vehicles" and WRITING.search(name)
-            yield f"{kind}/tex/{name}_{sheet}.ktx2", [np.asarray(Image.open(io.BytesIO(b[o:o + v["byteLength"]])).convert("RGBA"))], FINE if fine else opts
+            fine, im = sheet == "albedo" and kind == "vehicles" and WRITING.search(name), Image.open(io.BytesIO(b[o:o + v["byteLength"]])).convert("RGBA")
+            if kind == "vehicles":
+                yield f"vehicles/st/{name}_{sheet}.ktx2", [np.asarray(im.resize((im.width // 2, im.height // 2), Image.BOX))], opts
+            yield f"{kind}/tex/{name}_{sheet}.ktx2", [np.asarray(im)], FINE if fine else opts
 
 
 def light(f: Path, out: Path):
@@ -108,6 +109,18 @@ def light(f: Path, out: Path):
     j = json.dumps(g, ensure_ascii=False, separators=(",", ":")).encode()
     j += b" " * (-len(j) % 4)
     out.write_bytes(gzip.compress(struct.pack("<4sIII4s", b"glTF", 2, 28 + len(j) + at, len(j), b"JSON") + j + struct.pack("<I4s", at, b"BIN\0") + b"".join(parts), 9, mtime=0))
+
+
+def _sync_street():
+    """"st" (bytes of the light shapes and their three sheets) on each vehicle that has them all (vehicles/manifest.json)."""
+    path = GAME / "vehicles/manifest.json"
+    man = json.loads(path.read_text())
+    for k, v in man["vehicles"].items():
+        files = [GAME / f"vehicles/st/{k}{n}" for n in (".glb.gz", *(f"_{s}.ktx2" for s, _, _ in SHEETS))]
+        v.pop("st", None)
+        if all(f.exists() for f in files):
+            v["st"] = sum(f.stat().st_size for f in files)
+    path.write_text(json.dumps(man, ensure_ascii=False, indent=1))
 
 
 def _sync_models():
@@ -166,9 +179,11 @@ def jobs(tmp: Path):
         yield f"trim_{sheet}_albedo.ktx2", [rgba(f"trim_{sheet}_albedo.webp")], ALBEDO
         yield f"trim_{sheet}_normal.ktx2", [rgba(f"trim_{sheet}_normal.webp")], NORMAL
         yield f"trim_{sheet}_orm.ktx2", [rgba(f"trim_{sheet}_orm.webp")], ORM
-    for sheet in ("fleet", "folk"):  # the everyday vehicles and people (tools/compose/fleet.py; albedo alpha = how much paint)
+    for sheet in ("fleet", "folk", "models"):  # the everyday vehicles and people, the streets' models from afar (tools/compose/fleet.py; albedo alpha = how much paint)
         im = Image.open(TEX / f"{sheet}_albedo.webp").convert("RGBA")
-        im.thumbnail((2560, 2560), Image.LANCZOS)  # (the encoder runs out of memory above; these are seen from 34 m on)
+        k = min(1, 2560 / (im.width * im.height) ** 0.5)  # (the encoder runs out of memory above 2560²; these are seen from 34 m on)
+        if k < 1:  # (channel by channel: resized as one picture, whatever the alpha says is unpainted turned black)
+            im = Image.merge("RGBA", [c.resize([int(q * k) // 8 * 8 for q in im.size], Image.LANCZOS) for c in im.split()])
         yield f"{sheet}_albedo.ktx2", [np.asarray(im)], ALBEDO
         yield f"{sheet}_orm.ktx2", [rgba(f"{sheet}_orm.webp")], ORM
     for wp in sorted(TEX.glob("hero_*_albedo.webp")):  # 1024x1024 hero entity PBR maps (glTF flipY=false parity)
@@ -236,12 +251,14 @@ def main():
         todo.append({"out": str(_out_path(out)), "raws": raws, "w": layers[0].shape[1], "h": layers[0].shape[0], "opts": opts})
         _out_path(out).parent.mkdir(parents=True, exist_ok=True)
 
-    def encode(k, n=8):
+    def encode(k, n=6):
         (tmp / f"jobs{k}.json").write_text(json.dumps(todo[k::n]))
         subprocess.run(["node", "--input-type=module", "-e", ENCODE_JS, os.path.abspath(a.encoder), str(tmp / f"jobs{k}.json")],
                        check=True, stdout=subprocess.DEVNULL)  # (the WASM build prints its encode log)
-    with ThreadPoolExecutor(8) as ex:
-        list(ex.map(encode, range(8)))
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(encode, range(6)))
+    if any("/vehicles/st/" in j["out"] for j in todo):
+        _sync_street()
     if any(re.search("/vehicles/tex/|/tex/people-", j["out"]) for j in todo):
         _sync_models()
     if did_chars:

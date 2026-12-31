@@ -132,6 +132,9 @@ PRIORITY = {"HCM"}
 #   6 m is the true limit of the builder that laid this archive (its 5 m step is measured at the middle of a glide, whose ends
 #   reach farther: 5.89 m is the largest seen); the list itself is the guard
 MOVED, MOVED_MAX_M = ROOT / "data/road-moves.json", 6.0
+# And the archive's own column `aside` [row, way, decimetres, why, …]: a small road up to STEP_MAX_M off its OSM line, out of a house in its carriageway
+# (road_room.nudge), only in the provinces where STEPS says that cases kept out of the tuning came nearer to the truth by it (low: the mean gain's lower bound).
+STEPS, STEP_MAX_M = ROOT / "data/road-steps.json", 1.5
 # - eight scene edges whose roads meet the tiles' over SEAM_M, each at what the live archive (e4f1b582b7) already showed: the
 #   scenes' frames, not a road. Never higher, and no other edge
 SEAMS_LIVE = {"ca-mau west": 0.31, "nha-trang west": 0.31, "dn east": 0.32, "dn west": 0.32, "dn north": 0.48, "dn south": 0.40,
@@ -310,15 +313,25 @@ def tunnels_drawn(rows, deep, surface, H):
     return out
 
 
-def road_stats(drawn, ref, H, moved=()):
+def stepped(T, ok):
+    """Tile T's column `aside` → {row: metres it may be off its line}. A row that says more than STEP_MAX_M, no reason known, or a province not proven counts for nothing: red as any other."""
+    A = T.get("aside") or []
+    return {i: dm / 10 for i, _, dm, why in zip(*(A[k::4] for k in range(4))) if T.get("province") in ok and why == 1 and dm <= 10 * STEP_MAX_M and T["roads"][i][0] >= 4}
+
+
+def road_stats(drawn, ref, H, moved=(), aside=None):
     """drawn rows [cls, x0, y0…], ref [n×2 frame metres] → offsets and coverage inside |x|, |y| ≤ H. moved: the listed new
-    lines (MOVED) in the same frame: a far sample on one of them, up to MOVED_MAX_M, counts in "moved", not in "max"."""
+    lines (MOVED) in the same frame: a far sample on one of them, up to MOVED_MAX_M, counts in "moved", not in "max".
+    aside: stepped(): a sample of such a row may be so much farther."""
     P, O = samples(drawn, H)
     d = nearest(P, segs_of(ref))
     named = np.zeros(len(d), bool)
     far = np.flatnonzero(d > ROAD_MAX_M)
     if len(moved) and len(far):
         named[far] = (d[far] <= MOVED_MAX_M) & (nearest(P[far], segs_of(moved)) <= ROAD_MAX_M)
+    if aside:
+        may = np.array([aside.get(int(i), 0.0) for i in O])
+        named |= (may > 0) & (d > ROAD_MAX_M) & (d <= may + ROAD_MAX_M)
     R, _ = samples([[0] + q.ravel().tolist() for q in ref], H - 1)
     cov = nearest(R, segs_of([r[1:] for r in drawn]), 3.5) if len(R) else np.zeros(0)
     per = {}
@@ -369,10 +382,11 @@ def scale_of(o):
     return tuple(o["m_deg"]) if "m_deg" in o else scene_scale("", o["lat"])
 
 
-def joint_stats(rows, lonlat, ref, H):
+def joint_stats(rows, lonlat, ref, H, aside=None):
     """Junction by junction: the OSM nodes two or more drawn ways share (the same coordinates), against the points two or
     more drawn rows share → {n, missing: no drawn vertex within ROAD_MAX_M, loose: one, but of a single row (not
-    connected), extra: drawn junctions where OSM has none, max: the farthest junction, at: the first few faults}."""
+    connected), extra: drawn junctions where OSM has none, max: the farthest junction, at: the first few faults}.
+    aside: stepped(): a junction those rows share may be as far off as they are; it must join as many as ever."""
     def shared(lines, key):
         n = {}
         for i, q in enumerate(lines):
@@ -395,6 +409,12 @@ def joint_stats(rows, lonlat, ref, H):
     d_any, d_have = nearest(W, seg(pts), 3.0), nearest(W, seg(have), 3.0)
     extra = nearest(inner, seg(every + closing), 3.0) > ROAD_MAX_M
     missing, loose = d_any > ROAD_MAX_M, (d_any <= ROAD_MAX_M) & (d_have > ROAD_MAX_M)
+    if aside:
+        off = {(round(float(x), 1), round(float(y), 1)) for i in aside for x, y in np.asarray(rows[i][1:], float).reshape(-1, 2)}
+        far, on = ROAD_MAX_M + max(aside.values()), [p for p in have if p in off]
+        near = nearest(W, seg(on), 3.0) <= far
+        missing, loose = missing & ~near, loose & ~near
+        extra &= ~(np.array([tuple(p) in off for p in inner.tolist()], bool) & (nearest(inner, seg(every + closing), 3.0) <= far))
     return dict(n=len(want), missing=int(missing.sum()), loose=int(loose.sum()), extra=int(extra.sum()),
                 max=float(d_have[~missing & ~loose].max()) if (~missing & ~loose).any() else 0.0,
                 at=[[k, round(float(x), 1), round(float(y), 1)] for k, m, Q in (("missing", missing, W), ("loose", loose, W), ("extra", extra, inner)) for x, y in Q[m][:4]])
@@ -612,6 +632,7 @@ def measure_roads(only=None, every=100):
 def tile_stats(ts, ref):
     """Street tiles [(id, tile)] against their OSM ways (osm_roads of their regions) → {id: road_stats + joints}."""
     out = {}
+    ok = {p for p, v in json.loads(STEPS.read_text())["provinces"].items() if v["low"] > 0}
     moved = [np.column_stack(to_map(*np.array(r["new"], float).T)) for r in json.loads(MOVED.read_text())["rows"]] if MOVED.exists() else []
     for k, (tid, T) in enumerate(ts):
         cx, cy = T["map"]["x"], T["map"]["y"]
@@ -620,8 +641,8 @@ def tile_stats(ts, ref):
         for _, q in ref[k]:
             mx, my = to_map(q[:, 0], q[:, 1])
             lines.append(np.column_stack([(mx - cx) * GS.M, (cy - my) * GS.M]))
-        out[tid] = dict(road_stats(T["roads"], lines, T["half_m"], here), rows=T["roads"], priority=T.get("province") in PRIORITY,
-                                 joints=joint_stats(T["roads"], [q for _, q in ref[k]], lines, T["half_m"]))
+        out[tid] = dict(road_stats(T["roads"], lines, T["half_m"], here, aside := stepped(T, ok)), rows=T["roads"], priority=T.get("province") in PRIORITY,
+                                 joints=joint_stats(T["roads"], [q for _, q in ref[k]], lines, T["half_m"], aside))
     return out
 
 
@@ -875,10 +896,12 @@ def measure_landmarks():
     row's parts), else its outline; outside, the model's own anchor way (kit.json landmark.osm: the module built the
     model about its centroid), or the row's buildings when that way is a compound; a bridge: its OSM bridge outline, or
     for a rail deck the track (kit.json site), else its way. Outside the scenes the anchor itself is also checked: the
-    lon/lat the module recorded against the anchor way's centroid in today's extract (the model is placed there)."""
+    lon/lat the module recorded against the anchor way's centroid in today's extract (the model is placed there), a great
+    bridge's against the middle of its two towers."""
     reg = {r["id"]: r for r in json.loads((ROOT / "web/data/game/landmarks.json").read_text())["landmarks"]}
     origin = {c["id"]: c for c in json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]}
     models = landmark_models()
+    spans = json.loads((ROOT / "web/data/game/portals.json").read_text())["spans"]
     ways = store_ways(landmark_way_ids(models))
     out = []
     for name, a in models.items():
@@ -923,7 +946,7 @@ def measure_landmarks():
             anchor = [q for r in ways.get(osm, [])[:1] for q in fr(r)]
             own = parts if (row.get("osm") == osm and not tags.get("building") and parts) else anchor
             if anchor:  # the module's anchor (lm.lon/lat → m.map) against the anchor way's centroid today
-                res["anchor_m"] = math.hypot(*anchor_point(anchor))
+                res["anchor_m"] = math.hypot(*(row["template"] == "bridge" and tower_middle(anchor, spans, fr) or anchor_point(anchor)))
         foot = [(ax + x, ay + y) for x, y in a["foot"]]
         plan = [(ax + x, ay + y) for x, y in hull(glb_plan(a["pack"], name).round(2).tolist())]
         if row["template"] == "bridge" or (row.get("lines") and not tags.get("building")):
@@ -966,6 +989,13 @@ def places_osm():
     return json.loads(gzip.decompress(f.read_bytes())) if f.exists() else {}
 
 
+def tower_middle(ring, spans, fr):
+    """Where the model of a great bridge stands: the middle between its two towers on the map (web/data/game/portals.json
+    spans), when that lies in the bridge's own outline; None: no towers known there."""
+    mids = [fr([((a + c) / 2, (b + d) / 2)])[0] for a, b, c, d, _ in spans]
+    return min((q for q in mids if GL.inside(ring, *q)), key=lambda q: math.hypot(*q), default=None)
+
+
 def anchor_point(pts):
     """Where anchor() puts a model's origin on its OSM way: an outline's area centroid, a line's middle along it."""
     if math.dist(pts[0], pts[-1]) > 0.01:
@@ -987,7 +1017,7 @@ def lm_fails(r):
     if (r.get("across_m") or 0) > LM_POS_M:
         f.append(f"deck {r['across_m']} m off the OSM bridge's centre line")
     if (r.get("anchor_m") or 0) > LM_POS_M:
-        f.append(f"anchor {r['anchor_m']} m off its OSM way's centroid")
+        f.append(f"anchor {r['anchor_m']} m off its OSM way's centroid (a great bridge: the middle of its towers)")
     if r.get("same") and (r.get("centroid_m") or 0) > LM_POS_M:
         f.append(f"body {r['centroid_m']} m off its footprint's centre")
     if r.get("same") and (r.get("angle_deg") or 0) > LM_DEG:
@@ -1391,7 +1421,9 @@ def main(argv=None):
     if a.only is None and not a.country:
         sys.path.insert(0, str(ROOT / "tools"))
         import house_check
-        bad = house_check.verdict(json.loads(house_check.OUT.read_text()) if house_check.OUT.exists() else {}, json.loads((ROOT / "web/data/game/streets.json").read_text())["archive"]["file"])
+        seen = json.loads(house_check.OUT.read_text()) if house_check.OUT.exists() else {}
+        print("\n".join("houses: " + house_check.told(c) for c in seen.get("against", [])))
+        bad = house_check.verdict(seen, json.loads((ROOT / "web/data/game/streets.json").read_text())["archive"]["file"])
         print("houses against the archives before: " + ("; ".join(bad) or "none gone without a reason, no more on streets or in each other"))
         fails += bad
     if a.json:

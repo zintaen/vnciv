@@ -67,6 +67,19 @@ class Geometry(unittest.TestCase):
         self.assertTrue(G.placement_issues(row, [], [], [], dict(min=[-2, 0, -5], size=[30, 9, 10])))
         self.assertEqual(G.placement_issues(dict(row, template="bridge"), [(1, [(-5, 5), (15, 5)])], [], []), [])
 
+    def test_bridge_models_at_their_towers(self):
+        """A cable-stayed bridge's model stands at the middle between its two towers on the map (Cần Thơ's stood 355 m off, at the middle of the whole bridge)."""
+        spans = json.loads((ROOT / "web/data/game/portals.json").read_text())["spans"]
+        n = 0
+        for r in json.loads(OUT.read_text())["landmarks"]:
+            for m in (r.get("models") or []) if r["template"] == "bridge" else []:
+                k = 111195 * math.cos(math.radians(m["lat"]))
+                d = [math.hypot(((a + c) / 2 - m["lon"]) * k, ((b + e) / 2 - m["lat"]) * 111195) for a, b, c, e, _ in spans]
+                if min(d) < 1500:
+                    n += 1
+                    self.assertLess(min(d), 5, r["name"])
+        self.assertGreater(n, 0)
+
     def test_clip_runs(self):
         line = [(-100, 0), (-50, 0), (0, 0), (50, 0), (100, 0), (100, 100)]
         self.assertEqual(G.clip_runs(line, (-10, -10, 10, 10)), [[(-50, 0), (0, 0), (50, 0)]])

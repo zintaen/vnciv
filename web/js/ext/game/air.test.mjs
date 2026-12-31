@@ -36,6 +36,11 @@ b = Object.assign(F.body(15, 0), { z: 6 });
 assert.equal(F.step(b, env, {}, dt), true); assert.equal(b.z, 6);
 for (let i = 0; i < 180 && b.z > 0; i++) F.step(b, env, { want: [0, -4] }, dt);
 assert.equal(b.z, 0, "walked off the edge and fell"); assert.ok(b.y < -5.4);
+b = Object.assign(F.body(-1, 0), { z: 0.5, air: true, vx: 5 }); { // off a quay whose foot is 3 m lower: he keeps his height, no drop in one frame
+  const ground = (x) => (x > 0 ? -3 : 0), flat = { top: () => 0, solidAt: () => false, ground }; let was = 0.5, most = 0, n = 0;
+  for (; b.air && n < 90; n++) { F.step(b, flat, { want: [5, 0] }, dt); const y = ground(b.x) + b.z; most = Math.max(most, was - y); was = y; }
+  assert.ok(b.x > 0 && was === -3 && most < 0.5, `fell ${most} m in one frame`);
+}
 b = Object.assign(F.body(9.2, 0), { z: 8, air: true, vx: 3 }); // falling onto it: stands on it
 for (let i = 0; i < 60 && b.air; i++) F.step(b, env, { want: [3, 0] }, dt);
 assert.equal(b.z, 6, `on the roof at ${b.x}`);
@@ -58,4 +63,6 @@ assert.ok(Math.abs(b.vy - 11.7 * Math.exp(-0.3 / F.AIR_DRAG)) < 0.05, `drag ${b.
 b = { air: true, vz: -1 };
 assert.equal(F.poseOf(b), "jump"); assert.equal(F.poseOf(b, "fall"), "fall"); assert.equal(F.poseOf({ air: true, vz: 5 }, "fall"), "jump");
 assert.equal(F.poseOf({ air: true, vz: -3 }), "fall"); assert.equal(F.poseOf(F.body(0, 0), "fall"), null);
+// over a shop's sill 0.28 m high and down behind it; a thing knee-high is no step
+for (const [h, up] of [[0.28, true], [0.5, false]]) { const s = F.body(0, 0), e = { top: (x) => (x > 1 && x < 2 ? h : 0), solidAt: () => false }; let hi = 0; for (let i = 0; i < 90; i++) { if (!F.step(s, e, { want: [1.4, 0] }, dt)) s.x += 1.4 * dt; hi = Math.max(hi, s.z); } assert.equal(hi > 0.2, up, `${h}: ${hi}`); assert.equal(s.z, 0); }
 console.log("air: ok");

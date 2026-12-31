@@ -14,7 +14,10 @@ import zlib
 from pathlib import Path
 import sys
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # (a computer without it opens HQ and the asset manager; only a model cannot be put in)
+    np = None
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -23,7 +26,7 @@ if str(ROOT) not in sys.path:
 from tools.glbsplit import gz, read_glb, subset  # noqa: E402
 
 BYTE, UBYTE, SHORT, USHORT, UINT, FLOAT = 5120, 5121, 5122, 5123, 5125, 5126
-_DTYPE = {
+_DTYPE = np and {
     BYTE: np.dtype("<i1"),
     UBYTE: np.dtype("<u1"),
     SHORT: np.dtype("<i2"),
@@ -53,6 +56,8 @@ def _gunzip_capped(data: bytes, cap: int = 256 << 20) -> bytes:
 
 def unwrap_glb(data: bytes) -> bytes:
     """Return uncompressed GLB bytes from raw `.glb` or `.glb.gz`, rejecting Draco/Meshopt and malformed containers."""
+    if np is None:
+        raise GlbError("Máy này thiếu thư viện numpy. Nhắn trợ lý: “cài numpy cho python3”")
     if not isinstance(data, (bytes, bytearray)) or len(data) < 20:
         raise GlbError("Tệp không phải GLB hợp lệ (quá ngắn)")
     raw = bytes(data)

@@ -7,6 +7,7 @@ import shutil
 import struct
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 
 import numpy as np
@@ -583,6 +584,12 @@ class DevApi(unittest.TestCase):
         self.assertEqual(post(want)["row"]["l"], 4)
         self.assertEqual(levels()[r["id"]]["l"], 4)
         self.assertEqual([f.read_bytes() for f in real], was, "the project's own files stay as they are")
+        with mock.patch.object(D.review, "gh", side_effect=AssertionError("GitHub was asked")):  # (judging contributions: never from the sandbox, never by somebody from outside)
+            for q, who in (("?sandbox=1", "owner"), ("", "outside")):
+                r = urllib.request.Request(f"{base}/dev-api/contribution{q}", json.dumps({"n": 1, "sha": "a" * 40, "do": "accept", "eye": [True] * 6}).encode(), {"Content-Type": "application/json", "Origin": base})
+                with mock.patch.object(D.rights, "level", return_value=who), self.assertRaises(urllib.error.HTTPError) as e:
+                    urllib.request.urlopen(r)
+                self.assertEqual(e.exception.code, 403, who)
 
 
 if __name__ == "__main__":

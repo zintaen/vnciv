@@ -48,7 +48,7 @@ const touch = (a, b) => [0, 1, 2].every((k) => a.lo[k] <= b.hi[k] + 0.01 && b.lo
 /** What is wrong with a model's wood: a list of words. */
 export function faults(g) {
   const all = limbs(g), bad = [], say = (e, t) => bad.push(`${t} at ${e.lo.map((v, k) => ((v + e.hi[k]) / 2).toFixed(1)).join(", ")}`);
-  const stand = all.filter((e) => Math.hypot(...sub(e.hi, e.lo)) > 0.25 && e.tris.length > 5); // (petals and chips are not limbs)
+  const stand = all.filter((e) => Math.hypot(...sub(e.hi, e.lo)) > 0.25 && e.tris.length > 3); // (petals and chips are not limbs)
   for (const e of stand) {
     const open = [...e.edges.values()].filter((n) => n === 1).length;
     if (open) { say(e, `an open end (${open} edges)`); continue; }
@@ -61,10 +61,8 @@ export function faults(g) {
   for (const e of stand) if (!at.has(e)) say(e, "a limb in the air");
   return bad;
 }
-// Not limbs broken by the cut, in the model files themselves: a coconut hangs without its stalk, the young tràm's top twigs start 3 cm beside its thin stem.
-const LOOSE = /^(palm_coconut|tree_tram_s3)/;
 let seen = 0; const wrong = [];
-for (const n of names) if (!LOOSE.test(n)) for (const { level } of L[n].lods) {
+for (const n of names) for (const { level } of L[n].lods) {
   if (level > 2) continue; // (a tree's is a picture; a potted plant's is seen under 4 % of the screen's height)
   const g = A.getAsset(level ? `${n}@${level}` : n)?.geometry; assert.ok(g, `${n} level ${level} loaded`);
   const f = faults(g); seen++;
@@ -81,3 +79,11 @@ for (const n of names) if (!LOOSE.test(n)) for (const { level } of L[n].lods) {
 assert.ok(seen > 100, `${seen} models`);
 assert.deepEqual(wrong, [], wrong.join("\n"));
 console.log(`limbs: ${seen} tree models (${names.length} kinds), every limb whole and joined to its stem`);
+// a crown keeps within what treeform.js crownAt says of it (kit.json reach): by that a tree stands clear of the wires (systems/flora.js fit)
+{ const F = await import("./world/treeform.js"), out = [];
+  for (const n of names) {
+    const P = A.getAsset(n).geometry.attributes.position; let most = 0;
+    for (let q = 0; q < 24; q++) { const f = F.treeForm(q * 7.3 + 1, q * 3.1 - 50); for (let i = 0; i < P.count; i += 2) { const v = F.shapeOf(f, V(P, i)); most = Math.max(most, Math.hypot(v[0], v[2]) - F.crownAt(f, A.kitInfo(n), Math.atan2(v[2], v[0]))); } }
+    if (most > 0.3) out.push(`${n}: ${most.toFixed(2)} m`);
+  }
+  assert.deepEqual(out, [], "crowns that reach farther than crownAt says"); }

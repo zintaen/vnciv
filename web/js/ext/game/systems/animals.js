@@ -2,8 +2,11 @@
 // catalog's pick for the scene's region, month and hour (setLifeKinds, ext/game/life3d.js). w.animals: the current plan.
 import { register } from "../registry.js";
 import { rng, pathOf, vehicleAt, animalAt, heightOf, ringArea, strollOf, lies as rests } from "../logic.js";
-import { getAsset, needLevel, waiting } from "../assets.js";
-import { tmpM, tmpQ, tmpS, tmpP, aE, out3 } from "../world/materials.js";
+import { getAsset, kitInfo, needLevel, waiting } from "../assets.js";
+import { parseGlbRaw } from "../chars.js";
+import { bonedAnimals, heeded, needOf } from "../world/boned.js";
+import { coatOf } from "../world/fur.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, aE, out3 } from "../world/materials.js";
 import { bodyDiscs } from "../world/place.js";
 import { turnTo } from "../../../core/util.js";
 import { depth } from "../../../core/rules/solid.js";
@@ -12,7 +15,7 @@ import { keepClear, react, SHY, wingGeo } from "../world/startle.js";
 import { walker, stepGait } from "../world/gait.js";
 import { stepBeast, strikeBeast } from "../world/beast.js";
 import { beastKg } from "../social/weight.js";
-import { Color, Matrix4, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
+import { CircleGeometry, Color, CylinderGeometry, IcosahedronGeometry, Matrix4, MeshLambertMaterial, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
 import { VEH } from "../../street/mix.js";
 
 /** Three hens on one round about (x, y): the same way, a third of it apart and at most two thirds of a pause out of step, so none walks into another (each on
@@ -79,7 +82,7 @@ register("scene", { id: "animals", order: 960, build(w) {
     // (none crosses a street: Law 36/2024 Article 32, no animal let loose on a road)
     return out;
   }
-  let lastAT = null, drawn = 0;
+  let lastAT = null, drawn = 0; const boned = bonedAnimals(w, parseGlbRaw);
   const legged = (a, n) => { const q = walker(a, n); return Object.assign(pool(q.geometry, q.material, n), { G: q.G, gait: q.gait }); }; // (its legs: world/gait.js)
   // what comes at them: the player on foot or its vehicle (w.ride) and the traffic round it, with their speeds [{x, y, vx, vy, L, W}]
   const T = [], was = new Map(), mW = new Matrix4(), mI = new Matrix4(), col = new Color();
@@ -88,16 +91,18 @@ register("scene", { id: "animals", order: 960, build(w) {
   const look = (dt) => {
     if (!(dt > 0)) return; T.length = 0; now = new Map(); const me = w.lastView || pl;
     if (w.ride) see("me", w.ride.x, w.ride.y, (w.ride.len || 2) / 2, (w.ride.w || 0.8) / 2, dt); else see("foot", me[0], me[1], 0, 0, dt);
-    for (const a of w.ext?.agents || []) if (a.alpha > 0.5 && Math.abs(a.x - me[0]) < 90 && Math.abs(a.y - me[1]) < 90) { const K = VEH[a.kind]; see(a.id, a.x, a.y, (a.len || K.lenM) / 2, (a.w || K.wM) / 2, dt); }
+    for (const a of w.carsAt?.(me[0], me[1], 90) || []) if (a.alpha > 0.5 && Math.abs(a.x - me[0]) < 90 && Math.abs(a.y - me[1]) < 90) { const K = VEH[a.kind]; see(a.id, a.x, a.y, (a.len || K.lenM) / 2, (a.w || K.wM) / 2, dt); }
     was.clear(); for (const [k, v] of now) was.set(k, v);
   };
+  /** Is a vehicle or somebody there at height z? A bird low over the road rises before it, as before a wall. */
+  const inTraffic = (x, y, z) => { let hit = false; const me = { x, y, r: 0.6, z0: z - 0.3, z1: z + 0.8 }, look = (b) => { hit ||= Math.abs(b.x - x) < 12 && Math.abs(b.y - y) < 12 && depth(me, { ...b, alt: undefined }) > 0; }; w.carBodies?.(look, x, y, 12); w.crowdBodies?.(look, x, y, 12); if (w.ride) look({ x: w.ride.x, y: w.ride.y, h: w.ride.h, L: w.ride.len || 2, W: w.ride.w || 0.8, z0: 0, z1: 1.8 }); return hit; };
   const free = (x, y) => !w.solidStill(x, y, 0.25, null, 0, false, true) && roadD(x, y) > 0.5;
   /** An animal keeps out of the others (those not placed yet this frame: where they stood), and small ones out of the vehicles (core/rules/solid.js). */
   const spots = new Map(), P2 = [0, 0]; // animal (or "me") → [x, y, r]
   const taken = (x, y, r, o, still) => { if (still(x, y)) return true; for (const [k, v] of spots) if (k !== o && Math.hypot(v[0] - x, v[1] - y) < r + v[2] - 0.01) return true; for (const v of w.drawn?.values() || []) if (Math.hypot(v[0] - x, v[1] - y) < r + 0.25) return true; P2[0] = x; P2[1] = y; w.clearOfCars?.(P2, r, () => true); return P2[0] !== x || P2[1] !== y || parkedAt(x, y, r).some((d) => Math.hypot(d[0] - x, d[1] - y) < r + d[2] - 0.01); };
   const parkedAt = (x, y, R) => sp.occ?.near(x, y, R, (k) => /^parked/.test(k)) || [];
   /** The vehicles near (x, y), parked, standing or driving, as discs [x, y, r]: a beast as big as a man goes round them too (a small one round the parked ones; clearOfCars keeps it out of the others). */
-  const vehiclesAt = (x, y, R) => { const out = parkedAt(x, y, R).map((d) => [d[0], d[1], d[2]]); w.carBodies?.((b) => { if (Math.hypot(b.x - x, b.y - y) < R + b.L / 2) out.push(...bodyDiscs(b.x, b.y, b.h, b.W, b.L, true)); }); return out; };
+  const vehiclesAt = (x, y, R) => { const out = parkedAt(x, y, R).map((d) => [d[0], d[1], d[2]]); w.carBodies?.((b) => { if (Math.hypot(b.x - x, b.y - y) < R + b.L / 2) out.push(...bodyDiscs(b.x, b.y, b.h, b.W, b.L, true)); }, x, y, R + 10); return out; };
   const roundOf = (s) => Math.hypot(Math.min(s.w, s.l), s.l) / 2; // (m: the circle its body turns in, corners too)
   const apart = (o, q, dt) => {
     const s = sizeOf(o.kind); if (!s) return; const r = roundOf(s), was = o.pose, placed = [...spots].filter(([k]) => k !== o).map(([, v]) => v).concat(o.slot === "duck" ? [] : s.l > 1.2 ? vehiclesAt(q[0], q[1], r + 4) : parkedAt(q[0], q[1], r + 2)), swims = o.slot === "duck", still = (x, y) => swims ? !wet(x, y) || block.hit(x, y, r) : (s.l > 1.2 && sp.clear(x, y) < s.l / 2) /* (a beast stands and walks beside the carriageway, no part of it over the edge; roadD is the way to the road's middle: with it one stood in the lane) */ || w.solidStill(x, y, Math.hypot(s.w, s.l) / 2, null, 0, false, true) || !!w.railSoon?.(x, y), pen = () => Math.max(0, ...placed.map(([x, y, R]) => r + R - Math.hypot(q[0] - x, q[1] - y))), hits = () => placed.some(([x, y, R]) => Math.hypot(q[0] - x, q[1] - y) < r + R - 0.01);
@@ -118,10 +123,10 @@ register("scene", { id: "animals", order: 960, build(w) {
     }
     spots.set(o, [q[0], q[1], r]);
   };
-  /** A beast as big as a man turns or steps into nobody (a buffalo gives way by turning first, and its rump went through who had run up beside it): the player, people, the traffic. It keeps its heading, or its
+  /** A beast as big as a man, and a dog, turns or steps into nobody and into no post (a buffalo gives way by turning first, and its rump went through who had run up beside it): the player, people, the traffic. It keeps its heading, or its
    *  place, or both. */
   const keepOut = (o, q) => {
-    const p = o.pose, z = sizeOf(o.kind), at = (x, y, h) => ({ x, y, h, L: z.l, W: Math.min(z.w, z.l) }), m = w.me || [...pl, null], up = m[2] == null ? 0 : m[2] - surface(m[0], m[1]), L = w.ride ? [{ x: w.ride.x, y: w.ride.y, h: w.ride.h, L: w.ride.len || 2, W: w.ride.w || 0.8, z0: 0, z1: 1.5 }] : [{ x: m[0], y: m[1], r: 0.3, z0: up, z1: up + 1.7 }], near = (b) => { if (Math.hypot(b.x - q[0], b.y - q[1]) < 12) L.push(b); }; w.crowdBodies?.(near); w.carBodies?.(near); for (const a of w.animals) { const s = a !== o && a.pose && sizeOf(a.kind); if (s) near({ x: a.pose[0], y: a.pose[1], h: a.pose[2], z0: a.pose[4] || 0, ...lies(a, s) }); }
+    const p = o.pose, z = sizeOf(o.kind), at = (x, y, h) => ({ x, y, h, L: z.l, W: Math.min(z.w, z.l) }), m = w.me || [...pl, null], up = m[2] == null ? 0 : m[2] - surface(m[0], m[1]), L = w.ride ? [{ x: w.ride.x, y: w.ride.y, h: w.ride.h, L: w.ride.len || 2, W: w.ride.w || 0.8, z0: 0, z1: 1.5 }] : [{ x: m[0], y: m[1], r: 0.3, z0: up, z1: up + 1.7 }], near = (b) => { if (Math.hypot(b.x - q[0], b.y - q[1]) < 12) L.push(b); }; w.crowdBodies?.(near, q[0], q[1], 12); w.carBodies?.(near, q[0], q[1], 12); for (const [x, y, r] of w.standing?.(q[0], q[1], 2.5) || []) L.push({ x, y, r, z0: 0, z1: 6 }); /* (a post beside it: a dog turned its side into one) */ for (const a of w.animals) { const s = a !== o && a.pose && sizeOf(a.kind); if (s) near({ x: a.pose[0], y: a.pose[1], h: a.pose[2], z0: a.pose[4] || 0, ...lies(a, s) }); }
     const k = keepClear(p, [q[0], q[1], o.hs], (x, y, h) => Math.max(0, ...L.map((c) => depth({ ...at(x, y, h), z0: 0, z1: z.h }, c)))); o.hs = k[2];
     if (k[0] !== q[0] || k[1] !== q[1]) { q[0] = k[0]; q[1] = k[1]; q[3] = 0; const me = spots.get(o); if (me) { me[0] = q[0]; me[1] = q[1]; } }
   };
@@ -134,10 +139,10 @@ register("scene", { id: "animals", order: 960, build(w) {
   /** Off it runs, the way (vx, vy) sends it (world/startle.js brings it home again). */
   const bolt = (o, vx, vy) => { const p = o.pose, b = o.base; if (SHY[o.slot] && b) o.st = { x: p[0] - b[0], y: p[1] - b[1], z: 0, h: o.hs ?? p[2], v: 0, mode: "go", t: 0, dir: Math.atan2(vy, vx), n: 1 }; };
   /** A thrown animal's next place: room there, and no deeper in a vehicle than it is (one hit from its other side slid 0.4 m into the player's car). */
-  const flies = (o, q, r) => { const s = sizeOf(o.kind), can = room(o, r), L = []; if (!s) return can; const near = (b) => { if (Math.hypot(b.x - q[0], b.y - q[1]) < 12) L.push(b); }; if (w.ride) near({ x: w.ride.x, y: w.ride.y, h: w.ride.h, L: w.ride.len || 2, W: w.ride.w || 0.8, z0: 0, z1: 1.5 }); w.carBodies?.(near);
+  const flies = (o, q, r) => { const s = sizeOf(o.kind), can = room(o, r), L = []; if (!s) return can; const near = (b) => { if (Math.hypot(b.x - q[0], b.y - q[1]) < 12) L.push(b); }; if (w.ride) near({ x: w.ride.x, y: w.ride.y, h: w.ride.h, L: w.ride.len || 2, W: w.ride.w || 0.8, z0: 0, z1: 1.5 }); w.carBodies?.(near, q[0], q[1], 12);
     const z = o.fall.z || 0, in_ = (x, y) => Math.max(0, ...L.map((b) => depth({ x, y, h: o.pose[2], ...lies(o, s), z0: z, z1: z + s.h }, b))), was = in_(q[0], q[1]); return (x, y) => can(x, y) && in_(x, y) <= was + 1e-6; };
   const room = (o, r) => (x, y) => (o.slot === "duck" ? wet(x, y) : !wet(x, y) && !w.solidStill(x, y, r, null, 0, false, true)) && ![...spots].some(([k, v]) => k !== o && Math.hypot(v[0] - x, v[1] - y) < r + v[2]);
-  /** The animals within r of (x, y) for a blow: [{id, x, y, h, L, W, z0, z1, kg, vx, vy, hit(vx, vy, vz: m/s it is given) → step 0..4, push(dx, dy): out of what struck it}]. */
+  /** The animals within r of (x, y) for a blow: [{id, x, y, h, L, W, z0, z1, kg, vx, vy, hit(vx, vy, vz: m/s it is given) → step 0..4, push(dx, dy): out of what struck it → was there room}]. */
   w.beasts = (x, y, r) => w.animals.flatMap((o, i) => { const p = o.pose, q = p && sizeOf(o.kind); if (!q || Math.hypot(p[0] - x, p[1] - y) > r + q.l / 2) return [];
     return [{ id: `animal${i}`, slot: o.slot, x: p[0], y: p[1], h: p[2], z0: p[4] || 0, ...lies(o, q), ...(!o.fall && { W: q.b }), kg: beastKg(o.kind, q.l), vx: o.fall?.vx || 0, vy: o.fall?.vy || 0,
       hit(vx, vy, vz) { const s = strikeBeast({ h: p[2], four: /dog|buffalo/.test(o.slot), fall: o.fall }, vx, vy, vz); if (s.fall) { o.fall = s.fall; o.st = null; } else if (s.step) bolt(o, vx, vy); w.moved?.(); return s.step; },
@@ -150,6 +155,41 @@ register("scene", { id: "animals", order: 960, build(w) {
     const b = g.boundingBox, c = g.attributes.color, n = [0, 0, 0]; if (c) for (let i = 0; i < c.count; i++) { n[0] += c.getX(i) / c.count; n[1] += c.getY(i) / c.count; n[2] += c.getZ(i) / c.count; }
     const P = g.attributes.position, zm = (b.min.z + b.max.z) / 2; let trunk = 0, low = 0; for (let i = 0; i < P.count; i++) { const x = Math.abs(P.getX(i)); low = Math.max(low, x * Math.sin(LIE) - (P.getY(i) - b.min.y) * Math.cos(LIE)); if (Math.abs(P.getZ(i) - zm) < 0.1 * (b.max.z - b.min.z)) trunk = Math.max(trunk, x * 2); } // (its trunk, without horns or wings; low: how far it must be raised to lie on the ground)
     size.set(kind, (q = { low, b: trunk || b.max.x - b.min.x, h: b.max.y - b.min.y, l: b.max.z - b.min.z, w: b.max.x - b.min.x, c: c ? n : [0.8, 0.8, 0.78] })); return q;
+  };
+  // what an animal leaves: a wet patch, droppings; both dry, shrink and are gone (nothing is ever left on people, vehicles, plinths or signs, nor near an altar, a grave, a flag, heritage or food, world/boned.js heeded: it goes to a trunk or a lamp post, or on open ground)
+  const LEFT = [], DRY = 100, FLOW = 1.5; let wetPool = null, dropPool = null, jetPool = null;
+  const alone = (o) => { for (const [k, v] of spots) if (k !== o && Math.hypot(v[0] - o.pose[0], v[1] - o.pose[1]) < 1.6 + v[2]) return false; for (const v of w.drawn?.values() || []) if (Math.hypot(v[0] - o.pose[0], v[1] - o.pose[1]) < 1.8) return false; return true; };
+  /** Its need at this stop, once a stop; a dog turns its left side to the post it marks. */
+  const relieve = (o, rig, t, q) => {
+    const [P, W] = strollOf(o), u = t + o.ph * P, n = Math.floor(u / P), len = boned.len(rig), p = u - n * P; if (!len || !o.pose || o.fall || o.st || o.held || q[3] > 0.05) { if (q[3] > 0.05 || o.fall || o.st) o.need = null; return; }
+    if (o.stop !== n) {
+      o.stop = n; o.need = o.lie = o.leaf = null; if (p > 0.5) return; const [x, y] = o.pose, post = (sp.occ?.near(x, y, 1.1, (k) => k === "street" || k === "rooted") || []).find((d) => d[2] < 0.5);
+      if ((o.need = needOf(o, n, post, alone(o), len)) && heeded(x, y, w)) o.need = null; if (o.need) { o.face = o.need === "pee" ? Math.atan2(post[1] - y, post[0] - x) - Math.PI / 2 : null; o.aim = post ? Math.min(0.3, Math.hypot(post[0] - x, post[1] - y) - post[2]) : 0; o.lie = o.need === "scrape" ? null : t + P - W - p - (o.need === "poo" ? 1.2 : len[o.need] - 0.7); }
+    }
+    if (len.rear && !o.need && o.leaf === null) { const e = sp.occ?.near(o.pose[0], o.pose[1], 1.9, (k) => k === "rooted")?.[0]; o.leaf = e && Math.hypot(e[0] - o.pose[0], e[1] - o.pose[1]) > 0.8 + e[2] ? Math.atan2(e[1] - o.pose[1], e[0] - o.pose[0]) : undefined; } // (a goat reaches up into a tree, never into the air)
+    if (o.need ? o.face != null : o.leaf != null) q[2] = o.need ? o.face : o.leaf;
+    if (o.lie && t > o.lie) { const s = sizeOf(o.kind), [x, y, h] = o.pose, lifts = o.need === "pee", side = lifts ? o.aim : 0, back = lifts ? 0.22 : 0.3, sb = s && s.l * (lifts ? 0.08 : 0.27); if (s) LEFT.push({ from: o.need === "poo" ? null : [x - Math.cos(h) * sb - Math.sin(h) * 0.02, y - Math.sin(h) * sb + Math.cos(h) * 0.02, s.h * (lifts ? 0.42 : 0.2)], x: x - Math.cos(h) * s.l * back - Math.sin(h) * side, y: y - Math.sin(h) * s.l * back + Math.cos(h) * side, t, r: Math.sqrt(s.l) * (o.need === "poo" ? 1 : 0.13), poo: o.need === "poo", cow: s.l > 1.2, ph: o.ph }); if (LEFT.length > 24) LEFT.shift(); o.lie = null; }
+  };
+  /** The stream itself, FLOW s long: it falls in an arc from the animal to the patch, unsteady, thinner as it falls, and is drawn off from above when it ends. */
+  const jA = new Vector3(), jB = new Vector3(), JET = 12;
+  const jet = (l, a, y) => {
+    const [X, Y, H] = l.from, at = (u, v) => v.set(X + (l.x - X) * u, y + H * (1 - u * (0.25 + 0.75 * u)), -(Y + (l.y - Y) * u)), len = 0.22; // (0.22 s to the ground)
+    for (let i = 0; i < JET; i++) {
+      const u = i / JET, m = u + 0.5 / JET; if (m * len > a || m * len < a - FLOW) continue; at(u, jA); at(u + 1 / JET, jB); const d = jB.sub(jA), L = d.length(), r = 0.0034 * (1 - 0.4 * m) * (0.75 + 0.45 * Math.sin(m * 21 - a * 47) * m);
+      tmpM.compose(jA.addScaledVector(d, 0.5), tmpQ.setFromUnitVectors(UP, d.divideScalar(L)), tmpS.set(r, L * 1.06, r)); jetPool.put(tmpM);
+    }
+  };
+  const leavings = (t) => {
+    for (let i = LEFT.length; i--;) if (t - LEFT[i].t > DRY || t < LEFT[i].t) LEFT.splice(i, 1); if (!LEFT.length && !wetPool) return;
+    wetPool ||= pool(new CircleGeometry(1, 18).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#2b2722", transparent: true, opacity: 0.34, depthWrite: false }), 24, false); jetPool ||= pool(new CylinderGeometry(1, 1, 1, 6), new MeshStandardMaterial({ color: "#e8d890", transparent: true, opacity: 0.6, roughness: 0.12 }), JET * 4, false); dropPool ||= pool(new IcosahedronGeometry(1, 1), new MeshLambertMaterial({ color: "#4a3521" }), 96, false); wetPool.m.castShadow = false;
+    wetPool.reset(); dropPool.reset(); jetPool.reset();
+    for (const l of LEFT) {
+      const a = t - l.t, k = Math.min(1, a / (l.from ? FLOW : 0.8)) * Math.min(1, (DRY - a) / 40), y = surface(l.x, l.y); // (it spreads at once, as long as it runs, and dries over the last 40 s)
+      if (l.from && a < FLOW + 0.22) jet(l, a, y);
+      if (!l.poo || l.cow) { const r = l.poo ? 0.17 : l.r; mW.makeScale(r * k, 1, r * 0.8 * k); mW.elements[12] = l.x; mW.elements[13] = y + 0.012; mW.elements[14] = -l.y; wetPool.put(mW); if (!l.poo) continue; }
+      for (let j = 0; j < 3; j++) { const r = l.cow ? 0.10 : 0.017, b = l.ph * 9 + j * 2.1, d = l.cow ? 0.05 : 0.02; mW.makeScale(r * k, r * (l.cow ? 0.28 : 0.8) * k, r * (l.cow ? 1 : 1.5) * k); mW.elements[12] = l.x + Math.cos(b) * d; mW.elements[13] = y + r * 0.2; mW.elements[14] = -l.y - Math.sin(b) * d; dropPool.put(mW); }
+    }
+    wetPool.done(); dropPool.done(); jetPool.done();
   };
   const flap = (o, t, k, fly) => { // (tmpM: the bird)
     const q = sizeOf(o.kind); if (!q) return;
@@ -176,9 +216,11 @@ register("scene", { id: "animals", order: 960, build(w) {
           let up = 0, beat = 0, lying = 0; const base = (o.base ||= [0, 0]); base[0] = out3[0]; base[1] = out3[1];
           if (o.fall) { // (thrown: world/beast.js)
             const f = o.fall, q = [o.pose[0], o.pose[1]], s = sizeOf(o.kind); if (dtA > 0 && !stepBeast(f, q, dtA, flies(o, q, s ? Math.min(s.w, s.l) / 2 : 0.2), s ? 0.55 * Math.sqrt(s.h) : 0.3)) { o.fall = null; o.pose[0] = q[0]; o.pose[1] = q[1]; o.pose[4] = 0; bolt(o, Math.cos(o.hs) + (f.vx || 0), Math.sin(o.hs) + (f.vy || 0)); }
+            if (s && s.l < 1.2 && dtA > 0 && f.z < 0.5) { const r = s.l / 2, can = room(o, Math.min(s.w, s.l) / 2); P2[0] = q[0]; P2[1] = q[1]; w.clearOfCars?.(P2, r, can); if (can(P2[0], P2[1])) { q[0] = P2[0]; q[1] = P2[1]; } } // (it cannot slide on, and the vehicle can: a hen lay between a wall and the bumper, 20 cm in it. Out by the nearest side with room)
             out3[0] = q[0]; out3[1] = q[1]; out3[2] = o.hs; out3[3] = 0; up = f.z; lying = o.fall ? f.side * f.roll * f.roll * LIE : 0; if (s) spots.set(o, [q[0], q[1], roundOf(s)]);
           } else if (SHY[o.slot] && dtA > 0 && (!rests(o) || o.st)) { // (out of the way of who comes: world/startle.js)
-            const r = react(o, o.slot, out3, T, dtA, free, wet, (x, y, z) => block.hit(x, y, 0.4) && block.top(x, y, 0.4) > z - 0.5); if (r !== out3) { out3[0] = r[0]; out3[1] = r[1]; out3[2] = r[2]; out3[3] = r[3]; up = r[4]; beat = r[5]; o.hs = r[2]; }
+            if (!o.st && !o.p && o.pose) { const dx = o.pose[0] - out3[0], dy = o.pose[1] - out3[1]; if (Math.hypot(dx, dy) > 0.5) { o.x += dx; o.y += dy; base[0] = out3[0] += dx; base[1] = out3[1] += dy; } } // (set down beside its place, which something fills: that is its place now, and it looks from there. A hen in Tuy Hòa stood in the car's way and looked from 3 m beside it)
+            const r = react(o, o.slot, out3, T, dtA, free, wet, (x, y, z) => (block.hit(x, y, 0.4) && block.top(x, y, 0.4) > z - 0.5) || inTraffic(x, y, z)); if (r !== out3) { out3[0] = r[0]; out3[1] = r[1]; out3[2] = r[2]; out3[3] = r[3]; up = r[4]; beat = r[5]; o.hs = r[2]; }
           }
           let aside = false; // (a small one made to give way turns as fast as one that flees: world/startle.js)
           if (o.slot !== "egret" && !lying && !o.fall) {
@@ -186,26 +228,30 @@ register("scene", { id: "animals", order: 960, build(w) {
             if (up < 0.1 && p && dtA > 0 && Math.hypot(out3[0] - x, out3[1] - y) > 0.01) { // (moved aside: it faces and steps the way it really goes)
               const dx = out3[0] - p[0], dy = out3[1] - p[1], v = Math.hypot(dx, dy) / dtA; if (v > 0.1) { out3[2] = Math.atan2(dy, dx); out3[3] = Math.min(v, 3); aside = sizeOf(o.kind)?.l < 1.2; } else out3[3] = 0;
               const me = spots.get(o); // (it turns first, standing, then goes; one that is pushed gives way at once)
-              if (me && v > 0.1 && Math.cos(out3[2] - (o.hs ?? out3[2])) < 0.85 && !(sizeOf(o.kind).l < 1.2 && (P2[0] = p[0], P2[1] = p[1], w.clearOfCars?.(P2, me[2] + 0.1), Math.hypot(P2[0] - p[0], P2[1] - p[1]) > 0.01)) && ![...spots].some(([k, [a, b, R]]) => k !== o && Math.hypot(p[0] - a, p[1] - b) < R + me[2] - 0.01)) { me[0] = out3[0] = p[0]; me[1] = out3[1] = p[1]; out3[3] = 0; }
+              if (me && v > 0.1 && Math.cos(out3[2] - (o.hs ?? out3[2])) < 0.85 && !(sizeOf(o.kind).l < 1.2 && (P2[0] = p[0], P2[1] = p[1], w.clearOfCars?.(P2, me[2] + 0.1), Math.hypot(P2[0] - p[0], P2[1] - p[1]) > 0.01 || w.solidStill(p[0], p[1], me[2] - 0.02, null, 0, false, true))) && ![...spots].some(([k, [a, b, R]]) => k !== o && Math.hypot(p[0] - a, p[1] - b) < R + me[2] - 0.01)) { me[0] = out3[0] = p[0]; me[1] = out3[1] = p[1]; out3[3] = 0; }
             }
           }
           // turns are smooth (a buffalo turning round at the end of its walk turns standing); standing: a chicken pecks,
           // a buffalo grazes head down; o.pose = what was drawn (tools/regress.py motion3d)
+          const rig = kitInfo(o.kind)?.rig; if (rig) relieve(o, rig, t, out3);
           o.hs = o.hs === undefined ? out3[2] : turnTo(o.hs, out3[2], (aside ? 11 : 2.5) * dtA);
-          if (o.pose && !lying && dtA > 0 && sizeOf(o.kind)?.l > 1.2) keepOut(o, out3);
+          if (o.pose && !lying && dtA > 0 && up < 0.1 && sizeOf(o.kind)?.l > 0.6) keepOut(o, out3);
           const still = out3[3] < 0.05;
           const peck = !still ? 0 : o.slot === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : o.slot === "buffalo" && !ap.G ? 0.12 + 0.05 * Math.sin(t * 0.5 + o.ph) : 0;
           const ps = (o.pose ||= [0, 0, 0, 0]); ps[0] = out3[0]; ps[1] = out3[1]; ps[2] = o.hs; ps[3] = out3[3]; ps[4] = up;
           tmpQ.setFromEuler(aE.set(o.slot === "egret" && up > 0.05 ? Math.min(0.9, up * 0.6) : peck, o.hs + Math.PI / 2, 0));
           tmpM.compose(tmpP.set(out3[0], o.slot === "duck" ? ground0(out3[0], out3[1]) + 0.08 : surface(out3[0], out3[1]) + kitDy(o.kind) + up, -out3[1]), tmpQ, tmpS.set(1, 1, 1)); // (a duck floats on the water)
+          if (rig && boned.draw(o, rig, tmpM, t, out3[3], strollOf(o), dtA)) continue;
           if (lying) { const s = sizeOf(o.kind); if (s) { mI.makeRotationZ(lying); mI.elements[12] = (s.h / 2) * Math.sin(lying); mI.elements[13] = s.low * Math.abs(Math.sin(lying)) / Math.sin(LIE); tmpM.multiply(mI); } }
           const at = ap.at(); ap.put(tmpM);
+          if (rig && ap.at() > at) { ap.m.setColorAt(at, coatOf(o.ph)); ap.m.instanceColor.needsUpdate = true; } // (the same coat as near by)
           if (ap.G) { // its legs; standing on open ground it grazes, its head up again now and then
             const q = stepGait((o.gait ||= [o.ph, 0, 0]), o.slot === "duck" ? 0 : out3[3], ap.G.leg, o.slot === "buffalo" && !o.fall && Math.sin(t * 0.35 + o.ph) > -0.5 ? ap.G.dip : 0, dtA);
             if (ap.at() > at) ap.gait.setXYZ(at, q[0], q[1], q[2]);
           }
           if (beat > 0) flap(o, t, beat, o.slot === "egret");
         }
+        boned.end(); leavings(t);
         for (const p of apool.values()) { p.done(); if (p.gait) p.gait.needsUpdate = true; }
         if (wings) { wings.done(); if (wings.m.instanceColor) wings.m.instanceColor.needsUpdate = true; }
       }

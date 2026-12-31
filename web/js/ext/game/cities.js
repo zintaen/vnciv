@@ -80,6 +80,10 @@ function archive(m) {
   return arc;
 }
 
+const span = (r) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i + 1 < r.length; i += 2) { a = Math.min(a, r[i]); c = Math.max(c, r[i]); b = Math.min(b, r[i + 1]); d = Math.max(d, r[i + 1]); } return [a, b, c, d]; };
+/** Is it one outline twice (each simplified in its own way)? */
+const sameRing = (a, b) => { const q = span(b); return span(a).every((v, i) => Math.abs(v - q[i]) < 3); };
+
 /** Footprint rows [h, src, x0, y0, …] from a scene file's columns {h, s, n, x, y} (pipeline/build/game_city.py pack_rows:
  *  each vertex a step from the one before), or the rows themselves in a file written before them. */
 export function unpackRows(d) {
@@ -110,7 +114,7 @@ async function fromJson(c) {
 export function loadCity(id, { prefer = "archive" } = {}) {
   const key = `${id}|${prefer}`;
   if (cache.has(key)) return cache.get(key);
-  const sites = json("services").catch(() => null);
+  const sites = json("services").catch(() => null), isles = json("isles").catch(() => null);
   const p = (async () => {
     const m = await listCities();
     const o = openRow(m, id); if (o) return openDoc(o);
@@ -121,11 +125,20 @@ export function loadCity(id, { prefer = "archive" } = {}) {
       if (!c.fallback) throw e;
       return fromJson(c);
     }
-  })().then(async (d) => { const s = (await sites)?.scenes?.[id]; d.buildings_ms = unpackRows(d.buildings_ms); let k = 0; for (const n of d.unseen_ms || []) if (d.buildings_ms[(k += n)]) d.buildings_ms[k].gone = true; for (const [rows, steps] of [[d.buildings, d.posts], [d.buildings_ms, d.posts_ms]]) { let j = 0; for (const n of steps || []) if (rows[(j += n)]) rows[j].posts = true; } if (d.kept) d.kept.rings = keptRings(d); return s ? Object.assign(d, { services: s }) : d; }); // (real clinics, police posts and phở shops: social/hubs3d.js)
+  })().then(async (d) => { const s = (await sites)?.scenes?.[id]; d.buildings_ms = unpackRows(d.buildings_ms); let k = 0; for (const n of d.unseen_ms || []) if (d.buildings_ms[(k += n)]) d.buildings_ms[k].gone = true; for (const [rows, steps] of [[d.buildings, d.posts], [d.buildings_ms, d.posts_ms]]) { let j = 0; for (const n of steps || []) if (rows[(j += n)]) rows[j].posts = true; } if (d.kept) d.kept.rings = keptRings(d); if (d.land) d.land = d.land.map(unstep); const alone = (rows, water) => rows?.filter((r) => !(water || []).some((w) => sameRing(w, r))), E = alone((await isles)?.past?.[id], d.water_out); if (E?.length && d.water_out) d.isles_out = E; const I = alone((await isles)?.scenes?.[id], d.water); if (I?.length && !d.holes) { d.isles = I; d.land = (d.land || []).concat(I); d.holes = true; } /* (not a hole that another water fills, a basin in a river: Quy Nhơn's lay pale in it; the islands in its lakes and rivers, which the square's own outlines leave out: pipeline/build/game_isles.py) */ return s ? Object.assign(d, { services: s }) : d; }); // (real clinics, police posts and phở shops: social/hubs3d.js)
   p.catch(() => cache.delete(key)); // a failure is not remembered
   cache.set(key, p);
   while (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value);
   return p;
+}
+
+/** The strip of land under a causeway comes from a raster of 2 m (pipeline/build/game_city.py banks): its edge went up and down in steps like a saw beside the road. A ring of such steps → the same
+ *  with its corners cut at the middle of each step (a long side keeps its place); any other ring as it is. */
+export function unstep(r) {
+  const n = r.length / 2; let steps = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (r[2 * i] % 2 || r[2 * i + 1] % 2) return r; if ((r[2 * i] === r[2 * j]) !== (r[2 * i + 1] === r[2 * j + 1])) steps++; }
+  if (n < 12 || steps < 0.6 * n) return r; const o = [];
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n, x = r[2 * i], y = r[2 * i + 1], dx = r[2 * j] - x, dy = r[2 * j + 1] - y, L = Math.hypot(dx, dy); for (const t of L > 4 ? [1 / L, 1 - 1 / L] : [0.5]) o.push(x + dx * t, y + dy * t); }
+  return o;
 }
 
 /** What never breaks in a scene (pipeline/build/game_kept.py: rows of its houses as the archive numbers them, and grounds): their outlines. */
@@ -144,6 +157,8 @@ export const loadTransit = () => (once.transit ??= E().fetch(url("data/transit.j
 }).catch((e) => { delete once.transit; throw e; }));
 /** What each part of a vehicle stands (data/game/hurt.json; drive/blow.js). */
 export const loadHurt = () => json("hurt");
+/** The materials and the things of the street (data/game/physics.json; world/knock.js, physics/street.js). */
+export const loadPhysics = () => json("physics");
 /** The passport (data/game/passport.json): provinces, their scenes and landmark stamps. */
 export const loadPassport = () => json("passport");
 /** The landmark registry (data/game/landmarks.json): famous places, their tier and OSM parts (landmarks.js draws them). */

@@ -2,6 +2,7 @@
 // street trees, power poles and lamps along the streets, trees in the parks, and the things in front of the shops.
 // Rules: on the sidewalk side of a street, never on any carriageway (core/space.js clear: the drawn width of every
 // road, not only the street a thing is planted along), never in a building or in water (lamps may stand on bridges, trees and poles not: onDeck).
+import { buried } from "./underground.js";
 import { pathOf, along, planCrowd, walkerAt, toLocal as toLocalL } from "../logic.js";
 import { rng, angDiff, turnTo } from "../../../core/util.js";
 import { scatter, inside } from "../geom.js";
@@ -21,7 +22,8 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
     for (let s = step / 2, k = 0; s < p.len && n < cap; s += step, k++) {
       for (const sd of sides(k)) for (const d of [0, ...slide]) {
         along(p, s + d, out);
-        const x = out[0] + Math.sin(out[2]) * (w + gap) * sd, y = out[1] - Math.cos(out[2]) * (w + gap) * sd;
+        const g = !dry && (sp.wet(out[0], out[1]) || sp.raised?.(out[0], out[1])) ? Math.min(gap, 1) : gap; // (a bridge's footway is 1.2 m wide, bridges.js BRIDGE_SIDEWALK: a post stands on it, inside the rail. At 1.6 m it stood in the river beside the deck)
+        const x = out[0] + Math.sin(out[2]) * (w + g) * sd, y = out[1] - Math.cos(out[2]) * (w + g) * sd;
         if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || (sp.posts || sp.clear)(x, y) < r || (dry && !(sp.dry ? sp.dry(x, y, 1.5) : !sp.wet(x, y)))) { if (d) continue; break; }
         if (corner && [-corner, corner].some((q) => (sp.posts || sp.clear)(x + Math.cos(out[2]) * q, y + Math.sin(out[2]) * q) < 0)) break;
         if (!d) n++; if (fn(x, y, out[2], sd, row) !== false) break;
@@ -31,11 +33,11 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
   return n;
 }
 
-/** Street furniture of a scene: {trees: [[x, y, kind 0 bàng | 1 sao | 2 dầu, of middle height only?]], poles: [[x, y, heading]], lamps:
+/** Street furniture of a scene: {trees: [[x, y, kind 0 bàng | 1 sao | 2 dầu, of middle height only?]], poles: [[x, y, heading, with a transformer?]], lamps:
  *  [[x, y, heading, side]]}. r: the scene's seeded rng (park trees first, then the street trees). */
 /** Illustrative street furniture: spacing rules (catalog/infer.json furniture: classes, every_m, sides, r); these are
  *  its values, the scenes' defaults. */
-export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, tall: { walk_m: 3, every_m: 14 }, middle: { classes: [2, 3], every_m: 12 }, corner_m: 5, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2, 3, 4], every_m: 25, sides: [-1], head_m: 7.3, r: 0.2 } }; // (lamps: every street to residential, owner 2026-12-08)
+export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, tall: { walk_m: 3, every_m: 14 }, middle: { classes: [2, 3], every_m: 12 }, corner_m: 5, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], kerb_m: 0.5, r: 0.25, transformer_m: 300 }, lamps: { classes: [0, 1, 2, 3, 4], every_m: 25, sides: [-1], head_m: 7.3, r: 0.2 } }; // (lamps: every street to residential, owner 2026-12-08)
 /** The street trees by the pavement (Circular 20/2005/TT-BXD, QCVN 14:2026/BXD table 1: over 15 m tall 12 to 15 m apart, 10 to 15 m tall 8 to 12 m apart; none within 5 m of a corner). New trees
  *  would ask 5 m of pavement, which no street of ours has: these stand for the old ones the rules let stay, the tall kinds only where the pavement is widest; a small street keeps its
  *  16 m, since few of them are planted all along. → [m between two, tall?]. */
@@ -65,10 +67,38 @@ export function furniture(C, rows, sp, r, F = FURNITURE) {
   const lit = hangers(lamps.map((l) => [l[0], l[1], 0])), dark = (x, y) => !lit(x, y, LAMP_FREE).length;
   for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) if ((sp.posts || sp.clear)(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y) && dark(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
   streetSpots(rows, sp, { cls: T.classes, every: (row) => treeRule(T, row)[0], side: T.sides, cap: 2400, r: T.r, half, town: true, corner: T.corner_m, slide: [3, -3, 5, -5] }, (x, y, h, sd, row) => { if (!dark(x, y)) return false; const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2, tall = treeRule(T, row)[1]; return at(trees, x, y, TRUNK_R, [x, y, tall ? k : 0, !tall]); }); // (5: pedestrian streets too)
-  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half, slide: [2.5, -2.5, 4, -4, 6, -6] }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h], -2.0));
+  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, gap: P.kerb_m, r: P.r, half, slide: [2.5, -2.5, 4, -4, 6, -6] }, (x, y, h) => !(C.map && buried(C.map.x + x / C.map.m_per_unit, C.map.y - y / C.map.m_per_unit)) && at(poles, x, y, POST_R, [x, y, h + Math.PI], -2.0)); // (by the kerb, the cables to the road's side: the trees stand further in, and lose only that side of their crown)
+  // a transformer stands on one pole in transformer_m of wired street: our own estimate. The one figure found: a low voltage line reaches at most 500 m from its station in a town (the grid plan of Phú Thọ, Sở Công Thương)
+  let wired = P.transformer_m / 2; poles.forEach((p, i) => { const q = poles[i - 1]; wired += q ? Math.min(P.every_m, Math.hypot(p[0] - q[0], p[1] - q[1])) : 0; if (P.transformer_m && wired >= P.transformer_m) { wired -= P.transformer_m; p.push(1); } });
   return { trees, poles, lamps };
 }
 
+/** What hangs on a street's power poles (the crossarms' insulators; under them the telecom bundle of Hà Nội and Sài Gòn, a dozen cables, each its
+ *  own sag), all to the road's side of the pole, away from the trees (crossarms to one side, "xà lệch"): [m to the side, m up at the pole, sag]. */
+export const WIRE = [[1.9, 9.55, 0.55], [0.45, 9.55, 0.6], [1.6, 8.75, 0.75], [0.45, 8.75, 0.8],
+  [0.35, 7.9, 0.9], [0.4, 7.7, 1.15], [0.3, 7.6, 0.75], [0.45, 7.4, 1.3], [0.25, 7.3, 1.0], [0.5, 7.15, 1.45], [0.38, 6.9, 1.2], [0.28, 7.5, 1.05]];
+/** The wires from pole to pole (poles: [[x, y, heading]], gnd: the ground): [{a, b: its poles, A, B: its ends [x, up, -y], sag, ga, gb}]. */
+export function poleSpans(poles, gnd) {
+  const out = [];
+  for (let b = 1; b < poles.length; b++) {
+    const [px, py, ph] = poles[b - 1], [x, y, hd] = poles[b]; if (Math.hypot(px - x, py - y) >= 45) continue; // (else the next pole on, most likely, the same street)
+    const ga = gnd(px, py), gb = gnd(x, y);
+    for (const [o, h, sag] of WIRE) out.push({ a: b - 1, b, A: [px + Math.sin(ph) * o, h + ga, -(py - Math.cos(ph) * o)], B: [x + Math.sin(hd) * o, h + gb, -(y - Math.cos(hd) * o)], sag, ga, gb });
+  }
+  return out;
+}
+/** A small street lamp on a power pole ([x, y, heading]), its arm over the road as the pole's crossarms are: a row of systems/lamps.js [x, y, heading, side, size]. */
+export const poleLamp = ([x, y, hd]) => [x, y, hd, -1, 0.85];
+/** From a lamp's post to the point under its head [x, y], m, at size 1. */
+export const lampReach = ([, , hd, side]) => [-Math.sin(hd) * side * 1.9, Math.cos(hd) * side * 1.9];
+/** A point of a hanging wire, u of the way from A to B: [x, up, -y]. */
+export const onWire = ({ A, B, sag }, u) => [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u - sag * 4 * u * (1 - u), A[2] + (B[2] - A[2]) * u];
+/** m from a power line within which the city plants its low trees, as under real lines (systems/flora.js LOW). */
+export const UNDER = 7;
+export function underWires(poles) {
+  const g = new Map(), key = (i, j) => i * 100003 + j; for (let b = 1; b < poles.length; b++) { const p = poles[b - 1], q = poles[b]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) >= 45) continue; const k = key(Math.floor((p[0] + q[0]) / 60), Math.floor((p[1] + q[1]) / 60)); (g.get(k) || g.set(k, []).get(k)).push([p, q]); }
+  return (x, y, R = UNDER) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [p, q] of g.get(key(Math.floor(x / 30) + i, Math.floor(y / 30) + j)) || []) { const dx = q[0] - p[0], dy = q[1] - p[1], u = Math.min(1, Math.max(0, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(p[0] + dx * u - x, p[1] + dy * u - y) < R) return true; } return false; };
+}
 // trees per 100 m cell by the country layer's land-use class (country.js TREES_PER_CELL: procedural decoration, not
 // data); only where the ground plan leaves room (≥ 1.5 m off a carriageway and a track, out of buildings, 2 m off water)
 export const TREES = { 2: 0.15, 3: 0.5, 4: 26, 5: 5, 6: 0.3, 7: 0.6, 8: 0.2, 11: 0.4, 12: 26, 15: 0.2 }; // (a hectare; a forest's crowns nearly close: from above it was one, the far picture's 70, and thinned out to a park as the street's square came in)
@@ -194,10 +224,10 @@ export function occupancy(cell = 6) {
     set(key, discs) {
       for (const c of own.get(key) || []) { const a = g.get(c); if (a) g.set(c, a.filter((d) => d[3] !== key)); }
       const cs = new Set();
-      for (const [x, y, r] of discs) { const c = K(Math.floor(x / cell), Math.floor(y / cell)); (g.get(c) || g.set(c, []).get(c)).push([x, y, r, key]); cs.add(c); }
+      for (const [x, y, r, , body] of discs) { const c = K(Math.floor(x / cell), Math.floor(y / cell)); (g.get(c) || g.set(c, []).get(c)).push(body ? [x, y, r, key, body] : [x, y, r, key]); cs.add(c); } // (body: the one thing that several discs make up)
       own.set(key, cs);
     },
-    add(key, discs) { const cs = own.get(key) || new Set(); for (const [x, y, r] of discs) { const c = K(Math.floor(x / cell), Math.floor(y / cell)); (g.get(c) || g.set(c, []).get(c)).push([x, y, r, key]); cs.add(c); } own.set(key, cs); },
+    add(key, discs) { const cs = own.get(key) || new Set(); for (const [x, y, r, , body] of discs) { const c = K(Math.floor(x / cell), Math.floor(y / cell)); (g.get(c) || g.set(c, []).get(c)).push(body ? [x, y, r, key, body] : [x, y, r, key]); cs.add(c); } own.set(key, cs); },
     has: (key) => own.has(key),
     /** Take the discs [x, y, r, owner] centred within R of (x, y) off the ground (owners `only` accepts): → them, for add(). */
     take(x, y, R, only) {
@@ -510,11 +540,18 @@ function separate1(P, ok, V, turn) {
  *  boats keeping to the right of their way (logic.js vehicleAt), all at one speed so none catches another; a narrow
  *  run one boat on the centre line. */
 export const LANES = [12, 8, 5], /* (3 left two wide hulls 2 m between them) */ BOAT_V = 2.4;
+/** Has a hull L × W m its water along the whole way of boat b (boatPlan), both ways? The plan keeps room for 14 × 5.2 m; a rice barge is 26 m long. */
+export function boatFits(b, sp, L, W) {
+  if (L <= 14 && W <= 5.2) return true; const q = [0, 0, 0], r = W / 2 + 0.3, n = Math.ceil(L / W);
+  for (let s = 0; s <= b.p.len; s += 3) for (const o of b.lane ? [b.lane, -b.lane] : [0]) { along(b.p, s, q); const c = Math.cos(q[2]), d = Math.sin(q[2]); for (let i = 0; i <= n; i++) { const f = (i / n - 0.5) * L, x = q[0] + d * o + c * f, y = q[1] - c * o + d * f; if (!sp.wet(x, y) || sp.hit(x, y, r)) return false; } }
+  return true;
+}
 export function boatPlan(C, sp) {
   const out = [], q = [0, 0, 0];
   const wetAt = (o) => { const x = q[0] + Math.sin(q[2]) * o, y = q[1] - Math.cos(q[2]) * o; return sp.wet(x, y) && !sp.hit(x, y, 0.3); }; // (nor through a house on stilts)
+  const HULL = 2.6, HALF = 7, hull = (o) => [-HALF, -HALF / 2, 0, HALF / 2, HALF].every((f) => { const x = q[0] + Math.sin(q[2]) * o + Math.cos(q[2]) * f, y = q[1] - Math.cos(q[2]) * o + Math.sin(q[2]) * f; return !sp.hit(x, y, HULL); }); // m: what a hull keeps from the houses all along, its bow swings out in a bend (0.3 m past its flank a boat reached into a house in Rạch Giá)
   const H = (C.half_m ?? Infinity) - LANES[0] - 2; // (a lane's hull stays inside the scene square: no water beyond it)
-  const ok = () => Math.abs(q[0]) < H && Math.abs(q[1]) < H && wetAt(0) && wetAt(1.6) && wetAt(-1.6);
+  const ok = () => Math.abs(q[0]) < H && Math.abs(q[1]) < H && wetAt(0) && hull(0) && wetAt(1.6) && wetAt(-1.6);
   // no two of them by one another's way: a run ends APART m from the runs of the rivers before it (where they meet)
   const APART = 2 * LANES[0] + 8, taken = new Set(), cell = (x, y) => Math.floor(x / APART) * 65599 + Math.floor(y / APART);
   const free = () => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (taken.has(cell(q[0] + i * APART, q[1] + j * APART))) return false; return true; };
@@ -531,7 +568,7 @@ export function boatPlan(C, sp) {
     for (const r of runs.slice(first)) for (let i = 1; i < r.length; i += 2) taken.add(cell(r[i], r[i + 1]));
   }
   runs.map((r) => pathOf(r, 1)).filter((p) => p.len > 200).forEach((p, k) => {
-    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 2) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0; // (2 m: the run's own samples; heading-true lanes (motion: right of the way it goes) left a bend's far side unchecked at 5 m)
+    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 2) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; if (!hull(L) || !hull(-L)) return false; } return true; }) || 0; // (2 m: the run's own samples; heading-true lanes (motion: right of the way it goes) left a bend's far side unchecked at 5 m)
     const n = lane ? Math.min(6, Math.floor(p.len / 350)) : 1;
     for (let i = 0; i < n; i++) out.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? BOAT_V : -BOAT_V, lane });
   });
@@ -609,7 +646,7 @@ export function scheduled(C, transit, travel, sp = null) {
       const sg = (tr.dir === "S") === southUp ? 1 : -1, arr = stop[1], dep = stop[2];
       const reach = p.len + Math.abs(s0) + Math.abs(s0 - p.len); // (far enough to cross the whole track)
       const po = PLAT_OFF[plat.get(tr.id) || 0];
-      out.push({ kind: "train", id: tr.id, p, lane: 0, laneAt: po ? (s) => po * Math.max(0, Math.min(1, (PLAT_R - Math.abs(s - s0)) / 100)) : null, cars: 3, at: (m) => {
+      out.push({ kind: "train", id: tr.id, p, lane: 0, laneAt: po ? (s) => po * Math.max(0, Math.min(1, (PLAT_R - Math.abs(s - s0)) / 100)) : null, cars: 10 /* (a locomotive and nine coaches: assumed) */, at: (m) => {
         const before = arr == null ? null : ((arr - m) % DAY + DAY) % DAY, after = dep == null ? null : ((m - dep) % DAY + DAY) % DAY;
         let s = null;
         const a = arr ?? dep - DWELL, d = dep ?? arr + DWELL; // (at the origin it stands DWELL min before leaving, at the terminus after arriving)
@@ -654,8 +691,8 @@ export function scheduled(C, transit, travel, sp = null) {
   return out;
 }
 /** A scheduled mover's car c at Vietnam minute m → out [x, y, heading] or null when not in the scene. Cars trail
- *  CAR_LEN m behind the head; heading along the way of travel. */
-export const CAR_LEN = 19;
+ *  back(o, c) m behind the first; heading along the way of travel. */
+const back = (o, c) => (o.kind === "metro" ? 20.6 * c : c && 18.6 + 20.2 * (c - 1)); // (m from the middle of a train's first vehicle to that of its c-th, over the couplers: the locomotive 16.9 m, a coach 20.1)
 /** Does the scheduled o run at some time from minute m to s seconds later. Looked at every 4 s: a short line may be entered and left within them. */
 export function runsWithin(o, m, s) {
   for (let k = 0; k < s; k += 4) if (o.at(m + k / 60) != null) return true;
@@ -665,7 +702,7 @@ export function runsWithin(o, m, s) {
 export function scheduledAt(o, m, c = 0, out = [0, 0, 0]) {
   const s0 = o.at(m);
   if (s0 == null) return null;
-  const s = s0 - (o.dir || 1) * c * CAR_LEN;
+  const s = s0 - (o.dir || 1) * back(o, c);
   if (s < 0 || s > o.p.len) return null;
   along(o.p, s, out);
   if ((o.dir || 1) < 0) out[2] += Math.PI;
@@ -992,7 +1029,9 @@ export function stepNpcCrowd(crowd, dt, ctx, WP, WH, WV) {
       along(o.p, ns, _npcQ);
       const nx = _npcQ[0] + Math.sin(_npcQ[2]) * o.lane * o.side;
       const ny = _npcQ[1] - Math.cos(_npcQ[2]) * o.lane * o.side;
-      if (!onFoot || onFoot(nx, ny)) {
+      const same = Math.abs(nx - o.fx) < 0.08 && Math.abs(ny - o.fy) < 0.08; // (the footway goes on for a few cm: not asked again at every step)
+      if (!onFoot || same || onFoot(nx, ny)) {
+        if (!same) { o.fx = nx; o.fy = ny; }
         o.s = ns; o.x = nx; o.y = ny;
         targetYaw = _npcQ[2] + (o.dir < 0 ? Math.PI : 0);
         speed = spd * moveScale;
@@ -1011,7 +1050,7 @@ export function stepNpcCrowd(crowd, dt, ctx, WP, WH, WV) {
       }
     }
 
-    o.yaw = turnTo(o.yaw, targetYaw, yawRate * dt);
+    o.yaw = turnTo(o.yaw, targetYaw, (o.turn || yawRate) * dt);
     WP[2 * i] = o.x; WP[2 * i + 1] = o.y; WH[i] = o.yaw; WV[i] = speed;
   }
 

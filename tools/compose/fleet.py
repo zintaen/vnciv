@@ -1,7 +1,7 @@
 """The kit's everyday vehicles and people, rebuilt from the game's own good models: joins what tools/compose/compose.mjs
 posed and reduced into the kit packs, all on one texture sheet per atlas.
 
-  uv run --with numpy --with pillow python tools/compose/fleet.py COMP [--atlas fleet|folk] [--dry DIR]
+  uv run --with numpy --with pillow python tools/compose/fleet.py COMP [--atlas fleet|folk|models] [--dry DIR]
 
 COMP/<name>.json are the composed models at four levels of detail. Each source model gives the
 sheet one tile (its own albedo and ORM, scaled down), shared by every asset that uses it; parts with vertex colours use a
@@ -28,6 +28,8 @@ GAME = ROOT / "web/assets/game"
 SPECS = json.loads((ROOT / "tools/compose/specs.json").read_text())
 CELL = 256
 SOLID = {"matte": (0.75, 0.0), "gloss": (0.3, 0.05), "metal": (0.38, 0.8)}  # white texels for vertex-coloured parts: roughness, metalness
+LEGS = ["#22242a", "#2b3648", "#3a4c68", "#55585c", "#22242a", "#8b8069"]  # trousers of far riders: black, denim, grey, khaki (as drive/riders.js)
+LUM = np.array([0.2126, 0.7152, 0.0722])
 S2L = lambda x: np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
 L2S = lambda x: np.where(x <= 0.0031308, x * 12.92, 1.055 * np.clip(x, 0, None) ** (1 / 2.4) - 0.055)
 hex_lin = lambda h: tuple(float(S2L(np.array(int(h[i:i + 2], 16) / 255))) for i in (1, 3, 5))
@@ -51,9 +53,10 @@ def body_mask(rgb, hint=None, ref=None):
     s = L2S(rgb)
     mx, mn = s.max(-1), s.min(-1)
     sat = (mx - mn) / np.maximum(mx, 1e-3)
-    if ref and ref[0] == "white" or not ref and hint is None and np.median(sat) < 0.12:  # white and pale bodies: bright and grey
+    pale = bool(hint) and min(int(hint[i:i + 2], 16) for i in (1, 3, 5)) > 200
+    if pale or ref and ref[0] == "white" or not ref and hint is None and np.median(sat) < 0.12:  # white and pale bodies: bright and grey (one that is said to be white: down to its own shadows)
         top = "white"
-        m = np.clip((mx - 0.55) / 0.15, 0, 1) * np.clip((0.2 - sat) / 0.08, 0, 1)
+        m = np.clip((mx - (0.42 if pale else 0.55)) / 0.15, 0, 1) * np.clip((0.2 - sat) / 0.08, 0, 1)
     else:  # the most common saturated hue
         hue = np.arctan2(np.sqrt(3) * (s[..., 1] - s[..., 2]), 2 * s[..., 0] - s[..., 1] - s[..., 2])
         if ref:
@@ -96,6 +99,10 @@ def tile(src, painted, size, hint=None, panes=()):
         a, src_rgb = np.zeros(rgb.shape[:2]), rgb
         for h in (hint if isinstance(hint, list) else [hint]) if painted else []:  # (two paints: a tractor and its container)
             m, shade, found = body_mask(src_rgb, h)
+            mk, row = GAME / "vehicles/paint" / f"{Path(src).name[4:-7]}.webp", None
+            if mk.exists() and isinstance(hint, str) and (row := json.loads((mk.parent / "paint.json").read_text()).get(mk.stem)):  # (the very mask the near model wears, and its light: web/js/ext/game/veh_paint.js)
+                m = np.asarray(Image.open(mk).convert("L").resize(alb.size, Image.BILINEAR), np.float64) / 255
+                shade = src_rgb @ LUM / (np.array(row["base"]) @ LUM)
             rgb = rgb * (1 - m[..., None]) + np.clip(shade, 0, 1)[..., None] * m[..., None]
             a = np.maximum(a, m)
         if panes:  # glass is dark and grey, never paint, a pillar of the source car's colour or a white reflection
@@ -133,9 +140,9 @@ def tile(src, painted, size, hint=None, panes=()):
 
 
 def layout(keys):
-    """{key: (x, y, size)} in cells of a sheet, big tiles first, and the sheet's size: the smallest power-of-two box."""
+    """{key: (x, y, size)} in cells of a sheet, big tiles first, and the sheet's size: the smallest box."""
     order = sorted(keys, key=lambda k: (-keys[k], k))
-    for w, h in [(4, 2), (4, 4), (8, 4), (8, 8), (16, 8), (16, 16)]:
+    for w, h in [(4, 2), (4, 4), (8, 4), (8, 8), (16, 8), (16, 9), (16, 10), (16, 12), (16, 16)]:
         used, out = np.zeros((h, w), bool), {}
         used[h - 1, w - 1] = True  # (the white texels)
         for k in order:
@@ -152,8 +159,13 @@ def layout(keys):
 
 def build(comp, atlas):
     """(sheet albedo, orm, {asset: record}) of every asset of the atlas that has a composed file."""
+    if atlas == "models":  # (made by rule: compose.mjs tells how each was)
+        SPECS["assets"].update({f.stem: json.loads(f.read_text())["spec"] for f in comp.glob("*_*.json") if f.name[:3] in ("st_", "pk_") or f.name[:4] == "add_"})
     specs = {n: s for n, s in SPECS["assets"].items() if s.get("atlas", "fleet") == atlas}
     data, keys, hints, panes = {}, {}, {}, {}
+    # ponytail: the light riders (compose.mjs) have colours, no picture; the tiles of the older ones stay on the sheet so that it keeps its bytes. Take this line out when the sheet is next made anew.
+    keys.update({(f"chars/people-{p['char']}.glb.gz", True): SPECS["tiles"]["char"] for s in specs.values() for p in s["parts"] if p.get("light")})
+    hints.update(dict.fromkeys(keys))
     for n, s in specs.items():
         d = data[n] = json.loads((comp / f"{n}.json").read_text())
         for g in (g for lv in d["levels"] for g in lv):
@@ -186,8 +198,11 @@ def build(comp, atlas):
             paint = part.get("paint", not specs[n].get("plain", False))
             if not g["sheet"] and g.get("veh"):  # its fenders, forks and rims in vertex colours: the body's paint found the same way
                 ref = next((found.get(q["sheet"]) for q in lv if q["sheet"] and q["veh"]), None)
-                rgb = np.array(g["col"], float).reshape(-1, 3)
+                rgb, body = np.array(g["col"], float).reshape(-1, 3), next((p.get("body") for p in specs[n]["parts"] if p.get("veh")), None)
                 m, shade, _ = body_mask(rgb, ref=ref) if paint and ref and not g["wheel"] else (np.zeros(nv), None, None)
+                if paint and ref and ref[0] == "white" and body:  # (as bright and as warm as its own white: chrome is bluish; as veh_paint.js)
+                    own = np.array(hex_lin(body))
+                    m, shade = (rgb[:, 0] > 0.6 * own[0]) & (np.abs(rgb[:, 2] / np.maximum(rgb[:, 0], 1e-3) - own[2] / own[0]) < 0.04) if not g["wheel"] else np.zeros(nv), rgb @ LUM / (own @ LUM)
                 g["tint"] = [1 if x > 0.5 else 0 for x in m]
                 g["col"] = [q for i in range(nv) for q in ([float(min(1, shade[i]))] * 3 if m[i] > 0.5 else rgb[i])]
             shirt = hex_lin(part["shirt"]) if part.get("shirt") else None
@@ -210,9 +225,14 @@ def build(comp, atlas):
                 else:
                     uvs.append(white[g.get("mat", "matte")])
                     c = g["col"][i * 3:i * 3 + 3]
-                    t = t if g.get("load") or (g.get("veh") and paint) else 0
+                    if g.get("person"):  # (a shirt in the instance's second paint, the legs in a cloth of the street)
+                        c, t = ([a * b for a, b in zip(c, hex_lin(LEGS[sum(map(ord, n)) % len(LEGS)]))] if round(t) == 2 else c), 2 if round(t) == 1 else 0
+                    else:
+                        t = t if g.get("load") or (g.get("veh") and paint) else 0
                 loops.append((g["pos"][i * 3:i * 3 + 3], g["nrm"][i * 3:i * 3 + 3], (*c, t / 2)))
             tris += [tuple(o + j for j in g["idx"][i:i + 3]) for i in range(0, len(g["idx"]), 3)]
+        if not tris:
+            continue  # (a level this asset does without: compose.mjs "far")
         out[n] = {"name": n, "loops": loops, "tris": tris, "material": 0,
                    "attrs": {"TEXCOORD_0": {"componentType": 5123, "normalized": True, "type": "VEC2", "values": uvs}}}
     return alb, orm, recs
@@ -283,9 +303,17 @@ def swap(pack, levels, atlas):
     """Put the composed assets into web/assets/game/<pack>.glb.gz and its lod/<pack>-l1..3 in place of the old ones, with
     their manifest entries; the pack's other assets stay as they are."""
     pj = GAME / f"packs/{pack}.json"
-    man = json.loads(pj.read_text())
+    if pack == "fleet":  # (made anew each time: only what the streets' list names)
+        what = {"st_": "the model {} as it is seen from afar", "pk_": "the model {} as it is seen from afar, on its stand", "add": "put on a far vehicle (street/fleet.js)"}
+        man = {"pack": {"file": "fleet.glb.gz", "bytes": 0, "glb_bytes": 0, "assets": list(levels[0])},
+               "assets": {n: {"pack": pack, "note": what[n[:3]].format(n[3:]), **{k: v for k, v in SPECS["assets"][n].items() if k in ("seat2", "colours")}} for n in levels[0]},
+               "lod": {n: {"pack": pack, "kind": "kit", "class": "vehicle", "radius": 0, "lods": []} for n in levels[0]}}
+    else:
+        man = json.loads(pj.read_text())
     for lv, recs in enumerate(levels):
         f = GAME / (f"lod/{pack}-l{lv}.glb.gz" if lv else f"{pack}.glb.gz")
+        if not recs:
+            continue
         ours = []
         for n, rec in recs.items():
             a, spec = man["assets"][n], SPECS["assets"][n]
@@ -296,14 +324,14 @@ def swap(pack, levels, atlas):
                         p[:] = [round(lo[i] + (p[i] - a["min"][i]) / max(a["size"][i], 1e-3) * size[i], 3) for i in range(3)]
                 a.pop("pbr", None)
                 a.update(size=size, min=lo, tint=sorted({round(q[2][3] * 2) for q in rec["loops"]} - {0}), note=spec.get("note", a["note"]), ref=[p.get("veh") or p.get("char") for p in spec["parts"]])
-                if spec["parts"][0].get("scale"):
+                if spec["parts"] and spec["parts"][0].get("scale"):
                     a["ref_scale"] = spec["parts"][0]["scale"]
                 P = np.array([q[0] for q in rec["loops"]])
                 man["lod"][n]["radius"] = round(float(np.linalg.norm(P - (P.min(0) + P.max(0)) / 2, axis=1).max()), 3)
             ours.append({**rec, "size": a["size"], "min": a["min"], "tint": a["tint"], "note": a["note"]})
         tmp = f.with_suffix(".tmp")
         new = read_glb(write_glb(ours, tmp, None, *material(atlas)))
-        js, b = graft(*read_glb(gzip.decompress(f.read_bytes())), *new)
+        js, b = new if pack == "fleet" else graft(*read_glb(gzip.decompress(f.read_bytes())), *new)
         tmp.unlink()
         text = json.dumps(js, separators=(",", ":")).encode()
         text += b" " * (-len(text) % 4)
@@ -312,8 +340,8 @@ def swap(pack, levels, atlas):
         f.write_bytes(gzip.compress(raw, 9, mtime=0))
         for r in ours:
             lods = man["lod"][r["name"]]["lods"]
-            if lv == len(lods):  # (the old model was too light for this level)
-                lods.append({"level": lv, "file": f"lod/{f.name}", "screen": [0.25, 0.1, 0.04, 0][lv]})
+            if lv not in {q["level"] for q in lods}:  # (the old model was too light for this level)
+                lods.append({"level": lv, "file": f"{'lod/' if lv else ''}{f.name}", "screen": [0.25, 0.1, 0.04, 0][lv]})
             for q in lods:
                 if q["level"] == lv:
                     q.update(verts=r["verts"], tris=r["tri_count"])
@@ -329,6 +357,13 @@ def swap(pack, levels, atlas):
     pj.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
 
 
+def small(tex, atlas):
+    """The sheet at a quarter of its side: what a phone draws its map's figures from (assets.js), a few points large; the full one took it 50 to 90 MB."""
+    a = np.asarray(Image.open(tex / f"{atlas}_albedo.webp").convert("RGBA"), np.float32)
+    a = a.reshape(a.shape[0] // 4, 4, a.shape[1] // 4, 4, 4).mean((1, 3))  # (channel by channel: the alpha is no transparency)
+    Image.fromarray((a + 0.5).astype(np.uint8)).save(tex / f"{atlas}_albedo-s.webp", quality=66, alpha_quality=50, method=6, exact=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("comp", type=Path)
@@ -340,6 +375,7 @@ def main():
     tex.mkdir(exist_ok=True, parents=True)
     Image.fromarray(alb).save(tex / f"{a.atlas}_albedo.webp", quality=88, alpha_quality=90, method=6, exact=True)
     Image.fromarray(orm).resize((orm.shape[1] // 2, orm.shape[0] // 2), Image.BOX).save(tex / f"{a.atlas}_orm.webp", quality=85, method=6)
+    small(tex, a.atlas)
     print("sheet", alb.shape, {f.name: f.stat().st_size for f in tex.glob(f"{a.atlas}_*.webp")})
     if a.dry:
         import pickle

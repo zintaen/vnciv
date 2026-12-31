@@ -17,7 +17,7 @@ export const DEFAULT_RADIUS = Object.freeze({
   PUNCH: 18,
   VEHICLE_IMPACT: 28,
   HORN: 16,
-  FIRE_WARNING: 22,
+  FIRE_WARNING: 22, // (who may notice the smoke; the other two distances, on purpose their own: social/bubble.js RIDER_FEAR_M)
   EXPLOSION: 55,
   SIREN: 40,
   GREET: 7,

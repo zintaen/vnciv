@@ -8,6 +8,7 @@ import { instancedPosts, rootedThings } from "./rooted.js";
 const m = new Mesh3(), bar = (x, y, h, id) => { m.tag(id); for (const [a, b] of [[-0.05, 0], [0, -0.05]]) m.quad([x + a, y + b, 1], [x - a, y - b, 1], [x - a, y - b, 1 + h], [x + a, y + b, 1 + h], [1, 1, 1]); };
 bar(3, 4, 5, "lamp@7"); bar(3, 18, 5, "lamp@7/1"); bar(9, 9, 1.7, "tree@2"); // (two lamps at the same mark, either side; a stake)
 const occ = occupancy(); occ.set("street-solids@x", [[3, 4, 0.2], [9, 9, 0.3]]);
+{ const o = occupancy(); o.add("street", [[1, 1, 0.7, null, "cabinet"], [1.7, 1, 0.7, null, "cabinet"]]); for (const d of o.take(1, 1, 0.1, () => true)) o.add(d[3], [d]); assert.deepEqual(o.near(1, 1, 2).map((d) => d[4]), ["cabinet", "cabinet"], "the discs of one cabinet say so, also when felled and put back"); }
 const mesh = new Mesh(m.build(), new MeshBasicMaterial()), st = { doc: { file: "x" } }, w = { sp: { occ } }, crown = new Mesh3(); crown.quad([-0.3, 0, 0], [0.3, 0, 0], [0.3, 0, 1], [-0.3, 0, 1], [1, 1, 1]);
 const stood = new Matrix4().makeScale(9, 9, 9).setPosition(9, 1, -9); stood.elements[4] = 0.7; const both = [0, 1].map(() => new InstancedMesh(crown.build(), new MeshBasicMaterial(), 1)), row = [9, -9, stood.toArray(), "tree@2", 9], crowns = [[[row], both, null, st]]; let sorted = 0;
 const R = rootedThings(w, crowns, looseThings(), () => sorted++); R.add(st, [{ id: "lamp@7", x: 3, y: 4, r: 0.1, name: "lamp" }], [{ id: "tree@2", x: 9, y: 9, z: 1 }], [mesh]);

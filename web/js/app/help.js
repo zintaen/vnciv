@@ -27,6 +27,7 @@ const ROWS = [
   ]],
   ["Panels", [
     [["?"], "This help"],
+    [["U"], "Report a fault: a picture of what you see and your words"],
     [["Esc"], "Close what is on top, one layer per press"],
   ]],
 ];

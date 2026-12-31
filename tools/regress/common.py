@@ -29,6 +29,7 @@ def serves_this_tree(base):
 
 READY = "!!(window.__app && __app.journeys && __app.analysis && __app.advisors && !document.getElementById('loading'))"
 GAME_READY = "!!(window.__app && window.__game && __game.world && document.querySelector('.gm-loading')?.hidden)"
+UP_S = 70  # ready_s of the eight checks that enter /travel without a graphics chip (277, 281, 300): until the page answers, drawn in software: 2026.12.7 itself needs 55.5 s in the middle of 72 loads and passes 60 s in 14 of them (69.6 at most), 2026-12-30; its middle + 25 %. With a graphics chip about 16 s.
 SETTLED = "!__app.cam.moving && !__app.cam.flight"
 CAM = "[__app.cam.x|0, __app.cam.y|0, +__app.cam.scale.toFixed(4)].join()"
 

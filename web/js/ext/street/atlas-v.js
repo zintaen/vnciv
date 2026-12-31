@@ -3,6 +3,7 @@
 // layer from their kit models (vehicles2 / vehicles3, twofive/models.js sheet "v"); the old sprite sheet (sprites-v)
 // is gone. Night lamps: the 2.5D layer's glows (twofive/run.js). Pure helpers kept: pickV, lightFrame, lightClass.
 import { viaModel } from "../twofive/hook.js";
+import { rainLevel } from "../../core/clock.js";
 
 /** Always true (the models come from the 2.5D layer). */
 export const atlasVReady = () => true;
@@ -31,7 +32,7 @@ export const lightClass = (clsOrId) => V2_CLASS[clsOrId] || (clsOrId === "car" |
 export function pickV(doc, region, setting, r, { month = 0, rain = 0 } = {}) {
   const row = doc?.regions?.[region]?.[setting];
   if (!row) return null;
-  const wet = rain >= (doc.rain_mm ?? 0.5) ? doc.raincoat_share ?? 0 : 0;
+  const wet = rainLevel(rain) > 0 ? doc.raincoat_share ?? 0 : 0;
   if (r < wet) return { id: "rain_bike", v: Math.floor(r * 997) % 3 };
   let c = wet; // the raincoat share comes off the front of the draw, the kinds follow it
   for (const [id, share] of Object.entries(row)) {

@@ -1,0 +1,41 @@
+/* "Danh mục" (js/catalogue.js), in HQ and on danh-muc.html: colours come from the page around it. */
+.cat { --edge: color-mix(in srgb, var(--foreground) 56%, transparent); --soft: color-mix(in srgb, var(--foreground) 16%, transparent); line-height: 1.5; font-size: 16px; }
+.cat :is(button, input, select, .cat-do > a) { font: inherit; color: inherit; min-height: 44px; box-sizing: border-box; }
+.cat :is(button, .cat-do > a) { display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); color: inherit; text-decoration: none; cursor: pointer; }
+.cat :is(button, .cat-do > a, summary):not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--foreground) 7%, var(--panel)); }
+.cat a { color: inherit; } .cat :focus-visible { outline: 3px solid #2b7de0; outline-offset: 2px; }
+.cat-kind { display: flex; flex-wrap: wrap; gap: 8px; } .cat-kind button { font-weight: 600; gap: 8px; } .cat-kind span { font-weight: 400; opacity: .8; }
+.cat .cat-kind [aria-pressed="true"] { background: var(--foreground); color: var(--background); } .cat-kind [aria-pressed="true"] span { opacity: 1; }
+.cat .cat-clear { float: right; margin: 0 0 8px 12px; } .cat-list { clear: both; } .cat [hidden] { display: none; } .cat-states { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; } .cat .cat-states button { gap: 8px; } .cat-states i { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--c); border: 1px solid var(--edge); }
+.cat-find { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 20px 0 12px; }
+.cat-find label { display: grid; gap: 4px; font-size: 15px; font-weight: 500; } .cat .cat-find :is(input, select) { width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); font-size: 16px; font-weight: 400; }
+.cat .cat-find select { appearance: none; padding-right: 32px; text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 5px 5px; background-position: right 17px center, right 12px center; background-repeat: no-repeat; } /* (Safari gives its own list no height) */
+.cat-count { margin: 0 0 12px; font-weight: 600; } .cat-src { max-width: 65ch; margin: 28px 0 0; font-size: 14px; opacity: .8; }
+.cat-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.cat .cat-places button { display: grid; align-content: start; justify-content: stretch; justify-items: start; gap: 2px; padding: 12px 14px; text-align: start; border-color: var(--soft); } .cat-places span { font-size: 14px; opacity: .8; }
+.cat-list details { border-bottom: 1px solid var(--soft); } .cat-list > details:first-child { border-top: 1px solid var(--soft); }
+.cat summary { display: grid; grid-template-columns: 1.2em minmax(0, 1.4fr) minmax(0, 1fr) 250px; align-items: center; gap: 2px 12px; min-height: 48px; padding: 6px 8px; box-sizing: border-box; cursor: pointer; list-style: none; border-radius: 8px; }
+.cat summary::-webkit-details-marker { display: none; } .cat summary::before { content: "›"; font-size: 20px; line-height: 1; text-align: center; transition: rotate .12s; } .cat [open] > summary::before { rotate: 90deg; }
+.cat summary b { font-weight: 600; overflow-wrap: anywhere; } .cat-sub { font-size: 14px; opacity: .85; }
+.cat-state { display: flex; align-items: center; gap: 8px; font-size: 14px; } .cat-state::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--c); border: 1px solid var(--edge); }
+.cat-commune > div { padding-inline-start: 24px; } .cat-none { margin: 0; padding: 10px 8px 14px 44px; font-size: 15px; }
+.cat-do { display: flex; flex-wrap: wrap; gap: 10px; padding: 4px 8px 16px 42px; } .cat-do p { margin: 0; flex-basis: 100%; }
+.cat-take { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .cat-take code { flex: 1 1 280px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--foreground) 8%, transparent); font-size: 14px; overflow-wrap: anywhere; }
+.cat-more { margin-top: 16px; } .cat ::placeholder { color: inherit; opacity: .72; } .cat .cat-places .cat-how { opacity: 1; font-weight: 600; }
+@media (forced-colors: active) { .cat [aria-pressed="true"] { outline: 3px solid Highlight; } .cat-state::before { forced-color-adjust: none; } }
+/* in HQ: its buttons, not the public page's */
+[data-hq] .cat :is(button, .cat-do > a) { border: 0; border-radius: 6px; background: var(--raised); font-weight: 600; } [data-hq] .cat :is(button, .cat-do > a):not([aria-pressed="true"]):hover { background: var(--border); }
+[data-hq] .cat .cat-kind [aria-pressed="true"] { background: var(--primary-soft); color: var(--primary); } [data-hq] .cat .cat-find :is(input, select) { border-color: var(--hq-field); border-radius: 6px; } [data-hq] .cat .cat-places button { background: none; border: 1px solid var(--border); font-weight: 400; } [data-hq] .cat .cat-places button:hover { background: var(--raised); }
+@media (pointer: fine) and (min-width: 900px) { [data-hq] .cat :is(button, .cat-do > a):not([data-place]) { min-height: 36px; } }
+@media (max-width: 700px) {
+  .cat-find { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cat-find label:first-child { grid-column: 1 / -1; }
+  .cat-places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cat summary { grid-template-columns: 1.2em minmax(0, 1fr); padding-block: 10px; } .cat summary > span { grid-column: 2; }
+  .cat-commune > div { padding-inline-start: 8px; } .cat-do, .cat-none { padding-inline-start: 34px; } .cat-do > :is(a, button), .cat-copy { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .cat summary::before { transition: none; } }
+/* the page itself: the design's colours (@cyberskill/design), light and dark */
+.cat-page { --foreground: #1f1c18; --background: #faf8f4; --panel: #fff; color-scheme: light dark; margin: 0; background: var(--background); color: var(--foreground); font-family: AtlasVN, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+@media (prefers-color-scheme: dark) { .cat-page { --foreground: #f1ede6; --background: #171512; --panel: #211e1a; } }
+.cat-page > * { max-width: 1080px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 32px); } .cat-page > header { padding-block: 28px 8px; } .cat-page > main { padding-block: 12px 48px; }
+.cat-page h1 { margin: 0 0 8px; font-size: clamp(26px, 5vw, 34px); line-height: 1.2; } .cat-page header p { margin: 0; max-width: 60ch; line-height: 1.6; } .cat-page header a { color: inherit; }

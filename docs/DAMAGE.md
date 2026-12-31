@@ -132,8 +132,8 @@ A person is moved by the push (kg x m/s), not by energy: that is mechanics (mome
 | to | 4 | 4 | falls, gets up in 2 to 3 s | O |
 | over | 4 | 4 | thrown, lies stunned 4 to 6 s, limps 10 s, dust on the clothes | O |
 
-Today: a vehicle under 2.2 m/s stops at a person, above that everybody is thrown; mass 70 for everybody (player 75 in one place, 65 in another); no staggering from a vehicle, no limp, no dust from a fall.
-Missing: mass by body: adults 22 x height^2 kg, children under 1.4 m 16 x height^2 (1.70 m = 64, 1.20 m = 23) [O, usual body mass indices]; one mass table for all places; an old person loses balance a little earlier (x 0.8, a matter of the body) [O]; no other difference between people.
+In the game: mass by body, one table for all places (social/weight.js); people sway, stagger, fall or fly by the change of their speed, brush off the dust and limp (social/bubble.js).
+The mass: adults 22 x height^2 kg, children under 1.4 m 16 x height^2 (1.70 m = 64, 1.20 m = 23) [O, usual body mass indices]; an old person loses balance a little earlier (x 0.8, a matter of the body) [O]; no other difference between people.
 Nobody bleeds, nobody keeps a harm, nobody is rewound: they get up.
 
 ### Animals
@@ -151,7 +151,7 @@ Heritage, temples, buildings of the state: nothing breaks, the blow bounces off.
 | Class | Today | Missing | Fields the data must carry | First thresholds |
 |---|---|---|---|---|
 | House, wall | a plain block's wall gets a hole (below); measured fronts stop everything | cracks to be seen, a storey gives way | per wall: `material`, `thickness` m, `bears`, `cut` (brick / slab / sheet / shards / planks); per house: `storeys`, `kept` | tension brick 0.3, concrete 3 MPa [T]; a 0.11 m wall: hole from about 20 kJ per m2 of blow, a 0.22 m wall 60 [O]. A car at 50 km/h brings 127 kJ |
-| Shutter, shop glass | stops everything | dented, off its rail, shards | `material`, `cut`, what it hangs on | hurt.json shutter 2 / 6 / 10; glass 8 J/m2 [T] |
+| Shutter, shop glass | on measured streets a pane goes to pieces and one steps through its frame into the shop; a shutter is dented and torn (`measured/shopfront.js`) | walk through a torn shutter | `material`, `cut`, what it hangs on | hurt.json shutter 2 / 6 / 10; glass 8 J/m2 [T] |
 | Road | nothing | cracks, crater | `material` asphalt, `thickness` 0.07 | superhero only: crack 50 kJ, crater 300 [O] |
 | Pavement | height only | slabs lift | `material`, slab size, `thickness` 0.03-0.06 | lift 5 kJ per slab, break 1 kJ [O] |
 | Soil, sand | nothing | rut, crater, dust | `material` soil or sand, wet or dry | crater width about the cube root of E: 1 m at 10 kJ in sand [O] |
@@ -177,7 +177,25 @@ The wall's class is guessed, nobody measured one: up to 14 m high and 250 m2 of 
 
 Nothing breaks: what is `kept`, measured fronts, glass towers, houses on posts, and any house while the list of what is kept is not loaded. At most 8 holes and 200 pieces at once (and up to 150 small bits a hole, which are only drawn); a ninth blow only cracks, as does a blow too weak for a hole. The hole stays open while somebody is inside.
 
-physics.json needs three new materials: asphalt, soil (with sand), water. I add them with step 1 so the names exist.
+physics.json `materials` has asphalt, soil, sand, mud and water since 2026.12.8, each with its state and how it gives way (section "Materials").
+
+### Materials (`core/rules/material.js`, numbers in physics.json `materials`)
+
+`fail(M, J, A, t)`: a blow of J on A m2 of material M, t m thick, gives the way it fails and a degree 0 to 1. Up to `holds` J/m2 no mark stays, from `through` on it is through; twice as thick holds three times as much (the two walls above). What shatters is broken at any degree; what springs back keeps nothing until it is through; a body has no `through`, so nobody is ever wounded.
+
+`meets(a, b, sa, sb)`: solid.js answers first. What blocks or is pushed there stays so. Only where it lets something pass does the state say how: soft bends aside, granular sinks in partly, liquid passes with drag and lift, gas passes and swirls.
+
+Used today: a wall's strength is brick's `through` at 0.11 and 0.22 m, posts bend at steel's `yield`, trunks break at wood's `strength` (all three as before to the last digit). A clay pot shatters when its own weight at the speed of the blow is over ceramic's `holds` on its wall: 14 kg from 3.3 m/s, 28 kg from 3.7, 60 kg from 3.8 (it was 4.5 for all), struck by a vehicle or on foot. What a blow on foot leaves on a thing is its material's: a plastic stool springs back, a steel table is dented. Vehicles keep the steps of hurt.json: they are own speeds measured in crashes, and no part has an area and a thickness to work them out from.
+
+The shops of the measured streets too: a blow meets 0.1 m2 with a hand, 2.6 m2 with a car. A pane (toughened, 10 mm, estimated) breaks once glass's `holds` at that thickness is passed, a whole pane at a time; its pieces fall on the shop's floor or the footpath. A closed roller shutter (steel, 0.8 mm, estimated) is pushed in by steel's degree, at most 0.35 m, deeper with each blow, and stays bent; from a quarter of the way on its slats part and their ends spring out of the guide (estimated). Both come back with time once it is calm; a shop opens and shuts again only then.
+
+Through a broken pane goes what fits: the player over the plinth and under the bar, the view, what is thrown; inside, the shop's walls and furniture stop them. It is asked like a hole in a wall (`open` and `gap` of `physics/breach.js`), and it stays open while somebody or something is in there. A torn shutter and a shop that stands open without a pane still stop one. Smoke, dust, drops and grit go round walls and whole panes and in where they are broken (`skirt`, `W.shut`); trees, stalls and nets do not hold them up. No net in the streets has a shape of its own yet.
+
+Next, not built:
+
+1. Water: a loose thing in water already floats or sinks by its density (`afloat` in physics/street.js), with one drag for all. Next: drag = 1/2 x density x area x speed^2 with the thing's own area, and lift by the volume under water, in that same function. The swimmer keeps his own rule. Check: the stool of around.test.mjs still floats, a flat table sinks slower than a post.
+2. Smoke and dust: the particles near a moving body take part of its speed and turn off to its sides, at most the 4 nearest bodies, in the shader that already moves them. Check: frame time no worse than noise.
+3. The asset manager: one row per material with its sliders from min to max and the source beside each, a button that lets a ball fall on a plate of it. It writes physics.json only through the pipeline, never from the page.
 
 ## 4. What I would ask to change in hurt.json
 

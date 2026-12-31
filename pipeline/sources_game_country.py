@@ -16,6 +16,8 @@ and the finer heights near the player (GLO-30, the mountain cells first; game_co
 COP90 = "https://copernicus-dem-90m.s3.amazonaws.com"
 COP30_NOTICE = ("produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH "
                 "2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved")
+FABDEM_NOTICE = ("FABDEM V1-2, © University of Bristol (Hawker et al. 2022), CC BY-NC-SA 4.0: these heights may be shared and "
+                 "changed for non-commercial use under the same licence.")
 COP90_NOTICE = ("produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH "
                 "2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved")
 
@@ -50,9 +52,10 @@ SOURCES = [
          publisher="University of Bristol (Hawker et al. 2022)", homepage="https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn",
          license="CC BY-NC-SA 4.0 (non-commercial, share-alike)",
          description="Copernicus GLO-30 with tree and building heights removed by a model, 1° × 1° tiles at 30 m. Used for "
-         "the ground and street heights inside the role-play town squares. Under CC BY-NC-SA 4.0: the files "
-         "web/data/game/heights/*.json and no other; its values are not written into the town scenes, the street tiles or "
-         "any other OpenStreetMap-derived file. Only the 37 tiles the squares touch are fetched.",
+         "the ground and street heights inside the role-play town squares, for the country's fine ground and for the long "
+         "profiles of the roads. Under CC BY-NC-SA 4.0: the files web/data/game/heights/*.json and the archives "
+         "vnciv_fine_<sha>.pmtiles and vnciv_road_heights_<sha>.pmtiles, which hold heights and nothing else; its values are "
+         "not written into the town scenes, the street tiles or any other OpenStreetMap-derived file.",
          used_for=["Role-play mode: ground and street heights inside the town squares"],
          files=[]),
 ]

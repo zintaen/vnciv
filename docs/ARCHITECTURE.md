@@ -34,7 +34,7 @@ web/js/core/              world core: roads, sim, clock, places, util (in branch
 | Atlas features | `web/js/ext/*` | Lazy-load their data on first need |
 | Role-play client | `web/js/ext/game/` (`mode.js`, `world.js`, `stream.js`, `drive/`, `npc/`, `journal.js`, …), `web/assets/game/` (Blender kit, gzip GLB) | 65 scenes (34 province centres, 29 former seats, Hoàng Sa, Trường Sa) + a country layer and street tiles (C14, `detail/`), streamed |
 | Backend | `worker/` (Durable Objects for presence rooms/parties, D1 for accounts/progress), `wrangler.jsonc`, `worker/migrations/` | Same origin on atlasvn.online; GitHub Pages is a static fallback (game shows "only on atlasvn.online") |
-| Build + deploy | `.github/workflows/pages.yml`: test → build (`tools/build.py`, smoke test) → deploy (Cloudflare + Pages) | Tests and i18n checks gate the deploy |
+| Build + deploy | `.github/workflows/pages.yml`: test → build (`tools/build.py`, smoke test) on every push to main; at a version's tag also deploy (Cloudflare + Pages) | Tests and i18n checks gate the deploy |
 
 ## World core: 2D and 3D are two views of one world
 
@@ -96,7 +96,7 @@ Every generated file is committed, marked `merge=ours` in `.gitattributes` (the 
 | H3 / tiles | nothing fetched before the first H3 zoom; vectors simplified & zoom-gated cleanly |
 | Static assets | Cloudflare Workers 25 MiB hard per-file limit (`tests/test_payload_budget.py`, `tests/test_repo_budget.py`); large binaries tracked via R2 CDN (`tools/store.py`) |
 | Role-play (3D) | desktop profile (`tools/perf_heap.py`: 1440×900, no CPU throttle; medians of 5, direct entry and from the 2D map): memory B ≤ 3 GB (3072 MB), B = the true JS peak (used heap before each GC, from the GC trace, inside long tasks too) + the ArrayBuffers held + the DOM side, and GPU buffers + textures ≤ 2 GB (2048 MB); churn (c), V8's full-GC trigger (ArrayBuffer bytes allocated since the last full GC, freed or not: not held memory), is a ratchet no worse than main's median + noise (CI: head vs main, both desktop); dynamic LOD coarser per level; 0 rAF unfocused |
-| Role-play (3D), first visit | downloads on a cold cache (`tools/perf_entry.py`, 10^6 bytes over the network): ≤ 80 MB from opening `/travel` until the first view is ready (the loading screen gone); ≤ 120 MB in all, through the flight and 60 s standing still after landing on a street |
+| Role-play (3D), first visit | downloads on a cold cache (`tools/perf_entry.py`, 10^6 bytes over the network): ≤ 80 MB from opening `/travel` until the first view is ready (the loading screen gone); ≤ 125 MB in all (120 until 2026-12-30), through the flight and 60 s standing still after landing on a street |
 | 2.5D atlas | desktop profile (`tools/perf_heap.py --atlas25d`): no leaks or errors across 2D ↔ 2.5D ↔ A1 transitions |
 
 ## Privacy
@@ -148,6 +148,12 @@ page asks none of their servers and the Worker answers none of their routes but 
     ```
   - Old clients' emotes and preset greetings are still accepted by the Room and relayed; the page no longer shows
     them. The party dialog's emote row is gone too (its Room still relays an old page's emotes).
+- Fault reports: the red bug and U, on the map (`web/js/app/report.js`) and in the role-play (`ext/game/features/report.js`), take the
+  picture in the press itself and load the window after (`app/reportpanel.js`). `worker/report.js` checks, puts the picture
+  into `zintaen/vnciv-reports` (a release asset, one release a month) and has a GitHub App's bot open the issue, label
+  `from-player`, whose first line is one JSON for HQ. Public at once, words as written, inside a code block so that they do
+  nothing. Works while online play is off; without its secrets the page offers GitHub's own form. Pictures off in a minute:
+  `npx wrangler secret delete GITHUB_PICTURE_TOKEN`. PRIVACY.md says what is sent.
 - Personal features (the 2D notebook, memory map) stay on-device; nothing uploaded.
 - The AI "Hỏi thêm" endpoint is off (503) until a provider and budget are chosen; when on it answers only from atlas
   data with citations and logs no PII.

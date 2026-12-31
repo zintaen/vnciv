@@ -35,5 +35,11 @@ for (const physics of [false, true]) for (const speed of [1.4, 5, 7]) for (const
   }
 }
 assert.equal(runs, 2 * 3 * 2 * 5 * 13); assert.deepEqual(seen.map((q) => JSON.stringify(q)), []);
+// the map's water (x < 4) reaches up its bank: who stands dry on the bank's foot stays there; who stands in a wall that rises from the water (x < -4) is set free all the same
+for (const [x, wall, moved] of [[2, false, false], [-6, true, true], [2, true, true]]) {
+  const walls = (u, v, r) => wall && Math.hypot(u - x, v) < 1 + r, W = { surface: () => 0, water: () => null, block: { built: () => false, hit: () => false }, solid: (u, v, r, skip, only, fx, fy, swim = false) => walls(u, v, r) || (!swim && u - r < 4), solidStill: () => false, bodyAt: () => false, occupant: () => null, weather: () => ({ rain: 0 }), space: { occ: occupancy() }, measured: { parked: none, loose: none }, scene: new Scene(), camera: new PerspectiveCamera(), setLoose() {} };
+  const S = { world: W, px: x, py: 0, ph: 0, vel: [0, 0], me: new Object3D(), foot: { v: 0 }, live: { parked: [], car: null, debris: { list: [] } } }, P = await createStreetPhysics(S); S.me.position.set(x, 0, 0);
+  for (let i = 0; i < 30 * 5; i++) P.step(1 / 30); assert.equal(Math.hypot(S.px - x, S.py) > 0.5, moved, `at ${x}, ${wall ? "in a wall" : "on the bank"}: ${S.px.toFixed(2)}, ${S.py.toFixed(2)}`); assert(!moved || !W.solid(S.px, S.py, 0.4), "set down on dry, free ground"); P.dispose();
+}
 console.log("edges: ok (0.15 to 2 m down and up, on foot at 1.4, 5, 7 m/s and by bicycle, motorbike, car and bus, never held, turned or thrown off the line, with the physics and without)");
 process.exit(0);

@@ -1432,3 +1432,8 @@ console.log("shader_contracts ok");
   assert.ok(width <= 2048 && height <= 4096 && data.length === width * height * 4);
   for (let i = 0; i < a.length; i += 997) assert.equal(data[(((i >> 2) & 2047) + (i >> 13) * width) * 4 + (i & 3)], a[i]);
 }
+{ // the soft (dotted) edge of leaves round the eye and on the look settles while the camera rests
+  const { ShaderLib, MeshLambertMaterial } = await import("../../vendor/three/three.module.js"), { holed } = await import("./world/materials.js"), { LODU } = await import("./assets.js");
+  const m = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), s = { uniforms: {}, defines: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader }; m.onBeforeCompile(s, {});
+  assert.equal(s.fragmentShader.match(/uniform float uHoleRest;/g)?.length, 1); assert.ok(s.fragmentShader.includes("gone = mix(gone, step(0.5, gone), uHoleRest);")); assert.equal(s.uniforms.uHoleRest, LODU.uLodRest);
+}

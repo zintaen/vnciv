@@ -123,20 +123,20 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 30040 kB)
+## Assets (mirrors kit.json; total 36329 kB)
 
 
-### `animals` — animals.glb.gz, 401.1 kB (5 assets)
+### `animals` — animals.glb.gz, 389.1 kB (5 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `egret` | 0.3×1.1×0.8 | 1678 | — | con cò: white egret with long legs, ~0.9 m |
-| `buffalo` | 1.1×1.7×2.8 | 11999 | — | con trâu: grey water buffalo with swept-back horns, ~2.6 m |
 | `dog` | 0.3×0.8×0.9 | 9999 | — | chó ta: tan village dog with a curled tail, ~0.7 m |
 | `chicken` | 0.2×0.6×0.6 | 7000 | — | gà trống ta: a red-gold rooster with a black tail, 0.58 m |
 | `duck` | 0.2×0.5×0.6 | 7000 | — | vịt cỏ: a light brown field duck, 0.47 m |
+| `buffalo` | 1.1×1.4×2.5 | 11999 | — | con trâu: grey water buffalo with swept-back horns, ~2.6 m |
 
-### `animals2` — animals2.glb.gz, 1403.7 kB (19 assets)
+### `animals2` — animals2.glb.gz, 1383.9 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -144,23 +144,23 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `duck_herder` | 1.1×3.0×0.5 | 2384 | A | người chăn vịt: a man in a nón lá with a 3 m bamboo pole and a red cloth, behind the flock; paint A = shirt, B = trousers |
 | `horse` | 0.5×1.6×2.0 | 2374 | — | ngựa: small northern highland horse, bay-brown with black mane and tail, saddle-less, ~1.3 m at the withers |
 | `horse_rider` | 0.8×2.3×2.0 | 2592 | — | ngựa Bắc Hà: the horse with a man in a nón lá riding astride on a red saddle cloth |
-| `dog_yellow` | 0.2×0.7×0.8 | 7999 | — | chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m |
 | `dog_black` | 0.3×0.7×0.8 | 7999 | — | chó đen: a black village dog with a lighter muzzle, ~0.55 m |
 | `buffalo_calf` | 0.5×1.0×1.4 | 7000 | — | nghé: a grey-brown buffalo calf, ~0.9 m at the withers |
 | `buffalo_graze` | 1.1×1.5×2.5 | 8999 | — | trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m |
 | `cow_calf` | 0.5×0.9×1.1 | 6999 | — | bê: a yellow calf, 0.8 m at the withers |
-| `pig` | 0.3×0.8×1.1 | 7000 | — | lợn trắng: a pink-white farm pig, 1.15 m long |
-| `cow_yellow` | 0.5×1.2×1.9 | 7999 | — | bò vàng: the small yellow-brown Vietnamese cow, 1.2 m at the hump, 1.85 m long |
-| `goat` | 0.3×0.7×1.0 | 6000 | — | dê cỏ: a brown goat with a black back stripe and beard, ~0.6 m at the withers |
 | `cat` | 0.3×0.4×0.5 | 8999 | — | mèo mướp: a grey-brown tabby sitting with its tail round it, 0.4 m high |
 | `cat_lying` | 0.2×0.3×0.7 | 9000 | — | mèo nằm: a grey-brown tabby lying with its paws ahead, 0.7 m with the tail |
 | `buffalo_rider` | 1.2×2.4×2.9 | 8000 | — | cưỡi trâu: a small boy in a brown shirt and nón lá on a grey buffalo |
 | `pig_black` | 0.3×0.6×0.9 | 7000 | — | lợn đen (ỉ / Mường Khương type): a black pig with white feet, 0.9 m long |
-| `goat_herd` | 1.7×0.7×2.4 | 8800 | — | đàn dê cỏ: four goats and a kid in brown, black and pale coats |
 | `chicken_flock` | 1.1×0.6×0.8 | 7203 | — | gà mẹ con: a hen with five chicks and a rooster |
 | `duck_flock` | 2.8×0.5×2.7 | 9900 | — | đàn vịt cỏ: nine ducks, brown and white, in a loose V, ~2.7 m |
+| `cow_yellow` | 0.5×1.2×1.9 | 7999 | — | bò vàng: the small yellow-brown Vietnamese cow, 1.2 m at the hump, 1.85 m long |
+| `goat` | 0.3×0.7×1.0 | 6000 | — | dê cỏ: a brown goat with a black back stripe and beard, ~0.6 m at the withers |
+| `pig` | 0.3×0.8×1.1 | 7000 | — | lợn trắng: a pink-white farm pig, 1.15 m long |
+| `goat_herd` | 1.7×0.7×2.4 | 8795 | — | đàn dê cỏ: four goats and a kid in brown, black and pale coats |
+| `dog_yellow` | 0.2×0.7×0.8 | 8000 | — | chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m |
 
-### `boats` — boats.glb.gz, 241.8 kB (5 assets)
+### `boats` — boats.glb.gz, 275.1 kB (5 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -168,21 +168,22 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `boat_ghe` | 2.5×6.3×11.3 | 4220 | A | ghe of the floating markets: a 9 m planked wooden boat, painted eyes at the bow, an arched cabin roof, a long-tail engine, a load of melons and pumpkins and the cây bẹo pole with the goods on sale hung at its top; paint A = hull |
 | `boat_sampan` | 1.5×2.2×5.8 | 1932 | A | xuồng / đò: a 5 m planked river boat with a woven bamboo canopy (mui) and a rower standing at the stern with a long oar; paint A = hull |
 | `boat_trawler` | 4.7×10.6×15.1 | 4992 | A | tàu cá: a 15 m wooden offshore fishing boat with a high flared bow, a painted hull with red and white bands, a wheelhouse aft, a foremast with the national flag, net drum and two rows of squid-attracting lamps hung along the sides; paint A = hull |
-| `boat_barge` | 6.3×6.2×26.0 | 862 | A | sà lan: river sand barge with a stern wheelhouse; paint A = hull |
+| `boat_barge` | 9.5×10.5×60.6 | 4862 | A | sà lan tự hành miền Bắc, chạy không: a 60.5 x 8.9 m self-propelled river barge riding high and empty, its open hold in bays, deck house and wheelhouse at the stern; paint A = hull |
 
-### `boats2` — boats2.glb.gz, 610.0 kB (9 assets)
+### `boats2` — boats2.glb.gz, 700.7 kB (10 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `boat_motor` | 2.6×2.7×7.5 | 788 | A+B | ca nô: a 7 m fibreglass motorboat, centre console with a windscreen, a canvas sun top, seats and an outboard engine; paint A = hull, paint B = sun top |
 | `boat_net_raft` | 6.1×4.0×12.9 | 712 | — | bè vó: a 4 x 4 m bamboo raft with a hut, an A-frame and a long lever carrying a 6 x 6 m lift net on a cross of bent bamboo, raised out of the water |
-| `boat_barge_loaded` | 6.8×5.3×30.0 | 750 | A | sà lan chở cát: a 30 m steel sand barge laden low in the water, damp waterline band, rubber tyre fenders, a coaming, heaped sand mound and a stern wheelhouse; paint A = hull |
 | `boat_barge_rice` | 4.2×3.0×16.1 | 2176 | — | ghe chở lúa: a 16 m Mekong wooden rice barge, an arched plank roof over the hold, rice sacks at the open bow and a stern deck with the tiller |
 | `boat_tourist_river` | 3.8×4.0×17.7 | 1468 | — | thuyền rồng: a 16 m Huế / Mekong dragon tourist boat, a gilded dragon head prow and tail, a flat roof on red posts over rows of benches |
 | `boat_trang_an` | 1.8×2.1×6.0 | 2214 | A | đò Tràng An / Tam Cốc: a 6 m thin steel sampan, a rower at the stern in a nón lá and three tourists in orange life vests; paint A = tourists' trousers |
 | `boat_kayak` | 2.2×1.0×4.5 | 828 | A | kayak Hạ Long: a 4.5 m sit-on-top tandem sea kayak with two paddlers in life vests; paint A = hull |
 | `boat_do_ngang` | 2.7×2.4×11.1 | 2380 | A | đò ngang: a 9 m wooden river-crossing ferry boat with a plank deck, three motorbikes and their riders standing by them, a long-tail engine at the stern; paint A = hull |
 | `boat_xuong` | 1.2×0.8×4.5 | 18000 | — | xuồng ba lá at the floating market: a 4.5 m rowboat, a woman in a nón lá standing at the stern rowing with crossed oars, fruit in the bottom; paint A = her shirt |
+| `boat_barge_loaded` | 6.8×8.6×29.4 | 3450 | A | sà lan nhỏ miền Nam chở cát: a 29.3 x 6.2 m self-propelled barge laden low in the water, one heap of sand, damp waterline band, truck tyres, coaming and a small stern house; paint A = hull |
+| `boat_barge_64` | 12.4×10.8×64.4 | 5938 | A | sà lan tự hành chở cát: a 64.2 x 11.8 m self-propelled barge, the size met most on the Tiền, Hậu and Đồng Nai rivers, laden to half a metre of freeboard with three heaps of sand, two-storey house at the stern; paint A = hull |
 
 ### `cover` — cover.glb.gz, 49.6 kB (8 assets)
 
@@ -244,6 +245,196 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `boat_junk` | 5.9×23.2×33.2 | 4312 | — | tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a raised stern, three decks with cabin windows and a sundeck rail, three masts with brown battened sails |
 | `ben_nuoc` | 2.0×2.5×4.3 | 516 | — | bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on the bank, steps going down toward +z (the water) |
+
+### `drains` — drains.glb.gz, 265.5 kB (37 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `cv_pipe_06` | 1.3×1.4×0.4 | 756 | — | cống tròn D600, mặt bê tông: The mouth of a round concrete culvert, 0.6 m wide inside, in a wall of concrete, 1.3 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_pipe_06_s` | 1.3×1.4×0.4 | 1316 | — | cống tròn D600, mặt đá xây: The mouth of a round concrete culvert, 0.6 m wide inside, in a wall of stones in mortar, 1.3 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_pipe_06_run` | 0.7×0.7×1.2 | 456 | — | lòng cống tròn D600, một đốt: One piece of a round culvert behind its mouth, 0.6 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_pipe_10` | 1.7×1.8×0.4 | 756 | — | cống tròn D1000, mặt bê tông: The mouth of a round concrete culvert, 1 m wide inside, in a wall of concrete, 1.7 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_pipe_10_s` | 1.7×1.8×0.4 | 1492 | — | cống tròn D1000, mặt đá xây: The mouth of a round concrete culvert, 1 m wide inside, in a wall of stones in mortar, 1.7 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_pipe_10_run` | 1.2×1.2×1.2 | 456 | — | lòng cống tròn D1000, một đốt: One piece of a round culvert behind its mouth, 1 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_pipe_15` | 2.2×2.2×0.4 | 756 | — | cống tròn D1500, mặt bê tông: The mouth of a round concrete culvert, 1.5 m wide inside, in a wall of concrete, 2.2 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_pipe_15_s` | 2.2×2.2×0.4 | 1796 | — | cống tròn D1500, mặt đá xây: The mouth of a round concrete culvert, 1.5 m wide inside, in a wall of stones in mortar, 2.2 m of wall; pipe wall chosen as a tenth of the width; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_pipe_15_run` | 1.8×1.8×1.2 | 456 | — | lòng cống tròn D1500, một đốt: One piece of a round culvert behind its mouth, 1.5 m wide, 1.2 m long from z = -0.3; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_box_16` | 1.9×2.3×0.3 | 224 | — | cống hộp 1.6 x 1.6 m: The mouth of a concrete box culvert 1.6 m square with walls of 160 mm, haunches in its corners; 1.92 m of wall; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_box_16_run` | 1.9×1.9×1.2 | 128 | — | lòng cống hộp 1.6 m, một đốt: One piece of the box culvert behind its mouth, 1.6 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_box_20` | 2.4×2.7×0.3 | 252 | — | cống hộp 2 x 2 m: The mouth of a concrete box culvert 2 m square with walls of 200 mm, haunches in its corners; 2.4 m of wall; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_box_20_run` | 2.4×2.4×1.2 | 128 | — | lòng cống hộp 2 m, một đốt: One piece of the box culvert behind its mouth, 2 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_box_25` | 3.0×3.2×0.3 | 316 | — | cống hộp 2.5 x 2.5 m: The mouth of a concrete box culvert 2.5 m square with walls of 250 mm, haunches in its corners; 3 m of wall; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_box_25_run` | 3.0×3.0×1.2 | 128 | — | lòng cống hộp 2.5 m, một đốt: One piece of the box culvert behind its mouth, 2.5 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_box_30` | 3.6×3.8×0.3 | 360 | — | cống hộp 3 x 3 m: The mouth of a concrete box culvert 3 m square with walls of 300 mm, haunches in its corners; 3.6 m of wall; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_box_30_run` | 3.6×3.6×1.2 | 128 | — | lòng cống hộp 3 m, một đốt: One piece of the box culvert behind its mouth, 3 m square, 1.2 m long from z = -0.3, with its joint; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_slab_15` | 2.4×2.2×0.4 | 1228 | — | cống bản 1.5 m, vách đá xây: The mouth of a slab culvert 1.5 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 200 mm on them; 2.3 m of wall; its sizes are chosen, no source found |
+| `cv_slab_15_run` | 2.3×1.9×1.2 | 272 | — | lòng cống bản 1.5 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 1.5 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found |
+| `cv_slab_20` | 2.9×2.2×0.4 | 1244 | — | cống bản 2 m, vách đá xây: The mouth of a slab culvert 2 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 240 mm on them; 2.8 m of wall; its sizes are chosen, no source found |
+| `cv_slab_20_run` | 2.8×1.9×1.2 | 304 | — | lòng cống bản 2 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 2 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found |
+| `cv_slab_30` | 3.9×2.3×0.4 | 1284 | — | cống bản 3 m, vách đá xây: The mouth of a slab culvert 3 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 300 mm on them; 3.8 m of wall; its sizes are chosen, no source found |
+| `cv_slab_30_run` | 3.8×2.0×1.2 | 384 | — | lòng cống bản 3 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 3 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found |
+| `cv_slab_40` | 4.9×2.4×0.4 | 1324 | — | cống bản 4 m, vách đá xây: The mouth of a slab culvert 4 m wide and 1.5 m high: two walls of stones in mortar, 0.4 m thick, a concrete slab of 360 mm on them; 4.8 m of wall; its sizes are chosen, no source found |
+| `cv_slab_40_run` | 4.8×2.1×1.2 | 464 | — | lòng cống bản 4 m, một đoạn: 1.2 m of the slab culvert behind its mouth, 4 m wide, from z = -0.3: stone sides, slab, floor; sizes chosen, no source found |
+| `cv_wall` | 1.0×0.5×0.3 | 32 | — | tường đầu cống bê tông, một mét: 1 m of the head's wall of concrete, 0.5 m high (stretched up to a quarter), 0.3 m thick; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_wing1` | 1.0×2.1×0.4 | 228 | — | tường cánh cống bê tông, dài 1 m: A wing of the head, concrete, 1 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2 |
+| `cv_wing2` | 2.0×2.1×0.4 | 404 | — | tường cánh cống bê tông, dài 2 m: A wing of the head, concrete, 2 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2 |
+| `cv_floor` | 1.0×0.2×1.0 | 44 | — | sân cống bê tông, một mét vuông: 1 m2 of the paved floor before the mouth, concrete, its top at 0.0, z from 0 to 1; laid side by side |
+| `cv_wall_s` | 1.0×0.5×0.3 | 228 | — | tường đầu cống đá xây, một mét: 1 m of the head's wall of stones in mortar, 0.5 m high (stretched up to a quarter), 0.3 m thick; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_wing1_s` | 1.0×2.1×0.4 | 1364 | — | tường cánh cống đá xây, dài 1 m: A wing of the head, stones in mortar, 1 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2 |
+| `cv_wing2_s` | 2.0×2.1×0.4 | 2228 | — | tường cánh cống đá xây, dài 2 m: A wing of the head, stones in mortar, 2 m along x, 1.5 m high at the head and 0.3 m at its end (stretched to fit), 0.3 m thick, both sides alike; TCVN 9116:2012, QCVN 41:2024, and the wings' slope from Transport and Communications Science Journal 73/2 |
+| `cv_floor_s` | 1.0×0.2×1.0 | 304 | — | sân cống đá xây, một mét vuông: 1 m2 of the paved floor before the mouth, stones in mortar, its top at 0.0, z from 0 to 1; laid side by side |
+| `cv_coping` | 1.0×0.1×0.4 | 32 | — | mũ tường đầu cống, một mét: 1 m of the concrete coping on the head's wall, 0.38 x 0.1 m; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_guard` | 1.0×0.5×0.3 | 64 | — | tường hộ lan đầu cống, một mét: 1 m of the low wall over the head on the road's edge, 0.25 m thick, 0.5 m over the shoulder, whitewashed; TCVN 9116:2012, QCVN 41:2024 |
+| `cv_guard_end` | 0.4×0.5×0.3 | 128 | — | đầu tường hộ lan cống, sơn đỏ, tiêu phản quang: The end of the low wall, 0.4 m along x, rounded, with its red band and two reflectors toward the traffic (+x); TCVN 9116:2012, QCVN 41:2024 |
+| `cv_grate` | 0.5×1.0×0.4 | 96 | — | lưới chắn rác miệng cống, nửa mét: Half a metre of the screen before a mouth in town: flat bars 0.1 m apart on two rails, 1 m high (stretched to fit), leaning back; sizes chosen, no source found |
+
+### `fleet` — fleet.glb.gz, 4433.4 kB (143 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `st_car_mitsu_attrage` | 2.0×1.5×4.3 | 1987 | A | the model car_mitsu_attrage as it is seen from afar |
+| `st_car_hyundai_santafe` | 2.3×1.8×4.8 | 1991 | — | the model car_hyundai_santafe as it is seen from afar |
+| `st_car_vinfast_vf6` | 2.1×1.6×4.2 | 1988 | A | the model car_vinfast_vf6 as it is seen from afar |
+| `st_car_chevy_aveo` | 2.1×1.5×4.3 | 1991 | A | the model car_chevy_aveo as it is seen from afar |
+| `st_truck_hyundai_porter` | 1.7×2.6×5.2 | 1991 | — | the model truck_hyundai_porter as it is seen from afar |
+| `st_car_toyota_veloz` | 2.0×1.7×4.5 | 1992 | A | the model car_toyota_veloz as it is seen from afar |
+| `st_moto_vinfast_klara_s` | 0.7×1.7×1.9 | 2164 | B | the model moto_vinfast_klara_s as it is seen from afar |
+| `st_truck_thaco_ollin` | 2.1×3.0×6.9 | 2391 | A | the model truck_thaco_ollin as it is seen from afar |
+| `st_car_merc_e_class` | 2.1×1.4×4.9 | 1991 | — | the model car_merc_e_class as it is seen from afar |
+| `st_honda_wave_alpha` | 0.7×1.7×1.9 | 2157 | B | the model honda_wave_alpha as it is seen from afar |
+| `add_box` | 1.0×1.0×1.0 | 12 | A | put on a far vehicle (street/fleet.js) |
+| `st_bus_hyundai_universe` | 2.5×3.5×12.0 | 2891 | — | the model bus_hyundai_universe as it is seen from afar |
+| `pk_moto_vinfast_klara_s` | 0.7×1.2×1.9 | 1533 | — | the model moto_vinfast_klara_s as it is seen from afar, on its stand |
+| `st_car_omoda_c5` | 2.1×1.6×4.4 | 1992 | A | the model car_omoda_c5 as it is seen from afar |
+| `pk_moto_vinfast_feliz_s` | 0.7×1.2×1.9 | 1529 | A | the model moto_vinfast_feliz_s as it is seen from afar, on its stand |
+| `pk_yamaha_aerox` | 0.8×1.2×1.9 | 1533 | A | the model yamaha_aerox as it is seen from afar, on its stand |
+| `st_car_mazda_3` | 2.0×1.4×4.6 | 1989 | A | the model car_mazda_3 as it is seen from afar |
+| `st_car_toyota_camry` | 2.1×1.4×4.9 | 1991 | — | the model car_toyota_camry as it is seen from afar |
+| `st_honda_sh` | 0.8×1.6×2.0 | 2165 | A+B | the model honda_sh as it is seen from afar |
+| `st_moto_sym_attila` | 0.7×1.6×1.8 | 2166 | A+B | the model moto_sym_attila as it is seen from afar |
+| `st_car_mazda_2` | 1.9×1.5×4.3 | 1991 | A | the model car_mazda_2 as it is seen from afar |
+| `st_car_honda_city` | 2.0×1.4×4.6 | 1992 | A | the model car_honda_city as it is seen from afar |
+| `st_car_kia_carnival` | 2.2×1.8×5.1 | 1991 | A | the model car_kia_carnival as it is seen from afar |
+| `st_car_suzuki_swift` | 1.9×1.5×3.8 | 1992 | A | the model car_suzuki_swift as it is seen from afar |
+| `st_bike_thong_nhat_new` | 0.6×1.8×1.8 | 2496 | A+B | the model bike_thong_nhat_new as it is seen from afar |
+| `pk_honda_winner` | 0.8×1.2×1.9 | 1526 | A | the model honda_winner as it is seen from afar, on its stand |
+| `st_car_hyundai_tucson` | 2.3×1.6×4.6 | 1992 | — | the model car_hyundai_tucson as it is seen from afar |
+| `st_honda_wave_s` | 0.7×1.7×1.8 | 2164 | A+B | the model honda_wave_s as it is seen from afar |
+| `pk_moto_vespa_sprint` | 0.7×1.2×1.9 | 1527 | A | the model moto_vespa_sprint as it is seen from afar, on its stand |
+| `st_car_mazda_cx8` | 2.1×1.7×4.9 | 1992 | A | the model car_mazda_cx8 as it is seen from afar |
+| `st_car_kia_k3` | 2.0×1.4×4.6 | 1991 | A | the model car_kia_k3 as it is seen from afar |
+| `st_car_vinfast_vfe34` | 2.1×1.6×4.3 | 1992 | A | the model car_vinfast_vfe34 as it is seen from afar |
+| `st_car_vinfast_vf7` | 2.2×1.6×4.5 | 1990 | A | the model car_vinfast_vf7 as it is seen from afar |
+| `st_yamaha_janus` | 0.7×1.7×1.8 | 2164 | A+B | the model yamaha_janus as it is seen from afar |
+| `st_honda_vision` | 0.7×1.6×1.9 | 2162 | A+B | the model honda_vision as it is seen from afar |
+| `st_car_toyota_prado` | 2.2×1.8×4.8 | 1992 | — | the model car_toyota_prado as it is seen from afar |
+| `st_car_vinfast_vf5` | 2.0×1.6×3.9 | 1991 | A | the model car_vinfast_vf5 as it is seen from afar |
+| `pk_yamaha_sirius` | 0.7×1.1×1.8 | 1522 | A | the model yamaha_sirius as it is seen from afar, on its stand |
+| `st_yamaha_sirius` | 0.7×1.6×1.8 | 2166 | A+B | the model yamaha_sirius as it is seen from afar |
+| `st_honda_lead` | 0.7×1.7×1.9 | 2161 | A+B | the model honda_lead as it is seen from afar |
+| `st_car_kia_carens` | 2.1×1.7×4.5 | 1991 | A | the model car_kia_carens as it is seen from afar |
+| `st_moto_piaggio_liberty` | 0.7×1.7×2.0 | 2161 | A+B | the model moto_piaggio_liberty as it is seen from afar |
+| `st_bus_isuzu_samco` | 2.7×3.1×8.6 | 2391 | — | the model bus_isuzu_samco as it is seen from afar |
+| `pk_honda_vario` | 0.7×1.2×1.9 | 1531 | — | the model honda_vario as it is seen from afar, on its stand |
+| `pk_honda_lead` | 0.7×1.2×1.9 | 1533 | A | the model honda_lead as it is seen from afar, on its stand |
+| `st_car_mazda_cx3` | 2.1×1.5×4.2 | 1992 | A | the model car_mazda_cx3 as it is seen from afar |
+| `pk_honda_future` | 0.8×1.2×1.9 | 1517 | A | the model honda_future as it is seen from afar, on its stand |
+| `st_car_hyundai_creta` | 2.1×1.6×4.3 | 1990 | A | the model car_hyundai_creta as it is seen from afar |
+| `st_car_hyundai_stargazer` | 2.1×1.7×4.5 | 1992 | A | the model car_hyundai_stargazer as it is seen from afar |
+| `st_bus_thaco_city` | 2.4×3.2×9.5 | 2892 | — | the model bus_thaco_city as it is seen from afar |
+| `st_car_hyundai_accent` | 2.0×1.4×4.5 | 1992 | A | the model car_hyundai_accent as it is seen from afar |
+| `st_bus_vinfast_eb10` | 2.5×3.2×10.7 | 2892 | — | the model bus_vinfast_eb10 as it is seen from afar |
+| `pk_honda_wave_s` | 0.7×1.2×1.8 | 1526 | A | the model honda_wave_s as it is seen from afar, on its stand |
+| `add_goods` | 1.1×0.8×0.6 | 528 | — | put on a far vehicle (street/fleet.js) |
+| `st_honda_dream_ii` | 0.7×1.6×1.9 | 2160 | A+B | the model honda_dream_ii as it is seen from afar |
+| `pk_bike_thong_nhat_new` | 0.6×1.1×1.8 | 1908 | A | the model bike_thong_nhat_new as it is seen from afar, on its stand |
+| `pk_yamaha_janus` | 0.7×1.2×1.8 | 1534 | A | the model yamaha_janus as it is seen from afar, on its stand |
+| `st_honda_winner` | 0.8×1.6×1.9 | 2165 | A+B | the model honda_winner as it is seen from afar |
+| `st_truck_hino_300` | 1.9×2.9×6.1 | 2392 | — | the model truck_hino_300 as it is seen from afar |
+| `st_honda_blade` | 0.7×1.7×1.9 | 2163 | A+B | the model honda_blade as it is seen from afar |
+| `st_car_ford_transit_ambulance` | 2.1×2.6×6.0 | 2640 | — | the model car_ford_transit_ambulance as it is seen from afar |
+| `pk_yamaha_nvx` | 0.7×1.2×1.9 | 1525 | A | the model yamaha_nvx as it is seen from afar, on its stand |
+| `pk_yamaha_grande` | 0.7×1.2×1.9 | 1532 | A | the model yamaha_grande as it is seen from afar, on its stand |
+| `st_car_ford_territory` | 2.3×1.7×4.6 | 1988 | A | the model car_ford_territory as it is seen from afar |
+| `pk_moto_piaggio_liberty` | 0.7×1.2×2.0 | 1527 | A | the model moto_piaggio_liberty as it is seen from afar, on its stand |
+| `st_truck_kia_frontier` | 1.7×2.5×5.3 | 2391 | — | the model truck_kia_frontier as it is seen from afar |
+| `st_car_hyundai_kona` | 2.1×1.6×4.1 | 1991 | A | the model car_hyundai_kona as it is seen from afar |
+| `st_bike_thong_nhat_ld` | 0.6×1.8×1.8 | 2500 | A+B | the model bike_thong_nhat_ld as it is seen from afar |
+| `st_car_toyota_wigo` | 2.0×1.5×3.8 | 1992 | A | the model car_toyota_wigo as it is seen from afar |
+| `st_truck_isuzu_qkr` | 1.8×2.7×5.9 | 2391 | — | the model truck_isuzu_qkr as it is seen from afar |
+| `st_moto_vinfast_evo200` | 0.7×1.6×1.8 | 2165 | A+B | the model moto_vinfast_evo200 as it is seen from afar |
+| `st_car_toyota_innova` | 2.2×1.7×4.7 | 1991 | A | the model car_toyota_innova as it is seen from afar |
+| `st_truck_hino_fire` | 2.4×3.0×8.3 | 2641 | — | the model truck_hino_fire as it is seen from afar |
+| `pk_honda_wave_rs` | 0.7×1.2×1.9 | 1524 | A | the model honda_wave_rs as it is seen from afar, on its stand |
+| `pk_honda_blade` | 0.7×1.2×1.9 | 1525 | A | the model honda_blade as it is seen from afar, on its stand |
+| `st_car_peugeot_2008` | 2.1×1.5×4.3 | 1991 | A | the model car_peugeot_2008 as it is seen from afar |
+| `st_car_honda_crv` | 2.1×1.6×4.7 | 1991 | A | the model car_honda_crv as it is seen from afar |
+| `st_car_merc_glc` | 2.2×1.6×4.7 | 1991 | — | the model car_merc_glc as it is seen from afar |
+| `st_car_daewoo_matiz` | 1.8×1.5×3.5 | 1991 | A | the model car_daewoo_matiz as it is seen from afar |
+| `st_car_toyota_fortuner` | 2.2×1.8×4.7 | 1989 | A | the model car_toyota_fortuner as it is seen from afar |
+| `st_car_suzuki_ertiga` | 2.1×1.7×4.4 | 1988 | A | the model car_suzuki_ertiga as it is seen from afar |
+| `pk_yamaha_nouvo` | 0.7×1.2×1.9 | 1526 | — | the model yamaha_nouvo as it is seen from afar, on its stand |
+| `st_car_mazda_cx5` | 2.2×1.6×4.6 | 1989 | A | the model car_mazda_cx5 as it is seen from afar |
+| `pk_yamaha_jupiter` | 0.7×1.2×1.8 | 1525 | — | the model yamaha_jupiter as it is seen from afar, on its stand |
+| `pk_honda_sh` | 0.8×1.2×2.0 | 1528 | A | the model honda_sh as it is seen from afar, on its stand |
+| `st_car_kia_sonet` | 2.0×1.6×4.1 | 1991 | A | the model car_kia_sonet as it is seen from afar |
+| `pk_honda_vision` | 0.7×1.2×1.9 | 1532 | A | the model honda_vision as it is seen from afar, on its stand |
+| `st_car_suzuki_super_carry` | 1.7×1.8×3.2 | 1988 | A | the model car_suzuki_super_carry as it is seen from afar |
+| `st_truck_hyundai_mighty` | 2.0×3.0×6.6 | 2392 | — | the model truck_hyundai_mighty as it is seen from afar |
+| `st_truck_hino_500` | 2.4×3.3×8.3 | 2391 | — | the model truck_hino_500 as it is seen from afar |
+| `pk_yamaha_exciter` | 0.7×1.2×2.0 | 1524 | A | the model yamaha_exciter as it is seen from afar, on its stand |
+| `st_car_toyota_vios` | 2.0×1.5×4.4 | 1989 | A | the model car_toyota_vios as it is seen from afar |
+| `st_car_mitsu_xpander` | 2.1×1.7×4.5 | 1992 | A | the model car_mitsu_xpander as it is seen from afar |
+| `pk_bike_trinx` | 0.6×1.1×1.7 | 1905 | — | the model bike_trinx as it is seen from afar, on its stand |
+| `st_car_peugeot_3008` | 2.2×1.6×4.5 | 1990 | A | the model car_peugeot_3008 as it is seen from afar |
+| `st_car_vinfast_minio_green` | 1.6×1.6×3.1 | 1990 | — | the model car_vinfast_minio_green as it is seen from afar |
+| `st_moto_vinfast_feliz_s` | 0.7×1.7×1.9 | 2164 | A+B | the model moto_vinfast_feliz_s as it is seen from afar |
+| `st_car_chevy_spark` | 1.8×1.5×3.6 | 1991 | A | the model car_chevy_spark as it is seen from afar |
+| `pk_honda_airblade` | 0.7×1.2×1.9 | 1530 | — | the model honda_airblade as it is seen from afar, on its stand |
+| `st_car_ford_everest` | 2.3×1.8×4.9 | 1992 | A | the model car_ford_everest as it is seen from afar |
+| `st_car_merc_s_class` | 2.2×1.5×5.3 | 2392 | — | the model car_merc_s_class as it is seen from afar |
+| `st_yamaha_nvx` | 0.7×1.7×1.9 | 2149 | A+B | the model yamaha_nvx as it is seen from afar |
+| `st_car_honda_civic` | 2.0×1.4×4.7 | 1991 | A | the model car_honda_civic as it is seen from afar |
+| `st_trike_xichlo` | 0.9×1.7×2.3 | 2944 | A+B | the model trike_xichlo as it is seen from afar |
+| `st_car_daewoo_lanos` | 2.0×1.4×4.2 | 1990 | A | the model car_daewoo_lanos as it is seen from afar |
+| `st_honda_airblade` | 0.7×1.7×1.9 | 2165 | B | the model honda_airblade as it is seen from afar |
+| `st_car_vinfast_vf8` | 2.3×1.6×4.7 | 1990 | A | the model car_vinfast_vf8 as it is seen from afar |
+| `st_bike_trinx` | 0.6×1.8×1.7 | 2492 | B | the model bike_trinx as it is seen from afar |
+| `pk_honda_wave_alpha` | 0.8×1.2×1.9 | 1519 | — | the model honda_wave_alpha as it is seen from afar, on its stand |
+| `st_yamaha_grande` | 0.7×1.6×1.9 | 2164 | A+B | the model yamaha_grande as it is seen from afar |
+| `st_car_kia_morning` | 1.9×1.5×3.6 | 1992 | A | the model car_kia_morning as it is seen from afar |
+| `st_car_ford_ranger` | 2.1×1.8×5.3 | 2390 | A | the model car_ford_ranger as it is seen from afar |
+| `st_car_toyota_hilux` | 2.2×1.8×5.3 | 2392 | A | the model car_toyota_hilux as it is seen from afar |
+| `pk_honda_dream_ii` | 0.7×1.2×1.9 | 1518 | A | the model honda_dream_ii as it is seen from afar, on its stand |
+| `st_truck_howo_container40` | 2.4×3.8×15.0 | 3675 | A | the model truck_howo_container40 as it is seen from afar |
+| `st_yamaha_jupiter` | 0.7×1.6×1.8 | 2164 | B | the model yamaha_jupiter as it is seen from afar |
+| `st_car_mg_zs` | 2.1×1.6×4.3 | 1992 | A | the model car_mg_zs as it is seen from afar |
+| `st_suzuki_sport` | 0.7×1.7×1.9 | 2166 | A+B | the model suzuki_sport as it is seen from afar |
+| `pk_suzuki_sport` | 0.7×1.1×1.9 | 1527 | A | the model suzuki_sport as it is seen from afar, on its stand |
+| `st_car_uaz_hunter` | 2.1×1.9×4.1 | 1992 | — | the model car_uaz_hunter as it is seen from afar |
+| `st_car_mg_5` | 2.1×1.5×4.7 | 1991 | A | the model car_mg_5 as it is seen from afar |
+| `pk_moto_vinfast_evo200` | 0.7×1.2×1.8 | 1533 | A | the model moto_vinfast_evo200 as it is seen from afar, on its stand |
+| `st_car_merc_c_class` | 2.1×1.4×4.7 | 1991 | — | the model car_merc_c_class as it is seen from afar |
+| `st_honda_vario` | 0.7×1.6×1.9 | 2164 | B | the model honda_vario as it is seen from afar |
+| `st_car_kia_seltos` | 2.2×1.6×4.3 | 1991 | A | the model car_kia_seltos as it is seen from afar |
+| `st_yamaha_aerox` | 0.7×1.6×1.9 | 2165 | A+B | the model yamaha_aerox as it is seen from afar |
+| `pk_moto_sym_attila` | 0.7×1.2×1.8 | 1533 | A | the model moto_sym_attila as it is seen from afar, on its stand |
+| `st_car_kia_cerato` | 2.1×1.4×4.6 | 1992 | A | the model car_kia_cerato as it is seen from afar |
+| `st_car_vinfast_limo_green` | 2.2×1.7×4.7 | 1991 | — | the model car_vinfast_limo_green as it is seen from afar |
+| `st_moto_vespa_sprint` | 0.7×1.7×1.9 | 2163 | A+B | the model moto_vespa_sprint as it is seen from afar |
+| `st_car_kia_sorento` | 2.2×1.7×4.8 | 1990 | — | the model car_kia_sorento as it is seen from afar |
+| `st_car_bmw_3` | 2.1×1.4×4.7 | 1992 | A | the model car_bmw_3 as it is seen from afar |
+| `st_honda_future` | 0.7×1.6×1.9 | 2165 | A+B | the model honda_future as it is seen from afar |
+| `st_yamaha_nouvo` | 0.7×1.7×1.9 | 2158 | B | the model yamaha_nouvo as it is seen from afar |
+| `pk_bike_thong_nhat_ld` | 0.6×1.1×1.8 | 1919 | A | the model bike_thong_nhat_ld as it is seen from afar, on its stand |
+| `st_car_vinfast_vf3` | 1.8×1.6×3.2 | 1992 | A | the model car_vinfast_vf3 as it is seen from afar |
+| `st_car_hyundai_i10` | 2.0×1.5×3.8 | 1992 | A | the model car_hyundai_i10 as it is seen from afar |
+| `st_car_vinfast_fadil` | 1.9×1.5×3.7 | 1990 | A | the model car_vinfast_fadil as it is seen from afar |
+| `st_trike_ba_gac` | 1.2×1.7×3.0 | 2699 | A+B | the model trike_ba_gac as it is seen from afar |
+| `st_car_toyota_corolla_cross` | 2.2×1.6×4.4 | 1990 | A | the model car_toyota_corolla_cross as it is seen from afar |
+| `st_yamaha_exciter` | 0.7×1.7×2.0 | 2161 | A+B | the model yamaha_exciter as it is seen from afar |
+| `st_honda_wave_rs` | 0.7×1.7×1.9 | 2163 | A+B | the model honda_wave_rs as it is seen from afar |
+| `st_car_toyota_avanza` | 2.0×1.7×4.4 | 1991 | A | the model car_toyota_avanza as it is seen from afar |
 
 ### `lma-dn-caurong` — lma-dn-caurong.glb.gz, 463.4 kB (1 assets)
 
@@ -437,11 +628,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_chocairang` | 24.7×6.8×28.2 | 9834 | — | Cái Răng Floating Market: Mekong wooden merchant ghe fleet with bamboo sào bẹo produce poles & floating pier |
 
-### `lma-vn-cantho` — lma-vn-cantho.glb.gz, 124.0 kB (1 assets)
+### `lma-vn-cantho` — lma-vn-cantho.glb.gz, 40.2 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_caucantho` | 788.6×181.8×649.4 | 9708 | — | Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 144 fan stays |
+| `lma_caucantho` | 692.6×181.8×571.5 | 2776 | — | Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 128 fan stays |
 
 ### `lma-vn-dalat` — lma-vn-dalat.glb.gz, 20.5 kB (1 assets)
 
@@ -715,13 +906,12 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `walker_giarai_f` | 0.5×1.7×0.4 | 772 | — | Gia Rai woman: indigo wrapped skirt with a patterned hem border and tasselled waistband, fitted blouse with one embroidered sleeve |
 | `walker_cham_f` | 0.6×1.6×0.5 | 1776 | A | Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress |
 
-### `props` — props.glb.gz, 259.8 kB (17 assets)
+### `props` — props.glb.gz, 282.7 kB (18 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `moto_park_scooter` | 0.7×1.2×1.9 | 3543 | A | a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body |
 | `moto_park_underbone` | 0.8×1.2×1.9 | 3538 | A | a parked xe số, no rider; paint A = body |
-| `pole_transformer` | 2.2×10.0×1.1 | 2292 | — | concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, cable coils & meter box |
 | `street_lamp` | 0.4×7.5×2.4 | 436 | — | street lamp: bolted galvanized fluted column + sweeping arm + finned luminaire housing + diffuser glass (head at z≈1.9, y≈7.3) |
 | `stall_cart` | 1.8×2.1×1.2 | 1976 | A | xe bánh mì: a wooden street cart on two bicycle wheels with a glass case of baguettes and fillings, a charcoal grill, a cutting board and a canvas awning on poles; paint A = awning |
 | `stool_plastic` | 0.3×0.3×0.3 | 268 | A | ghế nhựa lùn: the low plastic stool of street eateries, 0.27 m high, rounded-square seat with a hand hole on four flared legs and a stacking ring; paint A |
@@ -736,6 +926,61 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `water_tank_v` | 0.9×1.7×1.0 | 602 | — | bồn inox đứng: vertical ribbed stainless-steel water tank (modern inox trim) on a galvanized tripod/quad stand |
 | `antenna_tv` | 1.1×3.0×1.4 | 204 | — | a galvanized TV Yagi antenna on a clamped mast |
 | `antenna_dish` | 0.8×1.3×0.7 | 232 | — | a small parabolic satellite dish on a galvanized bracket with LNB horn |
+| `pole_transformer` | 2.8×10.0×1.1 | 3044 | — | concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, a coil of spare cable & meter box |
+| `pole_power` | 2.3×10.0×0.6 | 1212 | — | concrete power pole with galvanized crossarms, ceramic insulators & meter box |
+
+### `railway` — railway.glb.gz, 836.2 kB (33 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lx_arm_auto_mid` | 0.7×0.1×0.1 | 24 | — | cần chắn tự động, đoạn giữa: Automatic barrier, 0.6 m of the arm, red and white bands of 0.3 m at 45 degrees; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_arm_auto_tip` | 0.4×0.1×0.1 | 24 | — | cần chắn tự động, đầu mút: Automatic barrier, the arm's tip, one upright red band of 0.3 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_arm_hand_mid` | 0.6×0.1×0.1 | 72 | — | cần chắn đẩy tay, đoạn giữa: Hand-moved barrier, 0.6 m of the arm, red and white bands of 0.3 m at 45 degrees; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_arm_hand_tip` | 0.4×0.1×0.1 | 136 | — | cần chắn đẩy tay, đầu mút: Hand-moved barrier, the arm's tip, one upright red band of 0.3 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_arm_auto` | 1.4×0.2×0.1 | 588 | — | cần chắn tự động, đoạn gốc: Automatic barrier: the arm's root with its clamp and cast counterweights; it turns about the origin; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_post_auto` | 0.6×1.7×0.6 | 2212 | — | máy chắn tàu tự động: Automatic barrier: the machine on its pipe (motor and gear in a grey steel case, door with two locks, hand crank hole, cable hose), the arm turns in front of it, 1.1 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_arm_hand` | 1.5×0.6×0.3 | 364 | — | cần chắn đẩy tay, đoạn gốc: Hand-moved barrier: the arm's root with the stays' mast, the red box of weights and the rope's eye; it turns about the origin; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_wire` | 1.0×0.0×0.0 | 16 | — | dây văng cần chắn: A stay wire of the hand-moved barrier, 1 m along x; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_drop` | 0.0×0.6×0.1 | 180 | — | thanh treo dưới cần chắn: Hand-moved barrier: one hanging rod of the net with its ring; it always hangs straight down; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_droprail` | 0.6×0.0×0.0 | 56 | — | thanh dưới của lưới chắn: Hand-moved barrier: the hanging net's lower rail, 0.6 m, red and white; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_post_hand` | 0.5×1.5×0.7 | 652 | — | trụ cần chắn đẩy tay: Hand-moved barrier: two uprights with bands of 0.2 m, axle, latch with its chain; the arm turns between them, 1.1 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_rest` | 0.3×1.4×0.3 | 352 | — | cọc đỡ đầu cần chắn: Hand-moved barrier: the forked post its tip lies in, bands of 0.2 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_armlamp` | 0.1×0.1×0.1 | 236 | — | đèn trên cần chắn: The lamp on an automatic arm, open to both sides for a lens each: red to the road (+z), white to the rails; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_deck` | 1.0×0.1×3.1 | 436 | — | tấm đan mặt đường ngang, một mét đường ray: 1 m of track (along x) in the roadway: the two rails of a metre gauge, their heads flush with concrete slabs between and beside them, steel-edged, the wheel's groove inside each; y = 0 the rails' heads; form by photographs, the slabs' sizes chosen |
+| `lx_isle` | 1.9×0.3×1.3 | 524 | — | đảo bó vỉa cho cột đèn và trụ chắn: A kerbed island 1.9 m along the road (x) and 1.3 m across, 0.15 m high, for a barrier's post and its lamp mast where the pavement is cut back; sizes chosen, no source found |
+| `lx_isle_s` | 0.6×0.3×0.6 | 396 | — | đảo bó vỉa nhỏ cho trụ đỡ cần chắn: A small one, 0.6 m, for the post that the arm's tip comes to lie on; size chosen, no source found |
+| `lx_lens` | 0.2×0.2×0.0 | 910 | — | mặt kính đèn đường ngang: A lamp's lens, radius 0.1 m, facing +z, its glass pressed in small squares; the crossing's program gives it its colour and lights it |
+| `lx_cross` | 0.7×0.5×0.2 | 304 | — | biển chéo đường sắt W.242a: The cross of W.242a with its clamps, 0.59 m over the lamps of a mast (origin: its middle, on the pole's axis); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_mast2` | 1.1×3.8×0.7 | 3468 | — | cột đèn đường ngang có người gác: The lamp mast of a guarded crossing, two red lamps that flash in turn, the plate, bell box and loudspeaker; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_mast2_tall` | 1.1×6.3×0.7 | 3756 | — | cột đèn đường ngang có người gác, loại cao: The lamp mast of a guarded crossing, two red lamps that flash in turn, the plate, bell box and loudspeaker, its pole goes on up for the arm over the road; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_mast3` | 0.7×3.8×0.7 | 4429 | — | cột đèn đường ngang không có người gác: The lamp mast of a crossing without a guard, two red lamps and a yellow one, the plate, bell box and loudspeaker; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_mast3_tall` | 0.7×6.3×0.7 | 4717 | — | cột đèn đường ngang không có người gác, loại cao: The lamp mast of a crossing without a guard, two red lamps and a yellow one, the plate, bell box and loudspeaker, its pole goes on up for the arm over the road; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_boom` | 4.6×0.6×0.2 | 312 | — | tay vươn cột đèn đường ngang: The arm of a tall lamp mast over a road of four lanes or more, 4.6 m along x, 5.8 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_head2` | 1.1×0.5×0.4 | 1232 | — | cụm hai đèn đỏ đường ngang: Two red lamps 0.6 m apart for the arm over the road; origin between them; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_head3` | 0.7×0.6×0.4 | 1248 | — | cụm hai đèn đỏ, một đèn vàng: Two red lamps and a yellow one for the arm over the road; origin between the red ones; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_gate` | 3.0×1.2×0.9 | 4616 | — | giàn chắn đẩy, một đoạn: Rolled gate: 3 m of it, three-cornered section, tubes with bands of 0.3 m, mesh panels, a lamp on the top bar; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_gate_stop` | 3.0×1.2×0.9 | 4929 | — | giàn chắn đẩy có biển STOP: Rolled gate: 3 m of it with the STOP board on the road's side (+z); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_gate_end` | 0.3×1.0×0.9 | 372 | — | đầu giàn chắn đẩy: Rolled gate: its end with the drive's box, the pushing handle and the rubber bumper, 0.3 m along x; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_wheel` | 0.2×0.2×0.1 | 432 | — | bánh xe giàn chắn: Rolled gate: a wheel with its rubber tyre, radius 0.11 m; it turns about z; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_house` | 6.4×5.1×5.0 | 18935 | — | nhà gác đường ngang: The guard's house of a level crossing, 5.6 x 3.8 m: 12.6 m2 to work in with desk, phone, control panel and clock, a WC, glazed windows on three sides, light at night; the door is lx_door at (0.2, 0.15, 1.86); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_door` | 0.9×2.1×0.1 | 556 | — | cửa nhà gác đường ngang: The steel door of the guard's house, 0.88 x 2.12 m, glass in its upper half; its hinges at the origin, the leaf along +x, +z outside; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `lx_hut` | 3.3×3.0×2.8 | 2544 | — | chòi gác đường ngang bằng gỗ: The guard's small wooden hut where there is no room for a house, 1.7 x 1.7 m, green tin roof, stool, desk, lamp; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs |
+| `train_loco` | 3.0×3.9×16.9 | 32586 | — | đầu máy diesel khổ một mét kéo tàu khách: a six-axle diesel locomotive for metre gauge after class D19E (first, angular body): 16.892 m over the couplers, 2.9 m wide, 3.9 m high, wheels of 1 m (Wikipedia); a cab at either end; blue, white and red; the class and number painted on it are made up; the axles' distance and what hangs under the floor read off photographs; origin on the rail's head, front toward +z |
+
+### `railworks` — railworks.glb.gz, 274.9 kB (10 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `rw_bay` | 5.4×7.6×6.2 | 2944 | — | nhịp dàn thép đường sắt, một khoang: One bay (6 m) of a steel truss bridge for the 1000 mm gauge: chords, slanting bars, gussets with their bolts, cross girder, stringers, bracing above and below; free space 4.4 x 4.95 m; QCVN 08:2018/BGTVT and photographs |
+| `rw_end` | 5.5×7.6×6.4 | 4060 | — | đầu nhịp dàn thép đường sắt, có cổng vòm: The end bay (6 m) of the steel truss bridge: slanted end posts, the arched plate of the portal, the ladder on a post, the builder's plates, bearings; QCVN 08:2018/BGTVT and photographs |
+| `rw_deck` | 2.2×0.3×6.0 | 1696 | — | tà vẹt gỗ trên cầu, sáu mét: 6 m of the open deck of a railway bridge: wooden sleepers on the stringers with their hook bolts, guard rails, the footboards between; the running rails are not in it; QCVN 08:2018/BGTVT and photographs |
+| `rw_walk` | 0.8×1.6×6.0 | 4416 | — | đường bộ hành ngoài dàn cầu, sáu mét: 6 m of the footway outside the truss: brackets, chequered plates, a railing of three pipes 1.0 m high; sizes chosen after the photographs |
+| `rw_cap` | 6.5×0.9×2.1 | 588 | — | mũ trụ cầu đường sắt: The head of a pier under two truss ends: bearing blocks and a concrete cap, its top 1.3 m under the rails; sizes chosen |
+| `rw_pier` | 5.8×1.0×1.5 | 104 | — | thân trụ cầu đường sắt, một mét: 1 m of a pier's shaft, 5.8 x 1.5 m with round ends, stretched down to the ground or the bed; sizes chosen |
+| `rw_mouth_s` | 9.3×7.9×1.1 | 9007 | — | cửa hầm đường sắt, đá xây: The mouth of a single-track railway tunnel for the 1000 mm gauge: headwall 9 x 7.3 m of stones in mortar, a ring of cut stones, coping, number plate (made up), gutter; free space by QCVN 08:2018/BGTVT, figure A.4; headwall chosen |
+| `rw_mouth` | 9.3×7.9×1.1 | 2167 | — | cửa hầm đường sắt, bê tông: The mouth of a single-track railway tunnel for the 1000 mm gauge: headwall 9 x 7.3 m of concrete, coping, number plate (made up), gutter; free space by QCVN 08:2018/BGTVT, figure A.4; headwall chosen |
+| `rw_bore` | 5.1×5.9×3.0 | 656 | — | vỏ hầm đường sắt, ba mét: 3 m of a railway tunnel's lining behind its mouth, from z = 0 back to -3: walls and vault blackened by smoke, gutters, a cable on its hooks; QCVN 08:2018/BGTVT, figure A.4 |
+| `rw_niche` | 1.9×2.4×0.1 | 148 | — | hốc tránh tàu trong hầm: A refuge in a tunnel's wall, where who walks in it stands while a train goes by: 1.6 m wide, 2 m high, 0.7 m deep, whitewashed at its edge; sizes chosen |
 
 ### `regional` — regional.glb.gz, 1400.2 kB (31 assets)
 
@@ -833,21 +1078,33 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `stall_tet_flowers` | 2.6×1.9×1.8 | 9450 | A+B | chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller |
 | `stall_coffee` | 1.4×1.1×1.3 | 5838 | A+B | cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt |
 
-### `trees` — trees.glb.gz, 165.0 kB (5 assets)
+### `streetiron` — streetiron.glb.gz, 78.8 kB (8 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `mh_round` | 0.8×0.1×0.8 | 2821 | — | nắp hố ga tròn bằng gang: A round cast-iron manhole cover, 705 mm over its frame, lid 643 mm with studs, vents and lettering, in a mortar bed; TCVN 10333-3 |
+| `mh_cover` | 1.0×0.1×1.0 | 3101 | — | nắp hố ga khung vuông nắp tròn: The same lid in a square frame, 860 mm; TCVN 10333-3; the frame's size chosen |
+| `mh_inlet` | 1.0×0.1×0.5 | 428 | — | song chắn rác gang ở mép đường: The gully's grating against the kerb, 800 x 300 mm in a frame 900 x 400 mm, two rows of slots 25 mm wide; TCVN 10333-3, table 2; a photograph from Hanoi |
+| `mh_mouth` | 1.0×0.2×0.3 | 144 | — | miệng thu nước hàm ếch ở bó vỉa: The gully's mouth in the kerb, a concrete surround 1 m long lying in the sloping face of the kerb (0.14 m up over 0.25 m), with a dark opening of 0.7 x 0.17 m behind three bars; sizes chosen, no source found |
+| `mh_slab` | 0.8×0.1×0.8 | 316 | — | tấm đan bê tông khung thép trên hố ga: A concrete slab 0.7 m square in a steel angle frame, with two lifting eyes; the size the game's own, no source found |
+| `mh_ditch` | 1.0×0.1×0.8 | 360 | — | rãnh thoát nước có tấm đan, một mét: 1 m of the covered channel along a pavement: two concrete edges, two slabs 0.49 x 0.5 m with finger holes; 0.71 m wide; sizes chosen, no source found |
+| `mh_ditch_old` | 1.0×0.2×0.8 | 604 | — | rãnh có tấm đan cũ, sứt góc: The same metre grown old: a slab with a broken corner, one rocking a finger's breadth out of line, grass in the joint; sizes chosen, no source found |
+| `mh_ditch_grate` | 1.0×0.1×0.8 | 440 | — | rãnh có tấm song thép, một mét: 1 m of the channel under a steel grating of flat bars, where water runs in; sizes chosen, no source found |
+
+### `trees` — trees.glb.gz, 221.8 kB (5 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `palm_royal` | 7.2×13.5×7.4 | 370 | — | cau vua (Roystonea regia): straight bulged grey trunk, smooth green crownshaft, 13 pinnate fronds, ~12 m |
-| `tree_bang` | 10.6×11.9×11.2 | 2792 | — | cây bàng (Terminalia catappa), a street's grown tree: storeys of level boughs from ~5.4 m, 1-2 m apart, with layered large leaves; ~11 m (the species reaches 15-25 m) |
-| `tree_bang_s3` | 7.5×9.8×7.6 | 1510 | — | cây bàng, third shape: young, three clear storeys; ~8 m |
-| `tree_bang_s2` | 12.5×15.4×12.2 | 2994 | — | cây bàng, second shape: old, wide storeys; ~14 m |
 | `bamboo_clump` | 9.7×10.4×9.4 | 1372 | — | bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m) |
+| `tree_bang` | 10.3×11.6×10.8 | 3836 | — | cây bàng (Terminalia catappa), a street's grown tree: storeys of level boughs from ~5.4 m, 1-2 m apart, with layered large leaves; ~11 m (the species reaches 15-25 m) |
+| `tree_bang_s3` | 7.0×9.3×7.4 | 1966 | — | cây bàng, third shape: young, three clear storeys; ~8 m |
+| `tree_bang_s2` | 13.0×15.1×12.4 | 4154 | — | cây bàng, second shape: old, wide storeys; ~14 m |
 
-### `trees2` — trees2.glb.gz, 434.3 kB (15 assets)
+### `trees2` — trees2.glb.gz, 487.8 kB (15 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `tree_evergreen_tall` | 19.6×37.1×19.8 | 1484 | — | rainforest emergent (dầu rái/ sao, Cát Tiên): buttress roots, clean pale bole, broad cauliflower crown ~16 m wide above the canopy, ~38 m |
 | `karst_tower` | 28.3×57.1×31.2 | 856 | — | núi đá vôi (Hạ Long / Tràng An / Hà Giang): a steep fluted grey limestone tower with a dark notch at its foot and scrub on ledges and top, ~55 m tall, ~28 m across |
 | `karst_cluster` | 48.6×72.1×49.2 | 1768 | — | cụm núi đá vôi: three limestone towers 70, 48 and 35 m, ~70 m across (Hạ Long bay islets / Tràng An) |
 | `terrace_slope` | 42.4×15.8×29.1 | 1792 | A | ruộng bậc thang (Mù Cang Chải / Hoàng Su Phì): a ~30 m hillside of 9 curved contour terraces stepping up to a wooded crest; paint A = the paddies (water May-Jun, green Jul-Aug, gold Sep-Oct) |
@@ -857,11 +1114,12 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `lotus_pond` | 10.2×1.5×8.2 | 6470 | — | đầm sen: a 10 x 8 m lotus pond, cupped hydrophobic pads on slender stalks, layered pink lotus blossoms with golden seed receptacles & buds (May-Aug) |
 | `water_hyacinth` | 3.9×0.7×2.8 | 1092 | — | lục bình (Eichhornia crassipes): floating raft of glossy rosettes with bulbous petioles & lavender flower spikes |
 | `lagoon_stakes` | 11.6×5.0×27.7 | 452 | — | đầm phá Tam Giang: rows of bamboo stakes (~2.5 m above water) holding fish-weir nets in a V (nò sáo), with a small stilt watch hut; origin at the water surface |
-| `tree_keo` | 5.1×16.2×5.8 | 796 | — | keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest) |
-| `tree_bach_dan` | 12.8×21.8×12.5 | 936 | — | bạch đàn (Eucalyptus camaldulensis): tall pale peeling trunk, multi-order limbs, sparse open grey-green drooping crown, ~22 m |
 | `tree_gao` | 13.6×19.8×13.1 | 4096 | A | gạo (Bombax ceiba, hoa gạo): tall grey trunk swelling into its roots, whorls of ascending boughs forking to the crown's edge, open clusters along the twigs, ~20 m; paint A = clusters (red Feb-Apr on bare boughs, green rest of year) |
 | `tree_su` | 5.1×4.9×4.9 | 6612 | A | sứ / đại (Plumeria rubra): short round grey trunk, thick blunt boughs forking in threes, a rosette of long leaves at every tip and open five-petalled flowers over it, ~5 m; paint A = flowers (white default; pink, red) |
-| `tree_ban` | 7.5×8.2×7.9 | 1236 | A | hoa ban (Bauhinia variegata, Tây Bắc): low spreading tree, sparse leaves, crown covered in blossom, ~8 m; paint A = blossom (white default Feb-Mar, pink-purple variety) |
+| `tree_keo` | 5.1×16.2×5.8 | 1108 | — | keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest) |
+| `tree_bach_dan` | 12.8×21.8×12.5 | 1044 | — | bạch đàn (Eucalyptus camaldulensis): tall pale peeling trunk, multi-order limbs, sparse open grey-green drooping crown, ~22 m |
+| `tree_ban` | 7.4×7.6×7.8 | 2848 | A | hoa ban (Bauhinia variegata, Tây Bắc): low spreading tree, sparse leaves, crown covered in blossom, ~8 m; paint A = blossom (white default Feb-Mar, pink-purple variety) |
+| `tree_evergreen_tall` | 19.6×37.1×19.8 | 1940 | — | rainforest emergent (dầu rái/ sao, Cát Tiên): buttress roots, clean pale bole, broad cauliflower crown ~16 m wide above the canopy, ~38 m |
 
 ### `trees3` — trees3.glb.gz, 390.4 kB (6 assets)
 
@@ -874,104 +1132,104 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `forest_evergreen` | 19.5×30.5×19.0 | 5980 | — | rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, sub-canopy & understorey shrubs |
 | `bamboo_grove` | 19.1×9.6×10.8 | 2590 | — | lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays |
 
-### `trees4` — trees4.glb.gz, 192.3 kB (6 assets)
+### `trees4` — trees4.glb.gz, 369.7 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `tree_sao` | 10.8×20.4×10.4 | 1712 | — | cây sao đen (Hopea odorata), a street's grown tree: tall straight dark furrowed stem, a long crown of medium glossy leaves; ~20 m (the species reaches 45 m) |
-| `tree_dau` | 11.8×24.1×11.8 | 1508 | — | cây dầu rái (Dipterocarpus alatus), a street's grown tree: straight pale bole ~0.8 m through, a small swelling at the foot, high crown of large leaves; ~24 m (emergents reach 30-50 m) |
-| `tree_sao_s3` | 8.0×16.5×8.9 | 1448 | — | cây sao đen, third shape: young, a narrow crown; ~16 m |
-| `tree_sao_s2` | 11.6×24.6×12.7 | 1884 | — | cây sao đen, second shape: old, a wide crown; ~24 m |
-| `tree_dau_s3` | 8.5×19.2×9.8 | 1428 | — | cây dầu rái, third shape: young, a slim bole and a narrow pointed crown; ~20 m |
-| `tree_dau_s2` | 15.3×24.0×13.9 | 1712 | — | cây dầu rái, second shape: older, a wider crown on heavy boughs from ~12 m; ~25 m |
+| `tree_sao` | 11.2×20.1×9.6 | 3144 | — | cây sao đen (Hopea odorata), a street's grown tree: tall straight dark furrowed stem, a long crown of medium glossy leaves; ~20 m (the species reaches 45 m) |
+| `tree_dau` | 11.4×23.8×12.0 | 2748 | — | cây dầu rái (Dipterocarpus alatus), a street's grown tree: straight pale bole ~0.8 m through, a small swelling at the foot, high crown of large leaves; ~24 m (emergents reach 30-50 m) |
+| `tree_sao_s3` | 8.6×16.3×8.8 | 2608 | — | cây sao đen, third shape: young, a narrow crown; ~16 m |
+| `tree_sao_s2` | 11.9×24.0×12.4 | 3568 | — | cây sao đen, second shape: old, a wide crown; ~24 m |
+| `tree_dau_s3` | 9.4×19.0×9.7 | 2520 | — | cây dầu rái, third shape: young, a slim bole and a narrow pointed crown; ~20 m |
+| `tree_dau_s2` | 14.9×24.3×13.3 | 3156 | — | cây dầu rái, second shape: older, a wider crown on heavy boughs from ~12 m; ~25 m |
 
-### `trees5` — trees5.glb.gz, 171.5 kB (6 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `tree_phuong` | 12.8×10.7×12.7 | 1346 | A | phượng vĩ (Delonix regia), a street's grown tree: a stem that parts at ~5 m into long level boughs, a flat umbrella crown of fine bipinnate leaves ~12 m across; ~10 m; paint A = crown (green most of the year, flame red May-Jul) |
-| `tree_bang_lang` | 9.6×12.1×9.0 | 1400 | A | bằng lăng (Lagerstroemia speciosa), a street's grown tree: slim pale flaking stem, rounded crown with upright flower panicles; ~11 m; paint A = panicles (purple May-Jul, green otherwise) |
-| `tree_bang_lang_s3` | 7.1×9.3×7.4 | 1120 | A | bằng lăng, third shape: young, a narrow crown; ~8 m; paint A = panicles |
-| `tree_bang_lang_s2` | 10.8×13.5×11.0 | 1736 | A | bằng lăng, second shape: old, a wide crown; ~13 m; paint A = panicles |
-| `tree_phuong_s3` | 9.1×9.0×10.5 | 1000 | A | phượng vĩ, third shape: young; ~8 m; paint A = crown |
-| `tree_phuong_s2` | 16.6×12.6×17.0 | 1592 | A | phượng vĩ, second shape: old, an umbrella ~15 m across; ~12 m; paint A = crown |
-
-### `trees6` — trees6.glb.gz, 195.0 kB (6 assets)
+### `trees5` — trees5.glb.gz, 355.0 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `tree_sau` | 12.2×17.0×12.2 | 1760 | — | sấu (Dracontomelon duperreanum, Hà Nội's street tree), grown: straight pale stem, its foot swelling a little, a dense dark-green rounded crown of pinnate leaves; ~16 m (to 25 m) |
-| `tree_me` | 9.1×11.3×9.1 | 1404 | — | me (Tamarindus indica), a street's grown tree: a stem that parts at ~5 m, a rounded crown of fine feathery light-green leaves ~7 m across; ~11 m, the middle one of 33 measured in Tôn Thất Thiệp (the species reaches 30 m) |
-| `tree_me_s3` | 7.6×9.6×7.6 | 1060 | — | me, third shape: young; ~8.5 m |
-| `tree_me_s2` | 13.1×14.1×12.7 | 1940 | — | me, second shape: old, a broad dome ~10 m across; ~13.5 m |
-| `tree_sau_s3` | 9.2×13.0×10.1 | 1344 | — | sấu, third shape: young; ~12 m |
-| `tree_sau_s2` | 14.2×20.3×15.1 | 2064 | — | sấu, second shape: old, a wide crown; ~19 m |
+| `tree_phuong` | 12.6×10.4×13.2 | 2930 | A | phượng vĩ (Delonix regia), a street's grown tree: a stem that parts at ~5 m into long level boughs, a flat umbrella crown of fine bipinnate leaves ~12 m across; ~10 m; paint A = crown (green most of the year, flame red May-Jul) |
+| `tree_bang_lang` | 9.6×12.1×9.7 | 2800 | A | bằng lăng (Lagerstroemia speciosa), a street's grown tree: slim pale flaking stem, rounded crown with upright flower panicles; ~11 m; paint A = panicles (purple May-Jul, green otherwise) |
+| `tree_bang_lang_s3` | 6.7×9.6×6.9 | 2012 | A | bằng lăng, third shape: young, a narrow crown; ~8 m; paint A = panicles |
+| `tree_bang_lang_s2` | 11.1×13.4×11.1 | 3608 | A | bằng lăng, second shape: old, a wide crown; ~13 m; paint A = panicles |
+| `tree_phuong_s3` | 9.3×9.0×10.7 | 2004 | A | phượng vĩ, third shape: young; ~8 m; paint A = crown |
+| `tree_phuong_s2` | 17.1×12.6×16.5 | 3604 | A | phượng vĩ, second shape: old, an umbrella ~15 m across; ~12 m; paint A = crown |
 
-### `trees7` — trees7.glb.gz, 101.9 kB (6 assets)
+### `trees6` — trees6.glb.gz, 403.3 kB (6 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `tree_sau` | 12.9×16.7×13.2 | 3544 | — | sấu (Dracontomelon duperreanum, Hà Nội's street tree), grown: straight pale stem, its foot swelling a little, a dense dark-green rounded crown of pinnate leaves; ~16 m (to 25 m) |
+| `tree_me` | 10.2×11.7×10.1 | 2824 | — | me (Tamarindus indica), a street's grown tree: a stem that parts at ~5 m, a rounded crown of fine feathery light-green leaves ~7 m across; ~11 m, the middle one of 33 measured in Tôn Thất Thiệp (the species reaches 30 m) |
+| `tree_me_s3` | 8.5×9.4×6.7 | 1924 | — | me, third shape: young; ~8.5 m |
+| `tree_me_s2` | 13.2×13.7×13.4 | 4160 | — | me, second shape: old, a broad dome ~10 m across; ~13.5 m |
+| `tree_sau_s3` | 9.5×12.8×8.9 | 2580 | — | sấu, third shape: young; ~12 m |
+| `tree_sau_s2` | 14.5×19.2×14.6 | 4212 | — | sấu, second shape: old, a wide crown; ~19 m |
+
+### `trees7` — trees7.glb.gz, 101.5 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `palm_areca` | 3.7×13.6×4.1 | 1246 | — | cau (Areca catechu): very slender straight ringed grey trunk (~0.14 m across), smooth green crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m |
-| `palm_coconut` | 9.6×11.6×9.6 | 2192 | — | dừa (Cocos nucifera): curved ringed trunk ~0.35 m across, 24 pinnate fronds 4-5 m long from upright to hanging, two dead brown ones, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m) |
 | `palm_areca_s3` | 3.9×9.9×4.1 | 978 | — | cau, third shape: young, a full crown; ~8 m |
 | `palm_areca_s2` | 3.4×15.7×3.6 | 1370 | — | cau, second shape: old, tall; ~14 m |
+| `palm_coconut` | 9.6×11.6×9.6 | 2192 | — | dừa (Cocos nucifera): curved ringed trunk ~0.35 m across, 24 pinnate fronds 4-5 m long from upright to hanging, two dead brown ones, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m) |
 | `palm_coconut_s3` | 8.7×7.8×8.8 | 1672 | — | dừa, third shape: young, a straight thick stem; ~7 m |
 | `palm_coconut_s2` | 9.8×15.1×8.6 | 2624 | — | dừa, second shape: old, tall and leaning; ~14 m |
 
-### `trees8` — trees8.glb.gz, 166.8 kB (9 assets)
+### `trees8` — trees8.glb.gz, 234.7 kB (9 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `tree_thong` | 8.2×25.2×8.8 | 1084 | — | thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole ~0.5 m through, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m) |
-| `tree_tram` | 4.0×14.0×4.8 | 660 | — | tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m |
-| `tree_dipterocarp` | 12.5×14.6×12.7 | 914 | A | cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of big leaves, ~14 m; paint A = leaves (green May-Nov, rust-brown in the dry season) |
-| `tree_dipterocarp_s3` | 8.0×10.3×8.2 | 914 | A | cẩm liên, third shape: young, slim; ~10 m; paint A = leaves |
-| `tree_dipterocarp_s2` | 16.8×16.9×13.9 | 914 | A | cẩm liên, second shape: old, a wide head on a bent bole; ~16 m; paint A = leaves |
-| `tree_tram_s3` | 4.0×11.2×4.2 | 660 | — | tràm, third shape: young, slim; ~10 m |
-| `tree_tram_s2` | 5.8×17.0×5.7 | 660 | — | tràm, second shape: old, a fuller crown; ~16 m |
 | `tree_thong_s3` | 6.6×16.3×6.3 | 724 | — | thông ba lá, third shape: young, branches from lower down; ~16 m |
 | `tree_thong_s2` | 10.2×27.1×10.9 | 1174 | — | thông ba lá, second shape: old, a bare bole and a wide flat head; ~27 m |
+| `tree_tram` | 4.9×13.6×5.0 | 1144 | — | tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m |
+| `tree_dipterocarp` | 14.2×14.2×12.2 | 1470 | A | cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of big leaves, ~14 m; paint A = leaves (green May-Nov, rust-brown in the dry season) |
+| `tree_dipterocarp_s3` | 7.3×10.3×9.2 | 1466 | A | cẩm liên, third shape: young, slim; ~10 m; paint A = leaves |
+| `tree_dipterocarp_s2` | 16.5×16.4×16.3 | 1470 | A | cẩm liên, second shape: old, a wide head on a bent bole; ~16 m; paint A = leaves |
+| `tree_tram_s3` | 4.7×10.7×4.5 | 1148 | — | tràm, third shape: young, slim; ~10 m |
+| `tree_tram_s2` | 5.7×16.8×5.9 | 1180 | — | tràm, second shape: old, a fuller crown; ~16 m |
 
-### `vehicles` — vehicles.glb.gz, 1075.2 kB (18 assets)
+### `vehicles` — vehicles.glb.gz, 967.6 kB (18 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `veh_scooter` | 0.7×1.6×1.9 | 5055 | A+B | xe tay ga (Vision-class scooter, generic, no logo): flat floor, apron with indicators, headlamp in the bar cover, 14 in cast wheels, wheelbase 1.28 m, seat 0.785 m; paint A = body, paint B = rider |
-| `veh_underbone` | 0.7×1.6×1.8 | 5079 | A+B | xe số (Cub / Wave-style underbone, generic, no logo): step-through frame, curved leg shield, 17 in spoked wheels, chrome muffler and rear rack, wheelbase 1.225 m; paint A = body, paint B = rider |
-| `veh_sport` | 0.7×1.7×2.0 | 5076 | A+B | xe côn tay (manual motorbike); paint A = tank and fairings, paint B = rider |
-| `veh_escooter` | 0.7×1.6×1.9 | 5078 | A+B | xe máy điện: smooth body, LED band; paint A = body, paint B = rider |
-| `veh_delivery` | 0.7×1.6×1.8 | 5077 | A+B | delivery motorbike: box and jacket share paint B (no logos) |
-| `veh_cargo` | 1.1×1.6×1.9 | 5453 | A+B | motorbike carrying goods (sacks, crates); paint A = body, paint B = rider |
-| `veh_bicycle` | 0.6×1.7×1.8 | 5136 | A+B | xe đạp; paint A = frame, paint B = rider (nón lá) |
-| `veh_xichlo` | 0.9×1.6×2.3 | 6985 | A+B | xích lô: passenger tub between two front wheels (paint A), folding canvas hood, the driver pedalling behind (paint B) on a bicycle rear end |
-| `veh_sedan` | 1.8×1.4×4.6 | 3128 | A | paint A = body |
-| `veh_hatch` | 1.6×1.4×3.8 | 3130 | A | hatchback; paint A = body |
-| `veh_suv` | 2.1×1.7×4.6 | 3128 | A | SUV with roof rails; paint A = body |
-| `veh_mpv` | 2.0×1.7×4.5 | 3128 | A | MPV / minivan; paint A = body |
-| `veh_pickup` | 2.1×1.8×5.3 | 3104 | A | pickup with an open bed; paint A = body |
-| `veh_taxi` | 1.7×1.6×4.4 | 3157 | A | taxi: a generic 4.4 m B-segment sedan (no brand, no text) with a blank roof light; paint A = body |
-| `veh_bus` | 2.4×3.2×9.5 | 3127 | A | city bus: a generic 10.5 m low-entry bus (no brand, blank destination panel), front and middle doors on the right (-x), roof air-conditioning; paint A = body |
-| `veh_coach` | 2.5×3.6×12.1 | 3364 | A | sleeper coach (xe giường nằm): two window rows; paint A = body |
-| `veh_boxtruck` | 2.1×3.0×6.9 | 3124 | A | box truck; paint A = cab |
-| `veh_container` | 2.5×3.9×15.0 | 4362 | A+B | container truck; paint A = cab, paint B = the container |
+| `veh_scooter` | 0.7×1.6×1.9 | 4950 | A+B | xe tay ga (Vision-class scooter, generic, no logo): flat floor, apron with indicators, headlamp in the bar cover, 14 in cast wheels, wheelbase 1.28 m, seat 0.785 m; paint A = body, paint B = rider |
+| `veh_underbone` | 0.7×1.6×1.8 | 5038 | A+B | xe số (Cub / Wave-style underbone, generic, no logo): step-through frame, curved leg shield, 17 in spoked wheels, chrome muffler and rear rack, wheelbase 1.225 m; paint A = body, paint B = rider |
+| `veh_sport` | 0.7×1.6×2.0 | 5028 | A+B | xe côn tay (manual motorbike); paint A = tank and fairings, paint B = rider |
+| `veh_escooter` | 0.7×1.6×1.9 | 5062 | A+B | xe máy điện: smooth body, LED band; paint A = body, paint B = rider |
+| `veh_delivery` | 0.7×1.6×1.8 | 5031 | A+B | delivery motorbike: box and jacket share paint B (no logos) |
+| `veh_cargo` | 1.1×1.6×1.9 | 5423 | A+B | motorbike carrying goods (sacks, crates); paint A = body, paint B = rider |
+| `veh_bicycle` | 0.6×1.7×1.8 | 5018 | A+B | xe đạp; paint A = frame, paint B = rider (nón lá) |
+| `veh_xichlo` | 0.9×1.6×2.3 | 6895 | A+B | xích lô: passenger tub between two front wheels (paint A), folding canvas hood, the driver pedalling behind (paint B) on a bicycle rear end |
+| `veh_sedan` | 2.0×1.4×4.6 | 2388 | A | paint A = body |
+| `veh_hatch` | 2.0×1.5×3.8 | 2391 | A | hatchback; paint A = body |
+| `veh_suv` | 2.2×1.6×4.6 | 2390 | A | SUV with roof rails; paint A = body |
+| `veh_mpv` | 2.1×1.7×4.5 | 2392 | A | MPV / minivan; paint A = body |
+| `veh_pickup` | 2.1×1.8×5.3 | 2390 | A | pickup with an open bed; paint A = body |
+| `veh_taxi` | 2.0×1.6×4.4 | 2417 | A | taxi: a generic 4.4 m B-segment sedan (no brand, no text) with a blank roof light; paint A = body |
+| `veh_bus` | 2.4×3.2×9.5 | 2392 | A | city bus: a generic 10.5 m low-entry bus (no brand, blank destination panel), front and middle doors on the right (-x), roof air-conditioning; paint A = body |
+| `veh_coach` | 2.7×3.7×12.1 | 2639 | A | sleeper coach (xe giường nằm): two window rows; paint A = body |
+| `veh_boxtruck` | 2.1×3.0×6.9 | 2391 | A | box truck; paint A = cab |
+| `veh_container` | 2.4×3.8×15.0 | 3175 | A+B | container truck; paint A = cab, paint B = the container |
 
-### `vehicles2` — vehicles2.glb.gz, 1579.5 kB (19 assets)
+### `vehicles2` — vehicles2.glb.gz, 1463.1 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `veh_congnong` | 1.6×1.9×3.8 | 4052 | A+B | xe công nông: a single-cylinder diesel with radiator, open flywheel and belt on a two-wheeled front unit steered by long tiller handles, pulling a wooden-sided bed of sacks on two big wheels; paint A = engine, paint B = driver's shirt |
-| `veh_bagac` | 1.2×1.6×3.0 | 7947 | A+B | xe ba gác máy: an underbone front end pulling a flat steel-framed bed of 20 L water jugs on two wheels; paint A = front body, paint B = rider |
+| `veh_bagac` | 1.2×1.6×3.0 | 7920 | A+B | xe ba gác máy: an underbone front end pulling a flat steel-framed bed of 20 L water jugs on two wheels; paint A = front body, paint B = rider |
 | `veh_xebo` | 1.6×2.0×4.2 | 3302 | B | xe bò: a yellow ox under a wooden yoke pulling a two-wheeled cart (1.3 m spoked wooden wheels) with a woven bamboo arched roof, the driver sitting on the front; paint B = driver's shirt |
-| `veh_moto_chicken` | 1.5×1.6×1.9 | 7183 | A+B | motorbike carrying domed bamboo chicken cages; paint A = body, paint B = rider |
-| `veh_moto_foam` | 1.2×1.9×1.9 | 5566 | A+B | motorbike with a tall stack of white styrofoam boxes; paint A = body, paint B = rider |
-| `veh_moto_kumquat` | 0.9×2.3×2.1 | 7737 | B | Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider |
-| `veh_moto_peach` | 1.0×2.1×2.2 | 7632 | A+B | Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider |
-| `veh_xeom` | 0.7×1.6×1.9 | 6767 | A+B | xe ôm: an underbone (xe số) with its rider (faded jacket = paint B) and a passenger; paint A = body |
-| `veh_ridehail` | 0.7×1.7×1.9 | 6777 | A+B | ride-hail scooter: rider in a plain jacket (paint B, never a brand colour, no logo) and a passenger; paint A = body |
-| `veh_courier` | 0.7×1.6×1.9 | 5076 | A+B | delivery scooter with a big insulated cube bag (paint B, plain, no logo) and a matching plain jacket; paint A = body |
-| `veh_rain_scooter` | 0.9×1.8×1.9 | 5671 | A+B | scooter rider in an áo mưa poncho (paint B) draped over the handlebar; paint A = body |
+| `veh_moto_chicken` | 1.5×1.6×1.9 | 7180 | A+B | motorbike carrying domed bamboo chicken cages; paint A = body, paint B = rider |
+| `veh_moto_foam` | 1.2×1.9×1.9 | 5555 | A+B | motorbike with a tall stack of white styrofoam boxes; paint A = body, paint B = rider |
+| `veh_moto_kumquat` | 0.9×2.3×2.1 | 7719 | B | Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider |
+| `veh_moto_peach` | 1.0×2.1×2.2 | 7629 | A+B | Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider |
+| `veh_xeom` | 0.7×1.6×1.9 | 6690 | A+B | xe ôm: an underbone (xe số) with its rider (faded jacket = paint B) and a passenger; paint A = body |
+| `veh_ridehail` | 0.7×1.7×1.9 | 6728 | A+B | ride-hail scooter: rider in a plain jacket (paint B, never a brand colour, no logo) and a passenger; paint A = body |
+| `veh_courier` | 0.7×1.6×1.9 | 5054 | A+B | delivery scooter with a big insulated cube bag (paint B, plain, no logo) and a matching plain jacket; paint A = body |
+| `veh_rain_scooter` | 0.9×1.8×1.9 | 5651 | A+B | scooter rider in an áo mưa poncho (paint B) draped over the handlebar; paint A = body |
 | `veh_brt` | 3.0×3.5×12.3 | 1180 | A | BRT bus, 12 m: raised floor, doors on the left for island platforms (+x); paint A = body |
-| `veh_schoolbus` | 2.3×3.2×8.6 | 3192 | A | school minibus, 7.5 m, yellow with a dark band and a plain roof sign; paint A = body |
+| `veh_schoolbus` | 2.7×3.2×8.6 | 2453 | A | school minibus, 7.5 m, yellow with a dark band and a plain roof sign; paint A = body |
 | `boat_ghebau` | 4.5×11.9×15.9 | 888 | A | ghe bầu: a broad Central-coast wooden sailing boat, ~15 m, three masts with battened lug sails; paint A = hull |
 | `boat_fastferry` | 10.2×9.3×40.4 | 640 | A | tàu cao tốc: a 40 m high-speed passenger catamaran to the islands; paint A = hulls and band |
 | `cable_gondola` | 1.8×3.7×2.0 | 620 | A | cable-car gondola: an 8-seat cabin with a wraparound glass band under a curved hanger and a detachable grip (origin = the cable); paint A = cabin |
@@ -979,38 +1237,38 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `boat_pha` | 8.0×10.9×30.0 | 16000 | — | phà: a 30 m steel river car ferry, ramps hinged at both ends, side railings, a raised wheelhouse and passenger shelter on one side, cars, a minibus and motorbikes on deck; paint A = hull |
 | `horse_pack` | 1.1×1.5×2.0 | 8000 | — | ngựa thồ: a small bay mountain horse with a basket of maize each side of a wooden pack saddle, 2 m |
 
-### `vehicles3` — vehicles3.glb.gz, 874.9 kB (10 assets)
+### `vehicles3` — vehicles3.glb.gz, 759.4 kB (10 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `veh_scooter_big` | 0.7×1.6×1.9 | 5079 | B | xe tay ga thể thao (Air Blade class, generic): sharp angular fairings, twin V headlamps in the apron, kicked-up tail, 14 in wheels, wheelbase 1.29 m; paint A = body, paint B = rider's shirt |
-| `veh_scooter_lead` | 0.7×1.6×1.9 | 5066 | A+B | xe tay ga cốp rộng (Lead class, generic): upright boxy apron with one big lamp, wide floor, deep rounded rear, 12/10 in wheels; a woman rider in an áo chống nắng (long sleeves, hood over the helmet, face mask, wrap skirt over the knees); paint A = body, paint B = sun jacket |
-| `veh_underbone_old` | 0.7×1.6×1.8 | 5079 | B | old Cub / Dream-class underbone (generic): chrome fender and hubs, a wire basket on the front, an older man in a half-shell bucket helmet with a brim; paint A = body, paint B = shirt |
-| `veh_moto_family` | 0.7×1.7×1.9 | 8463 | B | gia đình trên xe số: dad riding (paint B shirt), a small child on the seat in front of him, mum behind with long hair; paint A = body |
-| `veh_moto_boxes` | 0.7×2.2×1.9 | 5436 | A+B | xe số chở thùng các-tông: a tall stack of cardboard boxes strapped on a board behind the rider; paint A = body, paint B = rider |
-| `veh_moto_water` | 1.0×1.6×1.9 | 6023 | A+B | xe số giao nước: two 20 L water jugs standing in steel side frames by the rear wheel; paint A = body, paint B = rider |
-| `veh_moto_flowers` | 0.9×1.7×1.9 | 7553 | A+B | xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top |
-| `veh_bicycle_vendor` | 1.1×1.7×1.8 | 8037 | A+B | xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top |
-| `veh_moto_highland` | 1.1×1.7×2.0 | 6202 | B | xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket |
+| `veh_scooter_lead` | 0.7×1.6×1.9 | 5037 | A+B | xe tay ga cốp rộng (Lead class, generic): upright boxy apron with one big lamp, wide floor, deep rounded rear, 12/10 in wheels; a woman rider in an áo chống nắng (long sleeves, hood over the helmet, face mask, wrap skirt over the knees); paint A = body, paint B = sun jacket |
+| `veh_underbone_old` | 0.7×1.6×1.8 | 5044 | B | old Cub / Dream-class underbone (generic): chrome fender and hubs, a wire basket on the front, an older man in a half-shell bucket helmet with a brim; paint A = body, paint B = shirt |
+| `veh_moto_family` | 0.7×1.6×1.9 | 8412 | B | gia đình trên xe số: dad riding (paint B shirt), a small child on the seat in front of him, mum behind with long hair; paint A = body |
+| `veh_moto_boxes` | 0.7×2.2×1.9 | 5409 | A+B | xe số chở thùng các-tông: a tall stack of cardboard boxes strapped on a board behind the rider; paint A = body, paint B = rider |
+| `veh_moto_water` | 1.0×1.6×1.9 | 6020 | A+B | xe số giao nước: two 20 L water jugs standing in steel side frames by the rear wheel; paint A = body, paint B = rider |
+| `veh_moto_flowers` | 0.9×1.8×1.9 | 7461 | A+B | xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top |
+| `veh_bicycle_vendor` | 1.1×1.8×1.8 | 7934 | A+B | xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top |
+| `veh_moto_highland` | 1.1×1.6×2.0 | 6151 | B | xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket |
 | `veh_xeloi` | 1.4×1.9×4.0 | 2174 | A+B | xe lôi (Mekong): an underbone towing a two-wheeled passenger cart with side benches and a tarp roof on posts, a passenger aboard; paint A = motorbike body and cart sides, paint B = driver |
 
-### `vehicles4` — vehicles4.glb.gz, 744.3 kB (16 assets)
+### `vehicles4` — vehicles4.glb.gz, 705.4 kB (16 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `veh_bagac_sand` | 1.2×1.6×3.0 | 5243 | A+B | ba gác chở xi măng / cát: two layers of cement and sand sacks on the bed; paint A = front body, paint B = rider |
-| `veh_bagac_scrap` | 1.2×1.6×3.0 | 5657 | A+B | ba gác ve chai: a tall tied heap of flattened cartons, sacks of cans and bottles, scrap metal and a fan; paint A = front body, paint B = rider |
-| `veh_bagac_furniture` | 1.2×2.2×3.0 | 5395 | A+B | ba gác chở đồ (moving house): an upright wooden wardrobe, two chairs and a rolled mattress; paint A = front body, paint B = rider |
-| `veh_cargo_trike` | 1.2×1.7×3.0 | 7081 | A+B | xe ba bánh chở hàng: a motor tricycle with an open seat, a windscreen and a steel tray with drop sides (crates and a sack); paint A = front body and tray, paint B = driver |
-| `veh_truck_small` | 1.7×2.5×5.3 | 3111 | A | xe tải nhẹ 1-1.5 t (cabover, generic): narrow cab, a steel bed under a canvas cover on bows; paint A = cab, paint B = the canvas |
-| `veh_truck_dump` | 2.5×3.4×8.9 | 4581 | A+B | xe ben 6x4: cabover with a tipper body heaped with sand, a cab-protector lip and the lifting ram; paint A = cab, paint B = tipper |
+| `veh_bagac_sand` | 1.2×1.6×3.0 | 5240 | A+B | ba gác chở xi măng / cát: two layers of cement and sand sacks on the bed; paint A = front body, paint B = rider |
+| `veh_bagac_scrap` | 1.2×1.7×3.0 | 5597 | A+B | ba gác ve chai: a tall tied heap of flattened cartons, sacks of cans and bottles, scrap metal and a fan; paint A = front body, paint B = rider |
+| `veh_bagac_furniture` | 1.2×2.2×3.0 | 5368 | A+B | ba gác chở đồ (moving house): an upright wooden wardrobe, two chairs and a rolled mattress; paint A = front body, paint B = rider |
+| `veh_cargo_trike` | 1.2×1.7×3.0 | 7078 | A+B | xe ba bánh chở hàng: a motor tricycle with an open seat, a windscreen and a steel tray with drop sides (crates and a sack); paint A = front body and tray, paint B = driver |
+| `veh_truck_small` | 1.7×2.5×5.3 | 2391 | A | xe tải nhẹ 1-1.5 t (cabover, generic): narrow cab, a steel bed under a canvas cover on bows; paint A = cab, paint B = the canvas |
+| `veh_truck_dump` | 2.5×3.4×8.9 | 3784 | A+B | xe ben 6x4: cabover with a tipper body heaped with sand, a cab-protector lip and the lifting ram; paint A = cab, paint B = tipper |
 | `veh_truck_flatbed` | 2.9×2.8×8.5 | 1148 | A+B | xe tải sàn: cabover with a flat deck and low drop sides carrying bundles of rebar and two pallets of bricks; paint A = cab, paint B = drop sides |
 | `veh_truck_tanker` | 2.9×3.0×8.1 | 1104 | A+B | xe bồn chở xăng dầu: cabover with an elliptical fuel tank, top hatches, a walkway rail, rear ladder and hose box; paint A = cab, paint B = tank |
-| `veh_garbage` | 2.2×2.9×6.8 | 3112 | A+B | xe ép rác: a small rear-loader compactor on a cabover chassis, sloped hopper at the back with lifting arms; paint A = cab, paint B = body |
-| `veh_minibus` | 2.0×2.5×6.0 | 3121 | A | xe 16 chỗ (Transit class, generic): semi-bonnet van, high roof, a side window band, sliding door on the right; paint A = body |
-| `veh_coach_seats` | 2.5×3.6×12.0 | 3122 | A | xe khách 45 chỗ ngồi (12 m tourist coach, generic): high floor, one tall window band (unlike the sleeper's two), luggage bays, a big windscreen, rabbit-ear mirrors, roof AC; paint A = body, paint B = side band |
+| `veh_garbage` | 2.4×2.9×6.8 | 2387 | A+B | xe ép rác: a small rear-loader compactor on a cabover chassis, sloped hopper at the back with lifting arms; paint A = cab, paint B = body |
+| `veh_minibus` | 2.0×2.5×6.0 | 2392 | A | xe 16 chỗ (Transit class, generic): semi-bonnet van, high roof, a side window band, sliding door on the right; paint A = body |
+| `veh_coach_seats` | 2.5×3.5×12.0 | 2389 | A | xe khách 45 chỗ ngồi (12 m tourist coach, generic): high floor, one tall window band (unlike the sleeper's two), luggage bays, a big windscreen, rabbit-ear mirrors, roof AC; paint A = body, paint B = side band |
 | `veh_container_20` | 2.9×3.9×10.6 | 2004 | A+B | đầu kéo + rơ moóc 20 ft: a conventional long-nose 6x4 tractor (hood, chrome grille and stacks, sleeper) on a skeletal trailer with one 20 ft container; paint A = tractor, paint B = container |
-| `veh_container_40` | 2.5×3.9×15.0 | 4362 | A+B | đầu kéo + rơ moóc 40 ft: the conventional tractor with a three-axle skeletal trailer and one 40 ft container; paint A = tractor, paint B = container |
+| `veh_container_40` | 2.4×3.8×15.0 | 3175 | A+B | đầu kéo + rơ moóc 40 ft: the conventional tractor with a three-axle skeletal trailer and one 40 ft container; paint A = tractor, paint B = container |
 | `veh_garbage_cart` | 1.0×1.8×2.4 | 880 | A+B | xe đẩy rác tay: a steel bin on two wheels with push handles, a sanitation worker behind it in a reflective-striped uniform, nón lá and face mask; paint A = bin, paint B = uniform (orange) |
 | `veh_tractor` | 1.7×1.9×4.1 | 1472 | A+B | máy cày tay kéo rơ moóc (trâu sắt): a two-wheel walking tractor pulling a small wooden trailer with straw and sacks, the farmer in a nón lá seated at its front holding the handlebars; paint A = engine, paint B = farmer |
 | `veh_tractor_field` | 1.1×1.8×3.5 | 1212 | A+B | máy cày tay ngoài ruộng: the walking tractor on iron paddy cage wheels, a plough under the handlebars, the farmer in a nón lá walking behind; paint A = engine, paint B = farmer's shirt |

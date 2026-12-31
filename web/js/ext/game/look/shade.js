@@ -1,5 +1,5 @@
 // Role-play look: one material system, two modes, switched at runtime without reloading any asset.
-//   "real"  (Gần chân thực, the default): standard PBR materials (roughness/metalness from material.userData.pbr),
+//   "real"  (Gần chân thực; what "auto", the default, takes on a machine that can, look/tier.js): standard PBR materials (roughness/metalness from material.userData.pbr),
 //           the hour's sky as image-based light and reflections (PMREM of the sky dome, desktop), soft shadows from a
 //           2k map, the post chain (depth AO, bloom, grading; no depth of field: it only softened the skyline), AgX tone mapping.
 //   "clean" (Nhẹ, weak devices): the same meshes, textures and vertex colours on Lambert materials under the same light,
@@ -57,7 +57,7 @@ const KIND = new Set(["STANDARD", "PHYSICAL", "SHEEN"]); // (defines of one kind
 
 const twins = new Map(); // original material → its twin (the other kind)
 const origin = new WeakMap(); // twin → original
-const tracked = new Set(); // explicit registry of original materials (populated by twin(), track(), sweep())
+const tracked = new WeakSet(); // the originals seen; weak: the crowd goes before the look does, and in the light look it disposes its twins (one face mask left here kept its whole city)
 let activeReal = null; // current tier when attachLook is active (null when idle/disposed)
 
 function ensureTracked(o) {

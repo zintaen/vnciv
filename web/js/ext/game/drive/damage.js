@@ -16,7 +16,7 @@ export const FIRE_COUNTDOWN_S = 40.0; // time to get out and away: smoke, then s
 export const WRECK_CLEANUP_S = 45.0;
 export const BLAST_RADIUS_M = 11.0;
 export const BLAST_SOOT_MS = 10000;
-export const FIRE_PANIC_RADIUS_M = 18.0;
+export const FIRE_PANIC_RADIUS_M = 18.0; // (who stands round it runs; the other two distances, on purpose their own: social/bubble.js RIDER_FEAR_M)
 
 export const MAX_HP_BY_KIND = Object.freeze({
   bicycle: 70,
@@ -157,7 +157,6 @@ export function resolveVehicleImpact({
       riderDamage,
       helmetReduced: !!riderHelmet,
       hatOff: !riderHelmet || relSpeed > 12,
-      sandalOff: relSpeed > 10 || hardBrakeDecel > 17,
     };
   }
 

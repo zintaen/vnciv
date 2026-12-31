@@ -29,6 +29,12 @@ _SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: '
 HOLD = ("(()=>{const r=requestAnimationFrame.bind(window);let q=[];window.__hold=false;"
         "window.requestAnimationFrame=cb=>{if(window.__hold){q.push(cb);return 0}return r(cb)};"
         "window.__resume=()=>{window.__hold=false;const z=q;q=[];z.forEach(cb=>r(cb))}})()")
+# The clouds (look/sky.js) are painted one a drawn frame and shown when all are there, a new hour's fading in over the old. A run on
+# GitHub shot a sky without any (not seen again here; few drawn frames, most likely): its noon spread read 4.4 (street) and 9.8 (air) for 18.9 and 16.5 on the same code, and with the clouds switched
+# off it reads 4.3 and 9.5; some dusk shots still had the noon clouds (luma 215 for 206) (2026-12-29). So the shots wait for the hour's own picture.
+# The sky also turns with the page's running time: it is held at one turn, where all three skies read as the baseline does
+# (over a tenth of a circle the noon spread goes from 16.5 to 19.4 and from 14.8 to 16.3).
+TURN = 0.1
 # window.__pm: the picture metrics (also used by the reference comparison: one implementation)
 PM = r"""window.__pm = (() => {
   const luma = (im) => { const n = im.width * im.height, L = new Float32Array(n), d = im.data; for (let i = 0; i < n; i++) L[i] = 0.2126 * d[4 * i] + 0.7152 * d[4 * i + 1] + 0.0722 * d[4 * i + 2]; return L; };
@@ -58,6 +64,11 @@ PM = r"""window.__pm = (() => {
       for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (D[y * W + x]) { let s = 0; for (let j = -2; j < 3; j++) for (let k = -2; k < 3; k++) s += D[(y + j) * W + x + k]; if (s > 2) n++; }
       return r(1000 * n / (W * H), 2); },
     shimmer(a, b, c, t = (L) => L) { const A = t(luma(a)), B = t(luma(b)), C = t(luma(c)); let s = 0; for (let i = 0; i < A.length; i++) s += Math.abs(B[i] - (A[i] + C[i]) / 2); return r(s / A.length, 3); },
+    // a: a picture, b: the same without the near trees' shade, p, q: the pan's next two. Inside that shade, 12 pixels and more from its edges (an edge moves in any pan, and a tree that stands elsewhere has others): its share of the picture (%), and the shimmer there in % of its own light
+    shade(a, b, p, q) { const W = a.width, H = a.height, [A, B, P, Q] = [a, b, p, q].map(luma), box = (L, i) => { let s = 0; for (let y = -4; y < 5; y++) for (let x = -4; x < 5; x++) s += L[i + y * W + x]; return s; };
+      const D = new Uint8Array(W * H); for (let y = 5; y < H - 5; y++) for (let x = 5; x < W - 5; x++) { const i = y * W + x; D[i] = box(A, i) < 0.8 * box(B, i) ? 1 : 0; }
+      let n = 0, s = 0, l = 0; for (let y = 12; y < H - 12; y++) for (let x = 12; x < W - 12; x++) { const i = y * W + x; if (D[i] && D[i - 12] && D[i + 12] && D[i - 12 * W] && D[i + 12 * W]) { n++; l += A[i]; s += Math.abs(P[i] - (A[i] + Q[i]) / 2); } }
+      return { share: r(100 * n / (W * H)), shimmer: n ? r(100 * s / l, 2) : 0 }; },
     grab(cv) { const w = Math.round(cv.clientWidth * devicePixelRatio), h = Math.round(cv.clientHeight * devicePixelRatio), o = (this.c ||= document.createElement("canvas"));
       o.width = w; o.height = h; const x = o.getContext("2d", { willReadFrequently: true }); x.drawImage(cv, 0, 0, w, h); return x.getImageData(0, 0, w, h); },
     horizonOf(cam) { const e = cam.matrixWorld.elements, p = Math.asin(Math.max(-1, Math.min(1, -e[9]))); return 0.5 * (1 + Math.tan(p) / Math.tan(cam.fov * Math.PI / 360)); },
@@ -86,14 +97,27 @@ TONE = {
 # of its three steps (frames 0-1-2, 2-3-4, 4-5-6). The LOD crossfade's dither is held at its moving state through the
 # pan (assets.js lodRest: at rest it snaps, and over the 0.4 s after the camera starts moving it eases to the dither;
 # a pan that began at rest measured that easing, and its wall-clock steps: the same scene ±0.3 from run to run)
-SHOT = ("(set, tone, up60) => { const G = __game, C = G.world.camera, up = new C.up.constructor(0, 1, 0), pan = (a) => { C.rotateOnWorldAxis(up, a); C.updateMatrixWorld(); };"
+# dusk's dots are counted in a picture of their own, in which the near trees throw no shade (dotsShade: the count of the picture as it is, printed only): in the low sun the
+# grain of asphalt and paving counts too, and how much of it lies in a crown's shade follows where that tree stands. Ours read 8.6 with a tree moved, live 5.5 (2026-12-29)
+# 2026-12-30, why the trees' shade is out: five pairs with the live game (v2026.12.7) in one box each. On the ground that is sunlit in both, half the picture, the dots are the same: 14.30 to 14.32
+# in 1,000 pixels live, 14.35 ours; the whole picture 8.42 to 8.50 live, 8.44 to 8.90 ours, the rest lies in the leaves (other trees). With the shade in, live reads 5.2 and ours 8.2 to 8.3
+# only because a crown's shade covers the live game's near road.
+# Flicker over the pan with that shade out is a little more than live's, not the same: 7.53 to 7.56 against 7.32 to 7.33 in the whole picture (+3 %), 7.386 against 7.289 on the near ground (+1.3 %; not proven
+# from what: an iron grate lies there now where live has a flat plate). Taken by the coordinator: far inside the shimmer's margin (30 %).
+# STILL AIR (2026-12-30): the clock stands during a shot. The wind reads it at every draw (world.js blow), and in software drawing the pan's pictures lie seconds apart: the leaves and
+# their shade swayed on between them, more in a slower box, and the check read it as flicker (dusk's shade 3.24 to 3.59 on the same code).
+# So this check does not see flicker that the wind itself makes (leaves that sway too fast or jump): that needs a check of its own (2026.12.9).
+# STREET EMPTY (2026-12-30): the pictures are taken without passing vehicles. The baseline's street happened to be empty; from bebde593d on about twenty riders crossed the shot in most
+# runs, and their dark clothes and own shadows read as a darker far band (129.9 for 141.9) and as the trees' shade, on the same light, ground and trees.
+SHOT = ("(set, tone, up60, bare) => { const t0 = performance.now(); performance.now = () => t0; /* STILL AIR */ const G = __game, C = G.world.camera, up = new C.up.constructor(0, 1, 0), pan = (a) => { C.rotateOnWorldAxis(up, a); C.updateMatrixWorld(); };"
         " __lodu.uLodRest.value = 0;"
         " set(C); C.updateMatrixWorld(); C.updateProjectionMatrix(); G.render(); const a = __pm.grab(G.canvas), m = __pm.one(a, __pm.horizonOf(C) * a.height), f = [a];"
         " if (up60) { up60(C); C.updateMatrixWorld(); G.render(); const s = __pm.grab(G.canvas), h = __pm.horizonOf(C) * s.height; m.skyView = m.sky; m.sky = __pm.one(s, h / 2).sky; set(C); C.updateMatrixWorld(); }"
         " for (let i = 0; i < 6; i++) { pan(0.1 * Math.PI / 180); G.render(); f.push(__pm.grab(G.canvas)); }"
         " const tones = __pm.tones(a), mid = (t) => [0, 2, 4].map((i) => __pm.shimmer(f[i], f[i + 1], f[i + 2], t)).sort((x, y) => x - y)[1];"
-        " return { ...m, dots: __pm.dots(a), raw: mid(), shimmer: mid(tone && __pm.curve(tones, tone)), tones, diag: __diag(C) }; }")
-_RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/ext/game/assets.js')))).LODU; /* (the page's own module: its URL as loaded) */"
+        " let dots = __pm.dots(a); if (bare) { m.dotsShade = dots; const T = []; G.world.scene.traverse((o) => { if (o.castShadow && o.geometry?.attributes?.wind) { o.castShadow = false; T.push(o); } }); set(C); C.updateMatrixWorld(); for (let i = 0; i < 12; i++) G.render(); const b = __pm.grab(G.canvas); dots = __pm.dots(b); m.shade = __pm.shade(a, b, f[1], f[2]); T.forEach((o) => { o.castShadow = true; }); m.bare = T.length; } /* (the shade is drawn every second draw, the far one every fourth; after four draws some runs still had it in the leaves and read 9.8 for 9.0) */"
+        " delete performance.now; return { ...m, dots, raw: mid(), shimmer: mid(tone && __pm.curve(tones, tone)), tones, diag: __diag(C) }; }")
+_RUN = ("(async () => { const SK = (await import(performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/ext/game/look/sky.js')))).SKYU; window.__lodu = (await import(performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/ext/game/assets.js')))).LODU; /* (the page's own module: its URL as loaded) */"
         " const T = (ms) => new Promise((ok) => setTimeout(ok, ms)), G = __game, out = {}, shot = " + SHOT + ";"
         " G.look?.force('real'); G.drs?.setDisabled(true); /* every pixel of the page: no effect in this check's browser (software GL, where the game never lowers its resolution); it is here so that a run on a real card, which lowers it under load, can be compared (one scene there: shimmer 6.0 at all pixels, 4.3 at 0.85) */"
         " document.querySelectorAll('.gm > :not(canvas)').forEach((e) => e.style.visibility = 'hidden');"
@@ -102,9 +126,11 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
         " const quiet = () => new Promise((ok) => { /* the scene settled: country tiles in, the fog eased to its hour, no resource, no country tile loaded or built, none queued, no street tile built, for 4 s (max 120 s: then the log says so). CI's tiles come through the server's CDN relay, slowly: a check that saw only its 4 s of calm shot an empty country (loads 0, the browser's resource list full at 250) */"
         "   const n = () => [Math.round(G.world.scene.fog?.near || 0), Math.round(G.world.scene.fog?.far || 0), performance.getEntriesByType('resource').length, G.stream?.stats.loads, G.stream?.stats.builds, G.stream?.stats.queued, G.stream?.detail?.stats.builds].join(); let k = n(), t = Date.now(), e = t + 120000;"
         "   const i = setInterval(() => { if (n() !== k) { k = n(); t = Date.now(); } if ((Date.now() - t > 4000 && !G.stream?.stats.queued && G.stream?.stats.tiles > 0) || Date.now() > e) { clearInterval(i); window.__late = Date.now() > e; ok(); } }, 100); });"
+        " const clouds = (old) => new Promise((ok, no) => { /* old: the last hour's picture; the page enters at noon, so the first has none before it */ const e = Date.now() + 300000, i = setInterval(() => { if (SK.skOn.value === 1 && SK.skMix.value === 0 && SK.skA.value !== old) { clearInterval(i); ok(); } else if (Date.now() > e) { clearInterval(i); no(new Error(`the hour's clouds are not painted: on ${SK.skOn.value}, mix ${SK.skMix.value}`)); } }, 50); });"
+        " const A = G.live.nearAgents; A.length = 0; A.push = () => 0; /* no passing vehicles: see STREET EMPTY */"
         " for (const [tod, h, kinds] of [['noon', 12, ['street', 'air']], ['dusk', 17.2, ['street']]]) {"
-        "   G.setHour(h); window.__resume(); await T(4000); await built(); window.__resume(); await quiet(); window.__hold = true; await T(150);"
-        "   for (const k of kinds) out[k + '-' + tod] = shot(" + "{" + ", ".join(f"{k}: {v}" for k, v in CAMS.items()) + "}" + "[k], " + json.dumps(TONE) + "[k + '-' + tod], k === 'street' && (" + SKY + ")); }"
+        "   const old = tod === 'noon' ? null : SK.skA.value; G.setHour(h); window.__resume(); await T(4000); await built(); window.__resume(); await quiet(); await clouds(old); window.__hold = true; await T(150); SK.skDrift.value = " + str(TURN) + ";"
+        "   for (const k of kinds) out[k + '-' + tod] = shot(" + "{" + ", ".join(f"{k}: {v}" for k, v in CAMS.items()) + "}" + "[k], " + json.dumps(TONE) + "[k + '-' + tod], k === 'street' && (" + SKY + "), tod === 'dusk'); }"
         " window.__resume(); return out; })()")
 # dusk is 17:12: the sun stands where it truly does (systems/sky.js), and on the pinned day (15 January) it sets at 17:36 in
 # Hà Nội; at 18:00, the hour of the old made-up arc, it is night.
@@ -170,6 +196,12 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
 # dome now stands at the eye in every picture (5e2fa061); this check lifts its camera with the frames held, and the dome had stayed at the walker's.
 # The dots at dusk are the asphalt's own grain in the low sun and leaves, no noise; over them the noise this looks for adds little (the rays' random start: 5.57 → 6.6), so dusk has a margin of its own
 # (dotsUp; 5.2 to 5.63 in eight runs): red with that start, green without.
+# Dusk's dots 5.45 → 8.78, 2026-12-29: another measure (without the near trees' shade: SHOT's bare), its base again the live game's (v2026.12.7: median 8.79, 8.73 to 8.87
+# in twelve runs), its margin as before: the limit is 10.11. With the stronger low sun (df1559b2) 10.17 and 10.18, red: the shadow
+# filter's own grain showed in it, mended by the smooth filter (734ee878: 8.24). The rays' random start put in: 10.79 to 11.79 on each of the three.
+# 2026-12-30, the shimmer inside the near trees' shade at dusk (shade) has a line of its own, for a shade that flickers is lost in the picture's mean. Base = the live game's (2.72: 2.69 to 2.73 in four runs), the shimmer's
+# margin: the limit was 3.54; since the clock stands (STILL AIR) the base is live's with the clock held, 2.69 (2.67 to 2.70 in five runs): limit 3.497, ours 3.24 to 3.35. Before that ours 3.39 (3.37 to 3.39, four runs), the join before the smooth shade (ecf27a06) 5.41: red. NOT caught by it: a smaller filter (2.28 and 3.21; no line here
+# catches that), a grainy one (3.45) and the rays' random start (3.06); these two are red by the dots (noon 14.7, dusk 24.3).
 # Moved 2026-12-28 (wt/rev-standards3 on wt/joint-2 4ef27cbc3, median of 8 runs in 4 machines, software GL; decided by the coordinator): dusk's shimmer 4.298 → 6.28 (6.26 to 6.30) and the
 # street shots' sky, which is another patch now (SKY): noon 126.8 → 181.7, dusk 148.6 → 206.2 (206 or 215, by how the clouds lie). Every margin and every other value stay. The light is the same: the patch reads
 # alike on release 1 (2 runs: 181.8, 215.5), on wt/joint-2 and here. The shimmer comes from the crowns of the bằng lăng by the lake: ten of them hidden take 1.75 off it. Not from the leaves' colour: grey
@@ -178,7 +210,7 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
 BASE = {
     "street-noon": {"sharp": 410.8, "ground": 64.0, "shimmer": 4.494, "dots": 2.2, "fill": 0.899, "haze": 0.001, "sky": [181.7, 18.9], "far": [141.8, 40.9], "near": [125.2, 55.2]},
     "air-noon": {"sharp": 301.0, "ground": 791.7, "shimmer": 2.208, "dots": 1.06, "fill": None, "haze": 0.059, "sky": [186.0, 16.5], "far": [192.0, 11.5], "near": [150.2, 36.6]},
-    "street-dusk": {"sharp": 393.6, "ground": 85.8, "shimmer": 6.28, "dots": 5.45, "dotsUp": 1.15, "fill": 0.906, "haze": 0.003, "sky": [206.2, 10.5], "far": [145.5, 39.8], "near": [122.8, 40.7]},
+    "street-dusk": {"sharp": 393.6, "ground": 85.8, "shimmer": 6.28, "dots": 8.79, "dotsUp": 1.15, "shade": 2.69, "fill": 0.906, "haze": 0.003, "sky": [206.2, 10.5], "far": [145.5, 39.8], "near": [122.8, 40.7]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)
@@ -189,6 +221,7 @@ _EXPECT = ("(() => { const B = %s, M = %s, bad = [];"
            "   if (b.ground != null && v.ground < b.ground * M.ground) bad.push(`${k} ground ${v.ground} < ${b.ground} × ${M.ground}`);"
            "   if (b.shimmer != null && v.shimmer > b.shimmer * M.shimmer) bad.push(`${k} shimmer ${v.shimmer} > ${b.shimmer} × ${M.shimmer}`);"
            "   { const m = b.dotsUp ?? M.dots; if (b.dots != null && v.dots > b.dots * m) bad.push(`${k} dots ${v.dots} > ${b.dots} × ${m}`); }"
+           "   if (b.shade != null && !(v.shade?.share > 0.5 && v.shade.shimmer <= b.shade * M.shimmer)) bad.push(`${k} shimmer in the trees' shade ${JSON.stringify(v.shade)} > ${b.shade} × ${M.shimmer}, or no shade to measure`);"
            "   if (b.fill != null && v.fill < b.fill - M.fill) bad.push(`${k} fill ${v.fill} < ${b.fill} - ${M.fill}`);"
            "   if (b.haze != null && v.haze > b.haze + M.haze) bad.push(`${k} haze ${v.haze} > ${b.haze} + ${M.haze}`);"
            "   for (const z of ['sky', 'far', 'near']) if (b[z] && b[z][0] != null) { if (Math.abs(v[z][0] - b[z][0]) > M.luma) bad.push(`${k} ${z} luma ${v[z][0]} vs ${b[z][0]}`);"

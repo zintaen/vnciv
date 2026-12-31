@@ -801,6 +801,16 @@ def shifts():
     return _SHIFT
 
 
+@lru_cache(1)
+def houses_alone():
+    return json.loads((ROOT / "pipeline" / "houses_alone.json").read_text())["rows"]
+
+
+def stays(source, lon, lat, m=6):
+    """A house named in pipeline/houses_alone.json (its rule): kept although the other source is used alone where it stands."""
+    return any(r[0] == source and math.hypot((r[1] - lon) * 105e3, (r[2] - lat) * 111e3) < m for r in houses_alone())
+
+
 def true_place(ring, source):
     """A Microsoft ("ms") or Google ("google") outline [(lon, lat)…] where it truly stands, or None where the other source is to be
     used alone: whole areas of both releases were drawn from images that lay metres off (pipeline/outline_shift.py measures them;
@@ -809,7 +819,7 @@ def true_place(ring, source):
     x, y = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
     me, mn, ge, gn, how = shifts().at(x, y)[:5]
     if how in ("ms", "google") and how != source:
-        return None
+        return ring if stays(source, x, y) else None
     e, n = (me, mn) if source == "ms" else (ge, gn)
     kx, ky = scene_scale("hcm", y)  # (WGS84 metres per degree)
     return [(a + e / kx, b + n / ky) for a, b in ring] if e or n else ring

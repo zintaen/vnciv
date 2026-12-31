@@ -14,12 +14,13 @@ import { things } from "../measured/things.js";
 import { leafAtlas, scanBark, reachOf, shapeOf, treeMesh } from "../measured/trees.js";
 import { streaks } from "../measured/wet.js";
 import { looseThings } from "../measured/loose.js";
+import { createShopfronts } from "../measured/shopfront.js";
 import { rootedThings } from "../measured/rooted.js";
 import { park } from "../measured/parked.js";
 import { parkedAt } from "../measured/life.js";
 import { BRIGHT, rowOf, semi, signLight, stateOf } from "../measured/semi.js";
 import { now as clockNow, vnHour, vnParts, VN_MS } from "../../../core/clock.js";
-import { DAY, glassy, pure, scanned, shaped, street } from "../measured/surfaces.js";
+import { DAY, glassy, pure, scanned, shaped, street, walls } from "../measured/surfaces.js";
 import { FOOT, NIGHT, loadMatter } from "../measured/matter.js";
 import { slabs, decals, signAtlas } from "../measured/art.js";
 import { SHADOW_ONLY } from "../shown.js";
@@ -47,8 +48,8 @@ function* make(w, M, streets) {
   // (pulled towards the camera like the generic layers, systems/ground.js flat: the streets across run on under the ends)
   const lambert = (rough, o = {}, env) => { const m = new MeshLambertMaterial({ vertexColors: true, ...o }); m.userData.pbr = { roughness: rough, ...(env ? { env } : {}) }; return m; };
   const flat = (units, rough, o = {}) => lambert(rough, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: units, ...o });
-  const road = surfaced(grounded(flat(-5, 0.84), 0.45), SURF.asphalt), stone = lmMaterial({ windows: false, flood: [0.32, 0.26, 0.15] }, 30, {}, true); // (flood: what the street's lamps throw back on the walls)
-  street(road); street(stone, true);
+  const road = surfaced(grounded(flat(-5, 0.84), 0.45), SURF.asphalt), stone = walls(), earth = Object.assign(walls(), { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }); // (earth: lies on the slabs, which are drawn nearer than they are: without its own offset a lawn was only seen from above)
+  street(road);
   scanned(road, "street_asphalt", 3, w); if (!w.gpu) loadMatter(aniso);
   const worn = scanned(new MeshBasicMaterial({ color: "#050504", transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -7 }), "street_wear", 17, w, "alphaMap"); // (unlit: as good as black; tyre marks, stains and cracks over the road and the slabs)
   const decal = track(street(flat(-9, 0.75, { map: keep(decals(aniso)), transparent: true, depthWrite: false })));
@@ -61,6 +62,7 @@ function* make(w, M, streets) {
   const shade = new MeshBasicMaterial({ vertexColors: true, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: SrcColorFactor, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -14 }); // (contact shade: the ground times its colour)
   (w.glassMats ||= []).push(mirror, clear);
   const all = w.measured = { trees: [], lamps: [], signs: [], law: [], props: [], solids: [], loose: looseThings(w), /** What a hard blow fells here (world.js fixtures). */ rooted: (x, y, R) => rooted.near(x, y, R) }; // (for placement.js, lamps.js, signs.js, kit.js; loose: physics/street.js)
+  all.shops = createShopfronts({ add: (st, m, name) => (name === "street-dented" ? put(st, m, stone, name, { cast: true }) : put(st, m, decal, name)), glass: track(street(lambert(0.1, { transparent: true, opacity: 0.7, side: DoubleSide }, 1.6))), scene }); // (physics/street.js)
   const leaf = track(street(lambert(0.8, { side: DoubleSide }))), living = new Map(), bright = new Map(), folk = new Map(), wet = streaks(), crowns = [], signs = [halo], lights = [], shops = new Map(), rooted = rootedThings(w, crowns, looseThings(w), () => { eye.x = 1e9; }); let here = null, glowJob = null, dark = false, night = 0; scene.add(wet.mesh); const dayNo = () => Math.floor((clockNow() + VN_MS) / 864e5);
   /** What of the small things one bumps into (world/place.js occupancy). */
   const standing = () => w.sp?.occ?.set("street-loose", all.loose.rows().filter((q) => q.r).map((q) => [q.x, q.y, q.r]));
@@ -75,7 +77,7 @@ function* make(w, M, streets) {
     spill.map ||= S.map; // (the slabs show in the light)
     const foot = track(street(grounded(flat(-5, 0.8, { map: S.map, normalMap: S.normal }), 0.5)));
     wetMats.push(foot);
-    add(G.road, road, "street-road"); yield; add(laid(G.foot), foot, "street-foot"); yield; add(G.stone, stone, "street-stone"); yield;
+    add(G.road, road, "street-road"); yield; add(laid(G.foot), foot, "street-foot"); yield; add(G.stone, stone, "street-stone"); add(G.earth, earth, "street-stone-earth"); yield;
     for (const g of [G.road, G.foot]) { g.t = []; add(g, worn, "street-wear"); }
     add(G.shade, shade, "street-shade", { recv: false });
     const d = add(G.decal, decal, "street-decal"); if (d) d.renderOrder = 1;
@@ -89,21 +91,21 @@ function* make(w, M, streets) {
     if (atlas) own.push(add(T.plates, board, "street-plates")); st.loose = T; all.loose.add(T, T.loose, own); standing();
     let nos = null; if (T.nos.count) { const m = holed(lambert(0.8, { map: atlas, alphaTest: 0.35 }), "", true, { lod: false }), was = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { was.call(m, s, r); s.vertexShader = s.vertexShader.replace("vec4 so = vec4(0.0, 0.0, 0.0, 1.0);", "vec4 so = vec4(position - vec3(0.0, 1.5, 0.0), 1.0);"); }; m.customProgramCacheKey = () => `${key.call(m)}|street_no`; nos = add(T.nos, track(street(m)), "street-treenos", { reach: 40 }); } // (a number gives way with its trunk when that hides the player)
     rooted.add(st, T.rooted, T.trees, [...own, shining, nos]);
-    for (const c of chunks) {
+    const cut = []; for (const c of chunks) {
       yield;
-      { const m = add(c.mass, stone, "street-fronts", { cast: true }), [x, z, y] = st.T || [0, 0, 0]; if (m) (st.roofs ||= []).push(w.shapes.add(piece(m.geometry, { x, y: -y, g: z }))); } yield; add(c.fine, stone, "street-fine", { reach: FINE }); yield; add(c.near, stone, "street-near", { reach: 14 }); yield; add(c.lit, lit, "street-rooms");
-      add(c.glass, mirror, "street-glass", { recv: false }); const p = add(c.clear, clear, "street-panes", { recv: false, reach: SIGHT }); if (p) p.renderOrder = 3;
+      { const m = add(c.mass, stone, "street-fronts", { cast: true }), [x, z, y] = st.T || [0, 0, 0]; cut.push(m); if (m) (st.roofs ||= []).push(w.shapes.add(piece(m.geometry, { x, y: -y, g: z }))); } yield; cut.push(add(c.fine, stone, "street-fine", { reach: FINE })); yield; add(c.near, stone, "street-near", { reach: 14 }); yield; add(c.lit, lit, "street-rooms");
+      add(c.glass, mirror, "street-glass", { recv: false }); const p = add(c.clear, clear, "street-panes", { recv: false, reach: SIGHT }); if (p) p.renderOrder = 3; cut.push(p);
       if (atlas) { add(c.board, board, "street-boards"); add(c.edge, side, "street-letters", { reach: FINE }); }
       add(c.ao, shade, "street-corners", { recv: false, reach: SIGHT });
       const g = add(c.grime, decal, "street-grime", { reach: SIGHT }); if (g) g.renderOrder = 1;
     }
     const heads = T.heads.map(([a, o, h]) => [...st.f.at(a, o), h, 1.2, [0.9, 0.62, 0.34]]);
-    let was = "", made = [];
+    all.shops.add(st, doors, cut); let was = "", made = [];
     living.set(st, (h, off) => { // (what opens, closes, comes out: drawn anew when a state changes)
-      const day = dayNo(), k = stateOf(doors, day, h, off); if (k === was || all.loose.busy(st)) return; was = k; // (busy: some of it is knocked over; not before that stands again)
+      const day = dayNo(), k = stateOf(doors, day, h, off); if (k === was || all.loose.busy(st) || all.shops.busy(st)) return; was = k; // (busy: some of it is knocked over; not before that stands again)
       for (const x of made) { x.geometry.dispose(); x.removeFromParent(); const i = far.findIndex(([m]) => m === x); if (i >= 0) far.splice(i, 1); }
       const c = semi(st, base, doors, day, h, off), s = add(laid(c.spill), spill, "street-spill", { recv: false, reach: SIGHT }), sl = signLight(boards, h, off, st, base), on = atlas && add(sl.on, shine, "street-signlight", { recv: false }), rd = add(sl.round, halo, "street-signglow", { recv: false }), g = add(c.grime, decal, "street-grime", { reach: SIGHT }); bright.set(st, heads.concat(sl.rows)); shops.set(st, c.lamps); st.stand ||= [T.mesh, c.mass, c.shade, ...chunks.map((e) => e.mass)]; if (here === st && st.veil) glowJob = lampsOf(st); folk.set(st, c.people); M.people = [...folk.values()].flat(); for (const e of [s, on, rd]) if (e) e.renderOrder = 2; for (const e of [on, rd]) if (e) e.visible = dark; if (g) g.renderOrder = 1;
-      lights.splice(0, lights.length, ...lights.filter((e) => e.parent), ...[on, rd].filter(Boolean)); const stuff = [add(c.mass, stone, "street-shutters", { cast: true }), add(c.shade, stone, "street-parasols", { cast: true }), add(c.soft, leaf, "street-tables", { cast: true, reach: 80 }), atlas && add(c.names, board, "street-plates", { reach: 40 })]; made = [s, on, rd, g, ...stuff, add(c.sill, stone, "street-sills", { recv: false })].filter(Boolean); for (const x of made) if (x.name === "street-sills") x.visible = false; all.loose.add(st, c.things, stuff); standing();
+      lights.splice(0, lights.length, ...lights.filter((e) => e.parent), ...[on, rd].filter(Boolean)); const stuff = [add(c.mass, stone, "street-shutters", { cast: true }), add(c.shade, stone, "street-parasols", { cast: true }), add(c.soft, leaf, "street-tables", { cast: true, reach: 80 }), atlas && add(c.names, board, "street-plates", { reach: 40 })]; all.shops.living(st, [g, ...stuff]); made = [s, on, rd, g, ...stuff, add(c.sill, stone, "street-sills", { recv: false })].filter(Boolean); for (const x of made) if (x.name === "street-sills") x.visible = false; all.loose.add(st, c.things, stuff); standing();
     });
     if (T.trees.length && st.root) yield* plant(T.trees, st);
     const [h, off] = when(vnHour(clockNow())); living.get(st)(h, off); yield;
@@ -120,7 +122,7 @@ function* make(w, M, streets) {
   const lampsOf = (st) => st.veil.glow([...(bright.get(st) || []), ...(shops.get(st) || [])]), when = (h) => [h, [0, 6].includes(vnParts(clockNow()).wd)];
   /** A street of tiles that went: its meshes and what stood in it. */
   function drop(st) {
-    all.loose.drop(st); all.loose.drop(st.loose); rooted.drop(st); standing();
+    all.shops.drop(st); all.loose.drop(st); all.loose.drop(st.loose); rooted.drop(st); standing();
     for (const q of st.roofs || []) w.shapes.drop(q); st.roofs = null;
     st.root?.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } }); st.root?.removeFromParent(); w.sp?.occ?.set(`street-solids@${st.doc.file}`, []);
     for (const m of [living, bright, folk, shops]) m.delete(st); for (const k of KEEP) all[k].splice(0, Infinity, ...all[k].filter((q) => q.st !== st)); crowns.splice(0, Infinity, ...crowns.filter((c) => c[3] !== st)); far.splice(0, Infinity, ...far.filter(([x]) => x.parent && x.parent !== st.root)); if (here === st) here = null;
@@ -140,8 +142,11 @@ function* make(w, M, streets) {
   all.parked = cars; // (physics/street.js: the motorbikes one can push over)
   yield; for (const st of streets) yield* one(st); live(vnHour(clockNow())); yield; nearest();
   if (all.trees.length && !streets[0].root) yield* plant(all.trees);
-  /** The city's own trees near these streets are of their kinds too (systems/placement.js): takes them out of [[x, y, kind]]. */
-  all.adopt = function* (T) { const near = [], rest = M.wild(T).filter((t) => !M.streets.some(({ f: { box: b } }) => t[0] > b[0] - 60 && t[0] < b[2] + 60 && t[1] > b[1] - 60 && t[1] < b[3] + 60) || !near.push(t)); if (near.length) yield* plant(near.map(([x, y], i) => ({ x, y, z: w.baseGround(x, y) + 0.1, sp: i % 4 ? "tamarind" : "khaya", h: 8 + ((i * 37) % 50) / 10 }))); return rest; };
+  /** The city's own trees near these streets are of their kinds too (systems/placement.js): takes them out of [[x, y, kind]].
+   *  under(x, y, R): a power line within R: such a tree stays the city's, which keeps it below the wires (systems/flora.js fit). */
+  all.adopt = function* (T, under) { const near = [], rest = M.wild(T).filter((t) => under?.(t[0], t[1], 8) || !M.streets.some(({ f: { box: b } }) => t[0] > b[0] - 60 && t[0] < b[2] + 60 && t[1] > b[1] - 60 && t[1] < b[3] + 60) || !near.push(t)); if (near.length) yield* plant(all.near = near.map(([x, y], i) => ({ x, y, z: w.baseGround(x, y) + 0.1, sp: i % 4 ? "tamarind" : "khaya", h: 8 + ((i * 37) % 50) / 10 }))); return rest; };
+  /** Is (x, y), z up, within `off` of a tree of these streets: they keep their measured size, so a wire goes round them (placement.js, lamps.js). */
+  all.inCrown = (x, y, z, off = 0.35) => M.streets.some(({ f: { box: b } }) => x > b[0] - 75 && x < b[2] + 75 && y > b[1] - 75 && y < b[3] + 75) && [all.trees, all.near || []].some((L) => L.some((t) => z < t.z + t.h + off && Math.hypot(t.x - x, t.y - y) < (t.r || t.h * reachOf(t.sp)) + off));
   /** The trees: three shapes of each species, turned and sized; they sway like the scene's other plants. */
   function* plant(trees, st = null) {
     const A = leafAtlas(), t = keep(new DataTexture(A.data, A.w, A.h)), kinds = new Map();

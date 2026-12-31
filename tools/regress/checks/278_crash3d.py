@@ -28,7 +28,8 @@ _CRASH = "(async () => {" + _LIB + r"""
   Object.assign(car.st, { v: 14, vx: 14 * Math.cos(a), vy: 14 * Math.sin(a) }); key('keydown');
   for (let i = 0; i < 150 && !it.health?.dents; i++) { tick(); if (i % 10 === 9) await T(5); } await run(20); key('keyup');
   const H = car.st.health, own = (g) => !!g.attributes.dent || g !== geo.find((q) => q[1] === g)?.[1];
-  out.other = { hits: it.health?.dents?.hits.length || 0, harder: (it.health?.dents?.hits[0]?.v || 0) > (H.dents?.hits[0]?.v || 0), fell: !!it.fallTo };
+  out.other = { hits: it.health?.dents?.hits.length || 0, harder: (it.health?.dents?.hits[0]?.v || 0) > (H.dents?.hits[0]?.v || 0), fell: !!(it.fallTo || it.felled) };
+  out.other = { hits: it.health?.dents?.hits.length || 0, harder: (it.health?.dents?.hits[0]?.v || 0) > (H.dents?.hits[0]?.v || 0), up: null, fell: !!it.fallTo }; if (it.pose) { for (let i = 0; i < 6 && !(out.other.up < 0.5); i++) { await run(10); const q = it.pose?.quaternion; if (!q) break; out.other.up = +(1 - 2 * (q.x * q.x + q.z * q.z)).toFixed(2); } out.other.fell = out.other.up < 0.5; } // (the physics has it: how far it stands upright, 1 to 0, within the next seconds)
   out.mine = H.dents?.hits.map((h) => h.side).join('') || '';
   // a wall's blow on the nose, left of the middle: the model's own copy goes in there, not at the tail, and the shared one stays
   D.addHit(H, car.st, { px: car.st.x + Math.cos(car.st.h) * 2.25 - Math.sin(car.st.h) * 0.6, py: car.st.y + Math.sin(car.st.h) * 2.25 + Math.cos(car.st.h) * 0.6, nx: -Math.cos(car.st.h), ny: -Math.sin(car.st.h), v: 12 });
@@ -40,14 +41,14 @@ _CRASH = "(async () => {" + _LIB + r"""
   let web = 0; car.v.object.traverse((n) => { if (n.name === '_crack') web++; }); out.glass = web > 0 || H.dents.glass.F === 2;
   out.lost = Object.keys(H.dents.lost); out.loose = L.debris.list.map((b) => b.kind);
   // the broken lamp is dark, the other one works
-  const lens = () => car.v.object.getObjectByName('_veh_lights').children.slice(0, 2).map((n) => n.visible); car.v.setLights({ headlights: true }); out.lamps = [H.dents.lamps.fL, H.dents.lamps.fR]; out.lit = lens();
+  const lens = () => car.v.object.getObjectByName('_veh_lights').children.slice(0, 2).map((n) => n.visible); car.v.setLights({ headlights: true }); out.lamps = [H.dents.lamps.lamp_fl, H.dents.lamps.lamp_fr]; out.lit = lens();
   // the repair shop: paid, and all of it back
   const vnd = { get: () => ({ vnd: 1e6 }), dispatch: () => true }; out.paid = EC.repairVehicle(vnd, car).ok; await run(2);
   out.back = geo.every(([n, g]) => n.geometry === g) && !car.v.damaged; car.v.setLights({ headlights: false }); car.v.setLights({ headlights: true }); out.litBack = lens();
   L.eject(G.me); await run(5);
   // bounded: twenty crashed vehicles beside the player, a dozen drawn so
   const VD = await import('/js/ext/game/world/veh_damage.js'), many = Array.from({ length: 20 }, (_, i) => { const p = { id: 'm' + i, kind: 'scooter', x: G.px + 3 + (i % 5), y: G.py + 3 + Math.floor(i / 5) * 2, h: 0, health: DM.createVehicleHealth('scooter') }; D.addHit(p.health, p, { px: p.x + 1, py: p.y, nx: -1, ny: 0, v: 8 }); return p; });
-  L.parked.push(...many); await run(10); out.dented = VD.damagedCount(); out.max = VD.MAX_DAMAGED; out.pieces = L.debris.list.length;
+  L.parked.push(...many); for (let i = 0; i < 60 && !(i && VD.damagedCount()); i++) await run(10); await run(100); out.dented = VD.damagedCount(); /* (drawn so one after another, the first of them 20 to 130 pictures later) */ out.max = VD.MAX_DAMAGED; out.pieces = L.debris.list.length;
   for (const p of many) L.parked.splice(L.parked.indexOf(p), 1);
   return out;
 })()"""

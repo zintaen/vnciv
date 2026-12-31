@@ -8,6 +8,8 @@
 // timeline's year (fewer cars before 2010, no electric scooters before 2018). A mix is the share of vehicles on the road
 // drawn by kind, not a traffic count.
 
+import { COLD_C, rainLevel } from "../../core/clock.js";
+
 /** Vehicle kinds. len / wid in "units" (a motorbike's length; buses and trucks drawn shorter than life so they do not
  *  dwarf the map's buildings); speed relative to a motorbike; cls road (bike/car/big); vmax (m/s): the catalog's
  *  motion.speed_mps top (data/catalog/vehicle.json, the archetype with this sticker; core/rules/kinematics.test.mjs keeps
@@ -22,18 +24,18 @@ export const VEH = [
   { id: "escooter", label: "Electric scooter", len: 0.95, wid: 0.42, speed: 0.85, cls: "bike", vmax: 14, lenM: 1.88, wM: 0.72 },
   { id: "delivery", label: "Delivery motorbike", len: 1.05, wid: 0.44, speed: 1, cls: "bike", vmax: 14, lenM: 1.82, wM: 0.7 },
   { id: "cargo", label: "Motorbike carrying goods", len: 1.3, wid: 0.9, speed: 0.8, cls: "bike", vmax: 14, lenM: 1.89, wM: 1.06 },
-  { id: "bicycle", label: "Bicycle", len: 0.9, wid: 0.2, speed: 0.5, cls: "bike", vmax: 5, lenM: 1.75, wM: 0.58 },
+  { id: "bicycle", label: "Bicycle", len: 0.9, wid: 0.2, speed: 0.5, cls: "bike", vmax: 5, lenM: 1.75, wM: 0.56 },
   { id: "xichlo", label: "Cyclo (xích lô)", len: 1.45, wid: 0.62, speed: 0.4, cls: "bike", vmax: 5, lenM: 2.27, wM: 0.92 },
-  { id: "sedan", label: "Sedan", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22, lenM: 4.64, wM: 1.78 },
-  { id: "hatch", label: "Hatchback", len: 2.0, wid: 0.92, speed: 1.15, cls: "car", vmax: 22, lenM: 3.79, wM: 1.65 },
-  { id: "suv", label: "SUV", len: 2.5, wid: 1.05, speed: 1.15, cls: "car", vmax: 22, lenM: 4.58, wM: 2.06 },
-  { id: "mpv", label: "Minivan (MPV)", len: 2.5, wid: 1.0, speed: 1.1, cls: "car", vmax: 22, lenM: 4.47, wM: 2 },
-  { id: "pickup", label: "Pickup truck", len: 2.7, wid: 1.0, speed: 1.1, cls: "car", vmax: 22, lenM: 5.26, wM: 2.15 },
-  { id: "taxi", label: "Taxi", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22, lenM: 4.42, wM: 1.72 },
-  { id: "bus", label: "City bus", len: 3.4, wid: 1.25, speed: 0.85, cls: "big", vmax: 20, lenM: 9.48, wM: 2.41 },
-  { id: "coach", label: "Sleeper coach", len: 3.8, wid: 1.25, speed: 1, cls: "big", vmax: 20, lenM: 12.14, wM: 2.49, major: true },
-  { id: "boxtruck", label: "Box truck", len: 2.9, wid: 1.15, speed: 0.9, cls: "big", vmax: 22, lenM: 6.93, wM: 2.1 },
-  { id: "container", label: "Container truck", len: 4.2, wid: 1.25, speed: 0.8, cls: "big", vmax: 22, lenM: 15, wM: 2.45, major: true },
+  { id: "sedan", label: "Sedan", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22, lenM: 4.64, wM: 1.99 },
+  { id: "hatch", label: "Hatchback", len: 2.0, wid: 0.92, speed: 1.15, cls: "car", vmax: 22, lenM: 3.79, wM: 1.98 },
+  { id: "suv", label: "SUV", len: 2.5, wid: 1.05, speed: 1.15, cls: "car", vmax: 22, lenM: 4.58, wM: 2.18 },
+  { id: "mpv", label: "Minivan (MPV)", len: 2.5, wid: 1.0, speed: 1.1, cls: "car", vmax: 22, lenM: 4.47, wM: 2.13 },
+  { id: "pickup", label: "Pickup truck", len: 2.7, wid: 1.0, speed: 1.1, cls: "car", vmax: 22, lenM: 5.27, wM: 2.11 },
+  { id: "taxi", label: "Taxi", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22, lenM: 4.42, wM: 2.02 },
+  { id: "bus", label: "City bus", len: 3.4, wid: 1.25, speed: 0.85, cls: "big", vmax: 20, lenM: 9.48, wM: 2.38 },
+  { id: "coach", label: "Sleeper coach", len: 3.8, wid: 1.25, speed: 1, cls: "big", vmax: 20, lenM: 12.13, wM: 2.68, major: true },
+  { id: "boxtruck", label: "Box truck", len: 2.9, wid: 1.15, speed: 0.9, cls: "big", vmax: 22, lenM: 6.93, wM: 2.09 },
+  { id: "container", label: "Container truck", len: 4.2, wid: 1.25, speed: 0.8, cls: "big", vmax: 22, lenM: 15, wM: 2.44, major: true },
 ];
 export const VI = Object.fromEntries(VEH.map((v, i) => [v.id, i]));
 
@@ -143,10 +145,11 @@ export const MIX = {
   car_share: 0.07829, // registered cars among cars + motorbikes, June 2026 (Traffic Police Department)
   car_share_by_year: [[2004, 0.00137], [2006, 0.00275], [2008, 0.00549], [2010, 0.01785], [2012, 0.02472], [2014, 0.02884],
     [2016, 0.03708], [2018, 0.04532], [2020, 0.06593], [2022, 0.07829], [2026, 0.07829]], // scaled by VHLSS cars / 100 households
+  cars_by_region: { all: 5.7, red_river: 7.5, north_mountains: 6.5, central_coast: 5.9, highlands: 8.9, south_east: 4.9, mekong: 1.9 }, // cars per 100 households, VHLSS 2022 table 7.3 (vehmix.json's regions)
   big_share: 0.03, // buses, coaches and trucks among motor vehicles (illustrative: no data found)
   bike_styles: { scooter: 0.4455, underbone: 0.3939, sport: 0.0438, delivery: 0.06, cargo: 0.05 }, // ICCT 2020 sales; delivery/cargo illustrative
-  ebike_from: 2018, // electric scooters: share of two-wheeler sales (ICCT, Znews/Nikkei, VOV/MotorcyclesData); none before
-  ebike_by_year: [[2018, 0.029], [2019, 0.054], [2020, 0.085], [2021, 0.1], [2024, 0.1], [2025, 0.22], [2026, 0.277]],
+  ebike_from: 2018, // electric scooters: share of the two-wheelers on the road = mean of the sales' shares (ICCT, Znews/Nikkei, VOV/MotorcyclesData) over the 14 years one runs; none before
+  ebike_by_year: [[2018, 0.0021], [2019, 0.0059], [2020, 0.012], [2021, 0.0191], [2022, 0.0263], [2023, 0.0334], [2024, 0.0406], [2025, 0.0563], [2026, 0.0761]],
   car_bodies: { suv: 0.3805, mpv: 0.1792, sedan: 0.1615, pickup: 0.0787, hatch: 0.13, taxi: 0.07 }, // VAMA 2024 via JETRO; hatch/taxi illustrative
   big_kinds: { bus: 0.25, coach: 0.25, boxtruck: 0.3, container: 0.2 }, // illustrative
   bicycle_by_year: [[1990, 0.85], [2000, 0.4], [2010, 0.12], [2020, 0.05]], // illustrative (no bicycle data found)
@@ -164,13 +167,13 @@ const lerpYear = (pairs, y) => {
 };
 
 /** Shares by kind for a year (null = now) and place: {tourist: true} adds cyclos; {big: false} leaves out buses and
- *  trucks. Returns a Float32Array of cumulative shares over VEH (last = 1). */
-export function mixFor(year, { tourist = false, big = true } = {}) {
+ *  trucks; region (vehmix.json's): more or fewer cars, as its households own them. Returns a Float32Array of cumulative shares over VEH (last = 1). */
+export function mixFor(year, { tourist = false, big = true, region = null } = {}) {
   const y = year ?? new Date().getFullYear();
   const w = new Float32Array(VEH.length);
   const bicycle = lerpYear(MIX.bicycle_by_year, y) ?? 0;
-  const car = Math.max(0, lerpYear(MIX.car_share_by_year, y) ?? MIX.car_share);
-  const bigS = big ? MIX.big_share * Math.min(1, 0.4 + (0.6 * car) / MIX.car_share) : 0; // fewer trucks and coaches with fewer cars
+  const all = Math.max(0, lerpYear(MIX.car_share_by_year, y) ?? MIX.car_share), R = MIX.cars_by_region, car = (all * (R[region] ?? R.all)) / R.all;
+  const bigS = big ? MIX.big_share * Math.min(1, 0.4 + (0.6 * all) / MIX.car_share) : 0; // fewer trucks and coaches in the years of fewer cars
   const motor = 1 - bicycle, bikes = motor * (1 - car - bigS);
   const e = y >= MIX.ebike_from ? lerpYear(MIX.ebike_by_year, y) ?? 0 : 0;
   // before 2000 nearly every motorbike was an underbone (illustrative); scooters spread in the 2000s
@@ -245,7 +248,6 @@ export const schoolTrip = (h) => (h >= 6 && h < 8) || (h >= 15.83 && h < 17.5) |
 /** Older people's exercise in the parks at first light (illustrative). */
 export const exerciseLevel = (h) => (h <= 4.75 || h >= 7.25 ? 0 : h < 5.25 ? (h - 4.75) / 0.5 : h <= 6.5 ? 1 : (7.25 - h) / 0.75);
 
-const COLD_C = 18, RAIN_MM = 0.5; // GFS 2 m temperature below this → warm clothes; rain rate at least this → raincoats
 /**
  * Pick a look for one person: ctx "field" | "market" | "commute" | "festival" | "exercise"; r1, r2 stable 0..1 draws;
  * env {h (local hour), south (bool), highland (bool), city (bool), rain (mm/h or NaN), temp (°C or NaN)}.
@@ -253,7 +255,7 @@ const COLD_C = 18, RAIN_MM = 0.5; // GFS 2 m temperature below this → warm clo
  */
 export function lookFor(ctx, r1, r2, env) {
   const id = (s) => LOOK_IDS.indexOf(s);
-  if (ctx !== "festival" && env.rain >= RAIN_MM && r2 < 0.85) return id("rain");
+  if (ctx !== "festival" && rainLevel(env.rain) > 0 && r2 < 0.85) return id("rain");
   const cold = env.temp < COLD_C;
   let k;
   if (ctx === "exercise") k = r1 < 0.8 ? "exercise" : "office";

@@ -1,0 +1,2429 @@
+{
+ "pack": {
+  "file": "railway.glb.gz",
+  "bytes": 856270,
+  "glb_bytes": 2989304,
+  "assets": [
+   "lx_arm_auto_mid",
+   "lx_arm_auto_tip",
+   "lx_arm_hand_mid",
+   "lx_arm_hand_tip",
+   "lx_arm_auto",
+   "lx_post_auto",
+   "lx_arm_hand",
+   "lx_wire",
+   "lx_drop",
+   "lx_droprail",
+   "lx_post_hand",
+   "lx_rest",
+   "lx_armlamp",
+   "lx_deck",
+   "lx_isle",
+   "lx_isle_s",
+   "lx_lens",
+   "lx_cross",
+   "lx_mast2",
+   "lx_mast2_tall",
+   "lx_mast3",
+   "lx_mast3_tall",
+   "lx_boom",
+   "lx_head2",
+   "lx_head3",
+   "lx_gate",
+   "lx_gate_stop",
+   "lx_gate_end",
+   "lx_wheel",
+   "lx_house",
+   "lx_door",
+   "lx_hut",
+   "train_loco"
+  ]
+ },
+ "assets": {
+  "lx_arm_auto": {
+   "pack": "railway",
+   "size": [
+    1.44,
+    0.25,
+    0.13
+   ],
+   "min": [
+    -0.78,
+    -0.12,
+    -0.065
+   ],
+   "verts": 730,
+   "tris": 588,
+   "tint": [],
+   "note": "cần chắn tự động, đoạn gốc: Automatic barrier: the arm's root with its clamp and cast counterweights; it turns about the origin; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_auto_mid": {
+   "pack": "railway",
+   "size": [
+    0.72,
+    0.12,
+    0.05
+   ],
+   "min": [
+    -0.06,
+    -0.06,
+    -0.025
+   ],
+   "verts": 48,
+   "tris": 24,
+   "tint": [],
+   "note": "cần chắn tự động, đoạn giữa: Automatic barrier, 0.6 m of the arm, red and white bands of 0.3 m at 45 degrees; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_auto_tip": {
+   "pack": "railway",
+   "size": [
+    0.37,
+    0.13,
+    0.06
+   ],
+   "min": [
+    -0.06,
+    -0.063,
+    -0.028
+   ],
+   "verts": 48,
+   "tris": 24,
+   "tint": [],
+   "note": "cần chắn tự động, đầu mút: Automatic barrier, the arm's tip, one upright red band of 0.3 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_hand": {
+   "pack": "railway",
+   "size": [
+    1.53,
+    0.64,
+    0.27
+   ],
+   "min": [
+    -0.907,
+    -0.16,
+    -0.135
+   ],
+   "verts": 394,
+   "tris": 364,
+   "tint": [],
+   "note": "cần chắn đẩy tay, đoạn gốc: Hand-moved barrier: the arm's root with the stays' mast, the red box of weights and the rope's eye; it turns about the origin; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_hand_mid": {
+   "pack": "railway",
+   "size": [
+    0.64,
+    0.07,
+    0.08
+   ],
+   "min": [
+    -0.018,
+    -0.036,
+    -0.038
+   ],
+   "verts": 80,
+   "tris": 72,
+   "tint": [],
+   "note": "cần chắn đẩy tay, đoạn giữa: Hand-moved barrier, 0.6 m of the arm, red and white bands of 0.3 m at 45 degrees; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_arm_hand_tip": {
+   "pack": "railway",
+   "size": [
+    0.36,
+    0.07,
+    0.08
+   ],
+   "min": [
+    -0.018,
+    -0.036,
+    -0.038
+   ],
+   "verts": 92,
+   "tris": 136,
+   "tint": [],
+   "note": "cần chắn đẩy tay, đầu mút: Hand-moved barrier, the arm's tip, one upright red band of 0.3 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_armlamp": {
+   "pack": "railway",
+   "size": [
+    0.12,
+    0.15,
+    0.12
+   ],
+   "min": [
+    -0.062,
+    0.057,
+    -0.06
+   ],
+   "verts": 280,
+   "tris": 236,
+   "tint": [],
+   "note": "đèn trên cần chắn: The lamp on an automatic arm, open to both sides for a lens each: red to the road (+z), white to the rails; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_boom": {
+   "pack": "railway",
+   "size": [
+    4.58,
+    0.63,
+    0.22
+   ],
+   "min": [
+    0.048,
+    5.282,
+    -0.11
+   ],
+   "verts": 424,
+   "tris": 312,
+   "tint": [],
+   "note": "tay vươn cột đèn đường ngang: The arm of a tall lamp mast over a road of four lanes or more, 4.6 m along x, 5.8 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_cross": {
+   "pack": "railway",
+   "size": [
+    0.7,
+    0.53,
+    0.18
+   ],
+   "min": [
+    -0.352,
+    -0.263,
+    -0.077
+   ],
+   "verts": 408,
+   "tris": 304,
+   "tint": [],
+   "note": "biển chéo đường sắt W.242a: The cross of W.242a with its clamps, 0.59 m over the lamps of a mast (origin: its middle, on the pole's axis); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_deck": {
+   "pack": "railway",
+   "size": [
+    1.0,
+    0.12,
+    3.1
+   ],
+   "min": [
+    -0.5,
+    -0.12,
+    -1.55
+   ],
+   "verts": 646,
+   "tris": 436,
+   "tint": [],
+   "note": "tấm đan mặt đường ngang, một mét đường ray: 1 m of track (along x) in the roadway: the two rails of a metre gauge, their heads flush with concrete slabs between and beside them, steel-edged, the wheel's groove inside each; y = 0 the rails' heads; form by photographs, the slabs' sizes chosen",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_door": {
+   "pack": "railway",
+   "size": [
+    0.89,
+    2.1,
+    0.14
+   ],
+   "min": [
+    -0.012,
+    0.01,
+    -0.069
+   ],
+   "verts": 696,
+   "tris": 556,
+   "tint": [],
+   "note": "cửa nhà gác đường ngang: The steel door of the guard's house, 0.88 x 2.12 m, glass in its upper half; its hinges at the origin, the leaf along +x, +z outside; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_drop": {
+   "pack": "railway",
+   "size": [
+    0.03,
+    0.61,
+    0.1
+   ],
+   "min": [
+    -0.013,
+    -0.564,
+    -0.049
+   ],
+   "verts": 166,
+   "tris": 180,
+   "tint": [],
+   "note": "thanh treo dưới cần chắn: Hand-moved barrier: one hanging rod of the net with its ring; it always hangs straight down; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_droprail": {
+   "pack": "railway",
+   "size": [
+    0.6,
+    0.02,
+    0.02
+   ],
+   "min": [
+    0.0,
+    -0.012,
+    -0.012
+   ],
+   "verts": 64,
+   "tris": 56,
+   "tint": [],
+   "note": "thanh dưới của lưới chắn: Hand-moved barrier: the hanging net's lower rail, 0.6 m, red and white; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_gate": {
+   "pack": "railway",
+   "size": [
+    3.0,
+    1.2,
+    0.89
+   ],
+   "min": [
+    0.0,
+    0.075,
+    -0.447
+   ],
+   "verts": 7774,
+   "tris": 4616,
+   "tint": [],
+   "note": "giàn chắn đẩy, một đoạn: Rolled gate: 3 m of it, three-cornered section, tubes with bands of 0.3 m, mesh panels, a lamp on the top bar; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_gate_end": {
+   "pack": "railway",
+   "size": [
+    0.31,
+    1.02,
+    0.88
+   ],
+   "min": [
+    -0.02,
+    0.12,
+    -0.439
+   ],
+   "verts": 364,
+   "tris": 372,
+   "tint": [],
+   "note": "đầu giàn chắn đẩy: Rolled gate: its end with the drive's box, the pushing handle and the rubber bumper, 0.3 m along x; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_gate_stop": {
+   "pack": "railway",
+   "size": [
+    3.0,
+    1.2,
+    0.89
+   ],
+   "min": [
+    0.0,
+    0.075,
+    -0.447
+   ],
+   "verts": 8103,
+   "tris": 4929,
+   "tint": [],
+   "note": "giàn chắn đẩy có biển STOP: Rolled gate: 3 m of it with the STOP board on the road's side (+z); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_head2": {
+   "pack": "railway",
+   "size": [
+    1.05,
+    0.45,
+    0.41
+   ],
+   "min": [
+    -0.525,
+    -0.225,
+    -0.058
+   ],
+   "verts": 1346,
+   "tris": 1232,
+   "tint": [],
+   "note": "cụm hai đèn đỏ đường ngang: Two red lamps 0.6 m apart for the arm over the road; origin between them; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_head3": {
+   "pack": "railway",
+   "size": [
+    0.74,
+    0.64,
+    0.44
+   ],
+   "min": [
+    -0.369,
+    -0.469,
+    -0.058
+   ],
+   "verts": 1176,
+   "tris": 1248,
+   "tint": [],
+   "note": "cụm hai đèn đỏ, một đèn vàng: Two red lamps and a yellow one for the arm over the road; origin between the red ones; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_house": {
+   "pack": "railway",
+   "size": [
+    6.4,
+    5.07,
+    5.04
+   ],
+   "min": [
+    -3.2,
+    -0.35,
+    -2.431
+   ],
+   "verts": 20417,
+   "tris": 18935,
+   "tint": [],
+   "note": "nhà gác đường ngang: The guard's house of a level crossing, 5.6 x 3.8 m: 12.6 m2 to work in with desk, phone, control panel and clock, a WC, glazed windows on three sides, light at night; the door is lx_door at (0.2, 0.15, 1.86); Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "building",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_hut": {
+   "pack": "railway",
+   "size": [
+    3.32,
+    2.96,
+    2.78
+   ],
+   "min": [
+    -1.658,
+    -0.28,
+    -1.658
+   ],
+   "verts": 3610,
+   "tris": 2544,
+   "tint": [],
+   "note": "chòi gác đường ngang bằng gỗ: The guard's small wooden hut where there is no room for a house, 1.7 x 1.7 m, green tin roof, stool, desk, lamp; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "building",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_isle": {
+   "pack": "railway",
+   "size": [
+    1.9,
+    0.27,
+    1.3
+   ],
+   "min": [
+    -0.95,
+    -0.12,
+    -0.65
+   ],
+   "verts": 824,
+   "tris": 524,
+   "tint": [],
+   "note": "đảo bó vỉa cho cột đèn và trụ chắn: A kerbed island 1.9 m along the road (x) and 1.3 m across, 0.15 m high, for a barrier's post and its lamp mast where the pavement is cut back; sizes chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_isle_s": {
+   "pack": "railway",
+   "size": [
+    0.6,
+    0.27,
+    0.6
+   ],
+   "min": [
+    -0.3,
+    -0.12,
+    -0.3
+   ],
+   "verts": 600,
+   "tris": 396,
+   "tint": [],
+   "note": "đảo bó vỉa nhỏ cho trụ đỡ cần chắn: A small one, 0.6 m, for the post that the arm's tip comes to lie on; size chosen, no source found",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_lens": {
+   "pack": "railway",
+   "size": [
+    0.2,
+    0.2,
+    0.04
+   ],
+   "min": [
+    -0.1,
+    -0.1,
+    -0.004
+   ],
+   "verts": 1225,
+   "tris": 910,
+   "tint": [],
+   "note": "mặt kính đèn đường ngang: A lamp's lens, radius 0.1 m, facing +z, its glass pressed in small squares; the crossing's program gives it its colour and lights it",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_mast2": {
+   "pack": "railway",
+   "size": [
+    1.05,
+    3.76,
+    0.69
+   ],
+   "min": [
+    -0.525,
+    -0.22,
+    -0.275
+   ],
+   "verts": 3654,
+   "tris": 3468,
+   "tint": [],
+   "note": "cột đèn đường ngang có người gác: The lamp mast of a guarded crossing, two red lamps that flash in turn, the plate, bell box and loudspeaker; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_mast2_tall": {
+   "pack": "railway",
+   "size": [
+    1.05,
+    6.31,
+    0.71
+   ],
+   "min": [
+    -0.525,
+    -0.22,
+    -0.275
+   ],
+   "verts": 3798,
+   "tris": 3756,
+   "tint": [],
+   "note": "cột đèn đường ngang có người gác, loại cao: The lamp mast of a guarded crossing, two red lamps that flash in turn, the plate, bell box and loudspeaker, its pole goes on up for the arm over the road; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_mast3": {
+   "pack": "railway",
+   "size": [
+    0.74,
+    3.76,
+    0.69
+   ],
+   "min": [
+    -0.369,
+    -0.22,
+    -0.275
+   ],
+   "verts": 4465,
+   "tris": 4429,
+   "tint": [],
+   "note": "cột đèn đường ngang không có người gác: The lamp mast of a crossing without a guard, two red lamps and a yellow one, the plate, bell box and loudspeaker; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_mast3_tall": {
+   "pack": "railway",
+   "size": [
+    0.74,
+    6.31,
+    0.71
+   ],
+   "min": [
+    -0.369,
+    -0.22,
+    -0.275
+   ],
+   "verts": 4609,
+   "tris": 4717,
+   "tint": [],
+   "note": "cột đèn đường ngang không có người gác, loại cao: The lamp mast of a crossing without a guard, two red lamps and a yellow one, the plate, bell box and loudspeaker, its pole goes on up for the arm over the road; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_post_auto": {
+   "pack": "railway",
+   "size": [
+    0.62,
+    1.7,
+    0.62
+   ],
+   "min": [
+    -0.31,
+    -0.23,
+    0.01
+   ],
+   "verts": 2464,
+   "tris": 2212,
+   "tint": [],
+   "note": "máy chắn tàu tự động: Automatic barrier: the machine on its pipe (motor and gear in a grey steel case, door with two locks, hand crank hole, cable hose), the arm turns in front of it, 1.1 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_post_hand": {
+   "pack": "railway",
+   "size": [
+    0.5,
+    1.52,
+    0.66
+   ],
+   "min": [
+    -0.25,
+    -0.24,
+    -0.33
+   ],
+   "verts": 1076,
+   "tris": 652,
+   "tint": [],
+   "note": "trụ cần chắn đẩy tay: Hand-moved barrier: two uprights with bands of 0.2 m, axle, latch with its chain; the arm turns between them, 1.1 m up; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_rest": {
+   "pack": "railway",
+   "size": [
+    0.3,
+    1.42,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    -0.25,
+    -0.15
+   ],
+   "verts": 388,
+   "tris": 352,
+   "tint": [],
+   "note": "cọc đỡ đầu cần chắn: Hand-moved barrier: the forked post its tip lies in, bands of 0.2 m; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_wheel": {
+   "pack": "railway",
+   "size": [
+    0.22,
+    0.22,
+    0.06
+   ],
+   "min": [
+    -0.11,
+    -0.11,
+    -0.03
+   ],
+   "verts": 404,
+   "tris": 432,
+   "tint": [],
+   "note": "bánh xe giàn chắn: Rolled gate: a wheel with its rubber tyre, radius 0.11 m; it turns about z; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "lx_wire": {
+   "pack": "railway",
+   "size": [
+    1.0,
+    0.01,
+    0.01
+   ],
+   "min": [
+    0.0,
+    -0.004,
+    -0.003
+   ],
+   "verts": 30,
+   "tris": 16,
+   "tint": [],
+   "note": "dây văng cần chắn: A stay wire of the hand-moved barrier, 1 m along x; Circular 34/2025/TT-BXD, QCVN 104:2025/BXD and photographs",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  },
+  "train_loco": {
+   "pack": "railway",
+   "size": [
+    3.05,
+    3.92,
+    16.89
+   ],
+   "min": [
+    -1.526,
+    -0.027,
+    -8.445
+   ],
+   "verts": 35958,
+   "tris": 32586,
+   "tint": [],
+   "note": "đầu máy diesel khổ một mét kéo tàu khách: a six-axle diesel locomotive for metre gauge after class D19E (first, angular body): 16.892 m over the couplers, 2.9 m wide, 3.9 m high, wheels of 1 m (Wikipedia); a cab at either end; blue, white and red; the class and number painted on it are made up; the axles' distance and what hangs under the floor read off photographs; origin on the rail's head, front toward +z",
+   "pbr": true,
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0
+   },
+   "made": {
+    "by": "recipe",
+    "licence": "MIT",
+    "link": "LICENSE"
+   }
+  }
+ },
+ "lod": {
+  "lx_arm_auto": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.723,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 588,
+     "verts": 730,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 294,
+     "verts": 443,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 180,
+     "verts": 353,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 118,
+     "verts": 233,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_arm_auto_mid": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.366,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 24,
+     "verts": 48,
+     "bytes": 856270,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lx_arm_auto_tip": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.198,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 24,
+     "verts": 48,
+     "bytes": 856270,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lx_arm_hand": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.786,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 364,
+     "verts": 394,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 182,
+     "verts": 283,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 108,
+     "verts": 190,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 96,
+     "verts": 156,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_arm_hand_mid": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.32,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 72,
+     "verts": 80,
+     "bytes": 856270,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lx_arm_hand_tip": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.182,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 136,
+     "verts": 92,
+     "bytes": 856270,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lx_armlamp": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.096,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 236,
+     "verts": 280,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 118,
+     "verts": 166,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 60,
+     "verts": 110,
+     "bytes": 278281,
+     "screen": 0.04
+    }
+   ]
+  },
+  "lx_boom": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.305,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 312,
+     "verts": 424,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 156,
+     "verts": 178,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 62,
+     "verts": 104,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 24,
+     "verts": 46,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_cross": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.438,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 304,
+     "verts": 408,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 152,
+     "verts": 228,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 144,
+     "verts": 229,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 120,
+     "verts": 181,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_deck": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.629,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 436,
+     "verts": 646,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 218,
+     "verts": 404,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 192,
+     "verts": 379,
+     "bytes": 278281,
+     "screen": 0.04
+    }
+   ]
+  },
+  "lx_door": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.138,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 556,
+     "verts": 696,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 278,
+     "verts": 591,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 264,
+     "verts": 567,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 178,
+     "verts": 380,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_drop": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.307,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 180,
+     "verts": 166,
+     "bytes": 856270,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lx_droprail": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.3,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 56,
+     "verts": 64,
+     "bytes": 856270,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lx_gate": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.648,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 4616,
+     "verts": 7774,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 2724,
+     "verts": 4438,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 2376,
+     "verts": 3700,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 1788,
+     "verts": 2742,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_gate_end": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.659,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 372,
+     "verts": 364,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 186,
+     "verts": 352,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 96,
+     "verts": 207,
+     "bytes": 278281,
+     "screen": 0.04
+    }
+   ]
+  },
+  "lx_gate_stop": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.648,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 4929,
+     "verts": 8103,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 2989,
+     "verts": 4719,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 2412,
+     "verts": 3748,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 1824,
+     "verts": 2790,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_head2": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.525,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 1232,
+     "verts": 1346,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 616,
+     "verts": 664,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 246,
+     "verts": 400,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 132,
+     "verts": 238,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_head3": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.422,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 1248,
+     "verts": 1176,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 624,
+     "verts": 653,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 248,
+     "verts": 445,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 120,
+     "verts": 241,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_house": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.357,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 18935,
+     "verts": 20417,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 9467,
+     "verts": 11814,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 3786,
+     "verts": 5735,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 2154,
+     "verts": 3447,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_hut": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.076,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 2544,
+     "verts": 3610,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 1272,
+     "verts": 2126,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 1188,
+     "verts": 1990,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 1068,
+     "verts": 1742,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_isle": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.046,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 524,
+     "verts": 824,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 450,
+     "verts": 846,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 422,
+     "verts": 770,
+     "bytes": 278281,
+     "screen": 0.04
+    }
+   ]
+  },
+  "lx_isle_s": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.367,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 396,
+     "verts": 600,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 322,
+     "verts": 526,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 302,
+     "verts": 506,
+     "bytes": 278281,
+     "screen": 0.04
+    }
+   ]
+  },
+  "lx_lens": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.102,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 910,
+     "verts": 1225,
+     "bytes": 856270,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lx_mast2": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.922,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 3468,
+     "verts": 3654,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 1734,
+     "verts": 1982,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 692,
+     "verts": 987,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 208,
+     "verts": 339,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_mast2_tall": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.18,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 3756,
+     "verts": 3798,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 1878,
+     "verts": 1982,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 750,
+     "verts": 790,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 224,
+     "verts": 236,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_mast3": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.922,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 4429,
+     "verts": 4465,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 2213,
+     "verts": 2665,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 884,
+     "verts": 1081,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 264,
+     "verts": 372,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_mast3_tall": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.18,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 4717,
+     "verts": 4609,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 2357,
+     "verts": 2709,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 942,
+     "verts": 886,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 282,
+     "verts": 286,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_post_auto": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.947,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 2212,
+     "verts": 2464,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 1244,
+     "verts": 1569,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 442,
+     "verts": 604,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 132,
+     "verts": 226,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_post_hand": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.856,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 652,
+     "verts": 1076,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 326,
+     "verts": 672,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 288,
+     "verts": 562,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 114,
+     "verts": 258,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  },
+  "lx_rest": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.737,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 352,
+     "verts": 388,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 186,
+     "verts": 220,
+     "bytes": 513971,
+     "screen": 0.1
+    }
+   ]
+  },
+  "lx_wheel": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.111,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 432,
+     "verts": 404,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 216,
+     "verts": 232,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 96,
+     "verts": 140,
+     "bytes": 278281,
+     "screen": 0.04
+    }
+   ]
+  },
+  "lx_wire": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.5,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 16,
+     "verts": 30,
+     "bytes": 856270,
+     "screen": 0.25
+    }
+   ]
+  },
+  "train_loco": {
+   "pack": "railway",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.529,
+   "lods": [
+    {
+     "level": 0,
+     "file": "railway.glb.gz",
+     "tris": 32586,
+     "verts": 35958,
+     "bytes": 856270,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/railway-l1.glb.gz",
+     "tris": 16292,
+     "verts": 19498,
+     "bytes": 513971,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/railway-l2.glb.gz",
+     "tris": 6516,
+     "verts": 7824,
+     "bytes": 278281,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/railway-l3.glb.gz",
+     "tris": 1955,
+     "verts": 2073,
+     "bytes": 129181,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

@@ -267,6 +267,8 @@ function roof(B, ring, y, shape, rh, col, T) {
   }
 }
 
+/** The row of a modelled place the registry has none for (kit.json "place": Hồ Con Rùa): its model's foot, as high as the model. */
+export const placeRow = (name, a) => ({ id: name, asset: name, x: a.place.x, y: a.place.y, parts: [[a.size[1], 0, "flat", 0, "", "", ...a.foot.flatMap(([x, y]) => [x + a.place.x, y + a.place.y])]] });
 const HOUSE = new Set(["temple", "pagoda", "khmer", "colonial", "caodai", "church", "mosque"]);
 /** The plain block that stands where a modelled landmark goes until its file is in (never bare ground): the outline when that is a building, and the parts, each with a flat top at its
  *  height: OSM's, else the type's (no higher than the lowest part tagged), Wikidata's where the whole is one part.
@@ -457,9 +459,11 @@ export function sites(reg) {
 /** A site's point in frame metres (X east, Y north) of a frame at map point {x, y} (stream.js frame). */
 export const siteXY = (r, frame, M = 200) => [(r.map[0] - frame.x) * M, (frame.y - r.map[1]) * M];
 
-const KEPT = new Set("pagoda church monument dinh temple tomb caodai palace flag_tower chinese cham_tower khmer hindu citadel mosque".split(" ")), STATE = /ủy ban|uỷ ban|trụ sở|bảo tàng|dinh |bưu điện|nhà hát|tòa án|toà án|quốc hội|thư viện|công an|lăng|di tích|bệnh viện|đại học|học viện|trường (?:thpt|thcs|tiểu học|trung học|mầm non|cao đẳng)/i;
+let KEPT = null, STATE = null;
+/** data/game/physics.json never: the templates and the names (as regular expressions) of what no blow breaks. The one list. */
+export const setKept = ({ never }) => { KEPT = new Set(never.broken); STATE = new RegExp(never.names.join("|"), "i"); };
 /** Heritage, houses of worship and state buildings: no blow breaks them (physics/blow.js, features/superhero.js). */
-export const isKept = (r) => KEPT.has(r.template) || !!r.flags?.some((f) => f !== "culture") && r.template !== "market" || STATE.test(r.name || "");
+export const isKept = (r) => !KEPT /* (the list is not there: nothing known is broken) */ || KEPT.has(r.template) || !!r.flags?.some((f) => f !== "culture") && r.template !== "market" || STATE.test(r.name || "");
 /** Is a place in one of these outlines, or within 0.5 m of one? (closer than a landmark's rough outline: a neighbour's front is not theirs) */
 export function inOutlines(rings, d = 0.5) {
   const L = (rings || []).map((q) => { const ring = ringOf(q), X = ring.map((p) => p[0]), Y = ring.map((p) => p[1]); return { ring, b: [Math.min(...X) - d, Math.min(...Y) - d, Math.max(...X) + d, Math.max(...Y) + d] }; });

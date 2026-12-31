@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-cantho.glb.gz",
-  "bytes": 126945,
-  "glb_bytes": 617636,
+  "bytes": 41175,
+  "glb_bytes": 176344,
   "assets": [
    "lma_caucantho"
   ]
@@ -11,95 +11,105 @@
   "lma_caucantho": {
    "pack": "lma-vn-cantho",
    "size": [
-    788.56,
+    692.64,
     181.85,
-    649.36
+    571.45
    ],
    "min": [
-    -394.282,
+    -346.322,
     -4.0,
-    -324.682
+    -285.727
    ],
    "foot": [
     [
-     -392.6,
-     -306.7
+     -346.3,
+     -260.5
     ],
     [
-     -379.4,
-     -323.0
+     -346.2,
+     -260.7
     ],
     [
-     -376.3,
-     -321.8
+     -326.0,
+     -285.6
     ],
     [
-     -199.7,
-     -191.4
+     -325.8,
+     -285.7
     ],
     [
-     -198.6,
-     -190.5
+     -325.7,
+     -285.7
     ],
     [
-     227.6,
-     157.1
+     -196.9,
+     -194.9
     ],
     [
-     390.9,
-     303.9
+     -195.8,
+     -194.0
     ],
     [
-     392.6,
-     306.7
+     231.1,
+     152.8
     ],
     [
-     379.4,
-     323.0
+     346.3,
+     260.4
     ],
     [
-     376.3,
-     321.8
+     346.3,
+     260.5
     ],
     [
-     199.7,
-     191.4
+     346.2,
+     260.7
     ],
     [
-     198.6,
-     190.5
+     326.0,
+     285.6
     ],
     [
-     -227.6,
-     -157.1
+     325.8,
+     285.7
     ],
     [
-     -390.9,
-     -303.9
+     325.7,
+     285.7
+    ],
+    [
+     196.9,
+     194.9
+    ],
+    [
+     195.8,
+     194.0
+    ],
+    [
+     -231.1,
+     -152.8
+    ],
+    [
+     -346.3,
+     -260.4
     ]
    ],
-   "verts": 17295,
-   "tris": 9708,
+   "verts": 4836,
+   "tris": 2776,
    "tint": [],
-   "note": "Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 144 fan stays",
+   "note": "Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 128 fan stays",
    "lod": 0,
    "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Cầu Cần Thơ",
     "id": "vn:cau-can-tho",
-    "front": 0.8866,
+    "front": 0.8884,
     "osm": "way/908825458",
-    "lon": 105.8101598,
-    "lat": 10.0328288
+    "lon": 105.8127082,
+    "lat": 10.0348847
    },
    "materials": {
-    "cct_asphalt": [
-     "#4d5156",
-     0.88,
-     0.0,
-     "paving"
-    ],
     "cct_beacon": [
      "#ff4a3a",
      0.25,
@@ -112,47 +122,17 @@
      0.0,
      "stone"
     ],
-    "cct_girder": [
-     "#6e7c8a",
-     0.42,
-     0.65,
-     "metal"
-    ],
-    "cct_lamp": [
-     "#ffe6b0",
-     0.25,
-     0.0,
-     "glass"
-    ],
-    "cct_mark": [
-     "#e8c456",
-     0.65,
-     0.0,
-     "paving"
-    ],
     "cct_pier_moss": [
      "#d5d3c6",
      0.88,
      0.0,
      "moss"
     ],
-    "cct_rail": [
-     "#d6dade",
-     0.42,
-     0.85,
-     "metal"
-    ],
     "cct_steel": [
      "#dde2e6",
      0.28,
      0.88,
      "metal"
-    ],
-    "cct_walk": [
-     "#ded8ce",
-     0.65,
-     0.0,
-     "paving"
     ]
    },
    "night": "flood"
@@ -163,38 +143,38 @@
    "pack": "lma-vn-cantho",
    "kind": "kit",
    "class": "landmark",
-   "radius": 507.349,
+   "radius": 437.228,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-cantho.glb.gz",
-     "tris": 9708,
-     "verts": 17295,
-     "bytes": 126945,
+     "tris": 2776,
+     "verts": 4836,
+     "bytes": 41175,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-cantho-l1.glb.gz",
-     "tris": 4854,
-     "verts": 9384,
-     "bytes": 94578,
+     "tris": 1728,
+     "verts": 3618,
+     "bytes": 36564,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-cantho-l2.glb.gz",
-     "tris": 1940,
-     "verts": 4456,
-     "bytes": 49359,
+     "tris": 1680,
+     "verts": 3522,
+     "bytes": 35772,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-cantho-l3.glb.gz",
-     "tris": 1392,
-     "verts": 3354,
-     "bytes": 39538,
+     "tris": 1488,
+     "verts": 3120,
+     "bytes": 31922,
      "screen": 0
     }
    ]

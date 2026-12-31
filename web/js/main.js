@@ -24,6 +24,7 @@ import { installExtensions } from "./ext/index.js";
 import { MODULES } from "./ext/list.js";
 import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
+import { BUG, REPORT_KEY, openReport } from "./app/report.js";
 import { initDonate } from "./app/donate.js";
 import { createMotion } from "./app/motion.js";
 import { createSearchHighlight } from "./app/highlight.js";
@@ -1575,6 +1576,12 @@ async function main() {
   });
 
   document.getElementById("btn-help").onclick = () => help.toggle();
+  // the red bug beside the Map button, and U (app/report.js; the role-play has its own: ext/game/features/report.js)
+  const report = () => { if (EMBED) return; url.flush(); openReport({ mode: "2d", at: viewAt().slice(0, 2), say: toast }); };
+  {
+    const b = setBtn("btn-report", BUG);
+    b.onclick = report; b.ariaLabel = t("Report a fault"); b.title = `${t("Report a fault")} (U)`;
+  }
 
   // --- resources toggle + minimap toggle -------------------------------------------------------------------------
   const resBtn = document.getElementById("btn-res");
@@ -1954,7 +1961,7 @@ async function main() {
     if (welcome?.isOpen) return; // the welcome card is up: no map shortcuts behind it
     if (k === "?") { e.preventDefault(); if (!donate?.isOpen) help.toggle(); return; }
     if (help.isOpen || donate?.isOpen) return; // a dialog is up: no map shortcuts behind it
-    if (k === "/") {
+    if (k === REPORT_KEY) { e.preventDefault(); report(); } else if (k === "/") {
       e.preventDefault();
       search.focus();
     } else if (PAN_KEYS[k] && !(k.startsWith("Arrow") && ownsArrows(e.target))) {

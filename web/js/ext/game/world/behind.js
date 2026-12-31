@@ -6,12 +6,13 @@
 import { Box3, BoxGeometry, Frustum, Matrix4, Mesh, MeshBasicMaterial, DoubleSide, Vector3 } from "../../../vendor/three/three.module.js";
 
 export const FAR = 250, MISSES = 6, PAD = 10, NEW = 60; // m; so many pictures without a point before it goes (one point brings it back); m round the box; pictures a new one is drawn anyway (admit.js lets it in meanwhile)
-const RISE = 0.04, RUN = 0.35, SHADE = 170; // m a picture, up or down and in all, from which nothing counts as behind; m to which there are sun shadows (systems/sky.js SUN_FAR)
-const all = new Set(), last = new Vector3(Infinity, 0, 0), F = new Frustum(), M = new Matrix4(), B = new Box3(); let unit = null, mat = null, live = null; // (live: one query at a time, WebGL's rule)
+const AGAIN = 3; // so many of them after a leap of the eye (the camera's arm past a trunk) for what was hidden before it: the answer still out, then two of the new place
+const RISE = 0.4, RUN = 0.35, SHADE = 170; // m up or down within MISSES pictures (a kerb or a step is none: each showed the whole town for ten pictures; past a wall 10 m off it lifts the view at FAR by PAD), and m a picture in all, from which nothing counts as behind; m to which there are sun shadows (systems/sky.js SUN_FAR)
+const ys = [], all = new Set(), last = new Vector3(Infinity, 0, 0), F = new Frustum(), M = new Matrix4(), B = new Box3(); let unit = null, mat = null, live = null; // (live: one query at a time, WebGL's rule)
 
 /** Before a picture through camera, its place final: what need not be drawn is hidden, the rest shown. */
 export function look(camera) {
-  const p = camera.position, fast = Math.abs(p.y - last.y) > RISE || p.distanceTo(last) > RUN; last.copy(p); if (!all.size) return;
+  const p = camera.position, fast = ys.push(p.y) && (ys.length > MISSES + 1 && ys.shift(), Math.max(...ys) - Math.min(...ys) > RISE) || p.distanceTo(last) > RUN; last.copy(p); if (!all.size) return;
   camera.updateMatrixWorld(); F.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
   for (const f of all) f(camera, fast);
 }
@@ -30,7 +31,7 @@ export function behind(parent, group, box, camera, low = () => 1, on = () => tru
     if (asked && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { asked = false; if (gl.getQueryParameter(q, gl.QUERY_RESULT)) misses = 0; else misses++; }
     const y = low(), reach = Math.max(FAR, y > 0 ? SHADE + (tall * Math.sqrt(1 - y * y)) / y : 0); B.copy(big).applyMatrix4(parent.matrixWorld);
     const far = c === camera() && ++age > NEW && B.distanceToPoint(c.position) > reach, there = !far || F.intersectsBox(B);
-    if (!far || !there || fast) misses = 0; m.visible = far && there; group.visible = on() && there && misses < MISSES;
+    if (!far || !there) misses = 0; else if (fast) misses = Math.min(misses, MISSES - AGAIN); m.visible = far && there; group.visible = on() && there && misses < MISSES;
   };
   all.add(see);
   return { drop() { all.delete(see); if (q && !gl.isContextLost()) gl.deleteQuery(q); q = null; m.removeFromParent(); } };

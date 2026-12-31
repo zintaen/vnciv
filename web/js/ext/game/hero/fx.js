@@ -3,6 +3,7 @@
 // noon and dim at night; nothing glows but a spark, nothing flashes. A few pools of instances, nothing drawn when nothing flies.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from "../../../vendor/three/three.module.js";
 import { track } from "../look/shade.js";
+import { skirt } from "../../../core/rules/material.js";
 
 /** What a blow raises by the ground it hits (world.js groundKind): dust and grit as linear colours; wet: drops with it. */
 export const GROUND = {
@@ -47,7 +48,7 @@ export function createHeroFx(W) {
       step(dt, cam, off) {
         let k = 0; for (let i = list.length; i--;) if ((list[i].t += dt) >= list[i].life) list.splice(i, 1);
         for (const q of list) {
-          const f = Math.exp(-q.drag * dt); q.v[0] *= f; q.v[1] *= f; q.v[2] = q.v[2] * f - q.g * dt; for (let i = 0; i < 3; i++) q.p[i] += q.v[i] * dt;
+          const f = Math.exp(-q.drag * dt); q.v[0] *= f; q.v[1] *= f; q.v[2] = q.v[2] * f - q.g * dt; const [ax, ay] = skirt(q.p[0], q.p[1], q.v[0] * dt, q.v[1] * dt, (x, y) => !!W.shut?.(x, y, q.p[2])); q.p[0] += ax; q.p[1] += ay; q.p[2] += q.v[2] * dt;
           if (q.p[2] < q.floor) { q.p[2] = q.floor; if (how === "chip") { q.v[2] *= -0.25; q.v[0] *= 0.5; q.v[1] *= 0.5; } else if (how === "streak") q.t = q.life; else q.v[2] = 0; }
           const u = q.t / q.life, s = q.s0 + (q.s1 - q.s0) * (1 - (1 - u) ** 2.2); V.set(q.p[0], q.p[2], -q.p[1]); let a = q.a * (how === "chip" ? 1 : Math.min(1, u * 9) * (1 - u) ** 1.3);
           if (off) { D.copy(off).sub(cam.position); const t = Math.max(0, Math.min(1, Z.copy(V).sub(cam.position).dot(D) / (D.lengthSq() || 1))), near = Z.copy(cam.position).addScaledVector(D, t).distanceTo(V) - (how === "puff" ? s * 0.35 : 0); a *= Math.max(0, Math.min(1, (near - 0.75) * 2)); } // (nothing is drawn over the hero's cape, nor between it and the eye)

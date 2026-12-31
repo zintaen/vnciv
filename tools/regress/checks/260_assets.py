@@ -6,6 +6,7 @@ from regress.common import *  # noqa: F401,F403
 ID = "animal.land.buffalo"
 CHAR_ID = "person.everyday.base"
 VEH_ID = "car_toyota_vios"
+LOOK = "animal.land.buffalo"  # (no vehicle and no person: those are to be built anew, so nobody judges them now)
 CHECKS = [
     dict(name="asset manager: lists the catalog, opens a 3D viewer without console errors, saves an edit (sandbox round trip)",
          url="dev/assets.html?sandbox=1", ready="window.__ready === true",
@@ -55,15 +56,20 @@ CHECKS = [
          expect="__bad.length === 0 && __found.includes('cây dầu rái') && __tech && !!document.querySelector('.pl-top').offsetParent && !document.querySelector('.studio-topbar').offsetParent"
                 " || (console.log(JSON.stringify([__bad, __found, __tech])), false)"),
     dict(name="asset manager, plain view: a spot is pointed at and saved on the model at rest; a builder's hands never make a yes (sandbox)",
-         url=f"dev/assets.html?sandbox=1#veh={VEH_ID}", ready="window.__ready === true",
-         steps=[("until", "!!document.querySelector('[data-try]')", 60000),
+         url=f"dev/assets.html?sandbox=1#{LOOK}", ready="window.__ready === true",
+         # (the owner is asked only about a model whose steps are all done: first it shows no buttons to judge it, then it counts as done)
+         init="(() => { const f = window.fetch; window.fetch = async (u, ...a) => { const r = await f(u, ...a); if (!/dev-api\\/standard/.test(String(u))) return r;"
+              f" const d = await r.json(), L = d.models['{LOOK}'].steps, done = sessionStorage.getItem('done'); if (!done) L.at(-1).ok = false; else for (const s of L) if (s.ok === false) s.ok = true; return new Response(JSON.stringify(d), {{ status: 200 }}); }}; }})()",
+         steps=[("until", "!!document.querySelector('[data-try],[data-clip]')", 60000),
+                ("js", "sessionStorage.setItem('early', document.querySelectorAll('.pl-verdict p').length + ' ' + document.querySelectorAll('[data-do=ok],[data-do=fix]').length); sessionStorage.setItem('done', 1); setTimeout(() => location.reload(), 50)"),
+                ("until", "window.__ready === true && !!document.querySelector('[data-try],[data-clip]') && !!document.querySelector('[data-do=ok]')", 60000),
                 ("js", "document.querySelector('[data-do=fix]').click()"),
                 ("wait", 900, "one frame at rest: the parts that were open are shut"),
                 ("js", "document.querySelector('#view3d').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); const t = document.querySelector('[data-note]'); t.value = 'cửa lệch'; t.oninput(); document.querySelector('[data-do=save]').click()"),
-                ("until", f"!location.hash.includes('{VEH_ID}')", 30000),
-                ("js", f"const g = () => fetch('/dev-api/doc?name=review&sandbox=1').then((r) => r.json()).then((d) => d.marks['veh={VEH_ID}']);"
-                       f" g().then(async (m) => {{ window.__fix = m; await fetch('/dev-api/review?sandbox=1&as=builder', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify({{ marks: {{ 'veh={VEH_ID}': {{ mark: 'ok' }} }} }}) }}); window.__built = await g(); }})"),
+                ("until", f"!location.hash.includes('{LOOK}')", 30000),
+                ("js", f"const g = () => fetch('/dev-api/doc?name=review&sandbox=1').then((r) => r.json()).then((d) => d.marks['{LOOK}']);"
+                       f" g().then(async (m) => {{ window.__fix = m; await fetch('/dev-api/review?sandbox=1&as=builder', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify({{ marks: {{ '{LOOK}': {{ mark: 'ok' }} }} }}) }}); window.__built = await g(); }})"),
                 ("until", "!!window.__built", 30000)],
-         expect="__fix.mark === 'fix' && __fix.notes[0].text === 'cửa lệch' && __fix.notes[0].at.every((v) => Math.abs(v) < 3) && __built.mark === 'recheck' && __built.by === 'builder'"
-                " || (console.log(JSON.stringify([__fix, __built])), false)"),
+         expect="sessionStorage.getItem('early') === '1 0' && __fix.mark === 'fix' && __fix.notes[0].text === 'cửa lệch' && __fix.notes[0].at.every((v) => Math.abs(v) < 3) && __built.mark === 'fix' && !__built.by && __built.beside.outside.mark === 'recheck'"
+                " || (console.log(JSON.stringify([sessionStorage.getItem('early'), __fix, __built])), false)"),
 ]

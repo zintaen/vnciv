@@ -1433,46 +1433,165 @@ def boat_trawler(A):
     A.add(cyl(0.6, 0.6, 0.12, 10), "#c0392b", M(0, 1.97, 3.5))
 
 
-@asset("boat_barge", "boats", note="sà lan: river sand barge with a stern wheelhouse; paint A = hull")
+def lettering(text, h):
+    """Flat letters h m high in Blender's own font, centred, facing +z."""
+    cu = bpy.data.curves.new("letters", "FONT")
+    cu.body, cu.size, cu.align_x, cu.align_y, cu.resolution_u = text, h / 0.7, "CENTER", "CENTER", 1
+    ob = bpy.data.objects.new("letters", cu)
+    me = ob.to_mesh()
+    part = [tuple(v.co) for v in me.vertices], [tuple(q.vertices) for q in me.polygons]
+    ob.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.curves.remove(cu)
+    return part
+
+
+def river_barge(A, L, B, D, draft, load=0, house=(4.6, 5.0), bridge=False, number="VC-0000", wall="#efe6c6", trim_c="#2a56b0", roof="#2f6db5"):
+    """A self-propelled steel river barge (sà lan tự hành), waterline y = 0, bow +z. Bow, stern, house, tyres, bollards, rails and hatch plates keep
+    their own size; between them the hull is straight, so a longer or wider barge has more bays (about 4.6 m each), not bigger ones. D: depth of the
+    hull amidships; draft: how much of it is under water; load: heaps of sand in the hold (0: empty, one looks into it). number: fictional."""
+    rnd, side, z0, bow = random.Random(int(L * 100)), 0.75, -L / 2, min(6.5, L * 0.17)
+    y0, y1, zb, zh0 = -draft, D - draft, L / 2 - bow, z0 + 2.4 + house[1] + 1.4
+    zh1 = zb - 0.6
+    bays = round((zh1 - zh0) / 4.6)
+    plan = [(z0, 0.8, 1.1, 0.25), (z0 + 1.5, 0.95, 0.35, 0.12), (z0 + 3.5, 1, 0, 0), (zh0, 1, 0, 0), (zh1, 1, 0, 0), (zb, 1, 0, 0), (zb + 0.35 * bow, 0.97, 0.05, 0.12),
+            (zb + 0.65 * bow, 0.84, 0.35, 0.45), (zb + 0.87 * bow, 0.6, 0.85, 0.8), (L / 2, 0.3, 1.5, 1.0)]  # z, width, keel up, sheer up
+
+    def sec(z, w, up, sh):
+        x, lo, hi, s = w * B / 2, y0 + min(up, D * 0.45), y1 + sh, min(side, w * B / 4)
+        return [(x, lo + 0.4, z), (x, hi, z), (x - s, hi, z), (s - x, hi, z), (-x, hi, z), (-x, lo + 0.4, z), (0.4 - x, lo, z), (x - 0.4, lo, z)]
+    V, F = loft([sec(*q) for q in plan])
+    A.add((V, [f for i, f in enumerate(F) if i != 3 * 8 + 2]), "paint", tint=1)  # (the deck is open over the hold)
+    A.add(box(B + 0.03, 0.3, zb - z0 - 3.5), "hull_damp" if load else "rust", M(0, 0.02, (zb + z0 + 3.5) / 2))
+    for sx in (1, -1):  # a rubbing strake right round, then truck tyres and bollards along it
+        A.add(sweep([(sx * (w * B / 2 + 0.02), y1 + sh - 0.16, z) for z, w, _, sh in plan], 0.085, 5), "steel_dark")
+        ring = lathe([(0.29, -0.12), (0.46, -0.13), (0.5, 0.0), (0.46, 0.13), (0.29, 0.12), (0.29, -0.12)], 9)
+        for k in range(1 + bays // 2):
+            z = z0 + 2.6 + k * (zb - z0 - 3.2) / max(1, bays // 2)
+            A.add((ring[0], ring[1][:-2]), "tyre", M(sx * (B / 2 + 0.17), y1 - 0.62 if y1 > 1 else 0.12, z, 0, 0, pi / 2))
+            for d in (-0.22, 0.22):
+                A.add(cyl(0.09, 0.1, 0.36, 7), "steel_dark", M(sx * (B / 2 - 0.3), y1 + 0.18, z + 0.9 + d))
+    # the hold: walls that stand 0.75 m over the deck as the coaming, their knees and cap, then sand or the empty floor and its cross beams
+    w, yf, top, zm, zl = B - 2 * side, y0 + 0.5, y1 + 0.75, (zh0 + zh1) / 2, zh1 - zh0
+    for sx in (1, -1):
+        A.add(box(0.06, top - yf, zl), "rust", M(sx * w / 2, (top + yf) / 2, zm))
+        A.add(box(w, top - yf, 0.06), "rust", M(0, (top + yf) / 2, zm + sx * zl / 2))
+        A.add(box(0.2, 0.07, zl + 0.2), "steel_dark", M(sx * w / 2, top, zm))
+        A.add(box(w, 0.07, 0.2), "steel_dark", M(0, top, zm + sx * zl / 2))
+        for k in range(2 * bays + 1):
+            A.add(box(0.2, 0.66, 0.05), "rust", M(sx * (w / 2 + 0.12), y1 + 0.34, zh0 + k * zl / (2 * bays)))
+    if load:
+        nx, nz, tall = 9, 4 * bays, 0.6 * w / 2
+        hs = [zh0 + (i + 0.5) * zl / load for i in range(load)]
+        P = [(-w / 2 + 0.03 + (w - 0.06) * i / nx, 0, zh0 + 0.03 + (zl - 0.06) * j / nz) for j in range(nz + 1) for i in range(nx + 1)]
+        P = [(x, y1 + 0.42 + max(0.0, max(tall - 0.6 * hypot(x, (z - h) * min(1.0, 1.15 * w * load / zl)) for h in hs)) + rnd.uniform(-0.05, 0.05), z) for x, _, z in P]
+        A.add((P, [(a, a + nx + 1, a + nx + 2, a + 1) for j in range(nz) for i in range(nx) for a in (j * (nx + 1) + i,)]), "#c9a46a", rough=0.9)
+    else:
+        A.add(box(w, 0.05, zl), "rust", M(0, yf, zm))
+        for k in range(1, bays):
+            A.add(cyl(0.09, 0.09, w, 6), "steel_dark", M(0, top - 0.12, zh0 + k * zl / bays, 0, 0, pi / 2))
+    # the stern: a deck house with steel doors and round-cornered windows, a deep-edged roof on posts, barrels, a rail
+    hw, hl = house
+    hz, H = z0 + 2.4 + hl / 2, 2.25
+    A.add(box(hw, H, hl), wall, M(0, y1 + H / 2, hz), bev=0.05)
+    n = int((hl - 0.5) / 1.15)
+    for sx in (1, -1):
+        for k in range(n):
+            z = hz + (k - (n - 1) / 2) * 1.15
+            if k == 1:
+                A.add(box(0.06, 1.75, 0.72), trim_c, M(sx * hw / 2, y1 + 0.95, z), bev=0.02)
+                A.add(cyl(0.14, 0.14, 0.1, 10), "glass", M(sx * hw / 2, y1 + 1.45, z, 0, 0, pi / 2))
+            else:
+                A.add(box(0.06, 0.66, 0.54), trim_c, M(sx * hw / 2, y1 + 1.45, z), bev=0.02)
+                A.add(box(0.1, 0.48, 0.36), "glass", M(sx * hw / 2, y1 + 1.45, z), bev=0.02)
+        for x in (-hw / 4, hw / 4):
+            A.add(box(0.7, 0.66, 0.06), trim_c, M(x, y1 + 1.45, hz + sx * hl / 2), bev=0.02)
+            A.add(box(0.52, 0.48, 0.1), "glass", M(x, y1 + 1.45, hz + sx * hl / 2), bev=0.02)
+        A.add(cyl(0.05, 0.05, H, 6), roof, M(sx * (hw / 2 + 0.4), y1 + H / 2, hz - hl / 2 - 0.5))
+        A.add(box(0.03, 0.34, 1.5), "#1f3f9a", M(sx * (hw / 2 + 0.5), y1 + H + 0.13, hz))
+        A.add(lettering(number, 0.24), "#f4f4f0", M(sx * (hw / 2 + 0.52), y1 + H + 0.13, hz, 0, sx * pi / 2, 0))
+    A.add(box(hw + 1.0, 0.26, hl + 1.2), roof, M(0, y1 + H + 0.13, hz), bev=0.03)
+    for x, c in ((-1.3, "#2458a8"), (-0.6, "#2458a8"), (1.1, "#b8322a")):
+        A.add(cyl(0.29, 0.27, 0.9, 10), c, M(x, y1 + 0.6, z0 + 0.95))
+    rail = [(-0.4 * B, z0 + 1.6), (-0.4 * B, z0 + 0.3), (0.4 * B, z0 + 0.3), (0.4 * B, z0 + 1.6)]
+    for h in (0.55, 0.95):
+        A.add(sweep([(x, y1 + 0.2 + h, z) for x, z in rail], 0.022, 4), "galv")
+    for x, z in rail + [(0, z0 + 0.3)]:
+        A.add(cyl(0.025, 0.025, 1.0, 5), "galv", M(x, y1 + 0.65, z))
+    bw, bz, by = (3.2, hz + hl / 2 - 1.5, y1 + H + 0.26) if bridge else (hw * 0.62, hz + hl / 2 - 1.2, y1 + H - 0.55)  # (the small one's wheelhouse only looks out over the roof)
+    A.add(box(bw, 2.0, 2.4), wall, M(0, by + 1.0, bz), bev=0.05)
+    A.add(box(bw + 0.05, 0.72, 2.1), "glass", M(0, by + 1.4, bz))
+    A.add(box(bw - 0.3, 0.72, 2.45), "glass", M(0, by + 1.4, bz))
+    A.add(box(bw + 0.8, 0.14, 3.2), roof, M(0, by + 2.07, bz), bev=0.03)
+    A.add(cyl(0.035, 0.05, 2.4, 6), "alu", M(0, by + 3.3, bz - 0.8))
+    A.add(sphere(0.1, 7, 5), "glass_lamp", M(0, by + 4.55, bz - 0.8))
+    A.add(cyl(0.13, 0.1, 0.2, 9), "alu", M(0.6, by + 2.3, bz + 1.2, pi / 2, 0, 0))  # (search light)
+    A.add(box(0.12, 0.2, 0.26), "lens_red", M(bw / 2 + 0.34, by + 1.9, bz + 1.0))  # (port is +x)
+    A.add(box(0.12, 0.2, 0.26), "#1f9a4a", M(-bw / 2 - 0.34, by + 1.9, bz + 1.0))
+    # the bow: anchor winch, mast with a ladder, hawse pipes with the anchors in them
+    zw, yw = zb + 0.45 * bow, y1 + 0.28
+    A.add(cyl(0.26, 0.26, 1.3, 10), "steel_dark", M(0, yw + 0.45, zw, 0, 0, pi / 2))
+    for x in (-0.7, 0.7):
+        A.add(box(0.07, 0.85, 0.75), "#2458a8", M(x, yw + 0.4, zw))
+    A.add(cyl(0.06, 0.1, 4.2, 7), "rust", M(0, yw + 2.1, zw + 1.3))
+    for x in (-0.16, 0.16):
+        A.add(cyl(0.015, 0.015, 3.6, 4), "rust", M(x, yw + 1.9, zw + 1.05))
+    for k in range(9):
+        A.add(box(0.32, 0.025, 0.025), "rust", M(0, yw + 0.3 + k * 0.4, zw + 1.05))
+    A.add(sphere(0.09, 7, 5), "glass_lamp", M(0, yw + 4.28, zw + 1.3))
+    for sx in (1, -1):
+        m = M(sx * 0.74 * B / 2, y1 - 0.15, zb + 0.77 * bow, 0, sx * 0.75, 0)
+        A.add(cyl(0.2, 0.2, 0.26, 10), "steel_dark", m @ M(0, 0, 0.06, pi / 2, 0, 0))
+        A.add(box(0.1, 0.62, 0.1), "steel_dark", m @ M(0, -0.3, 0.2))
+        A.add(box(0.66, 0.13, 0.16), "steel_dark", m @ M(0, -0.6, 0.2))
+        for x in (-0.28, 0.28):
+            A.add(box(0.1, 0.34, 0.1), "steel_dark", m @ M(x, -0.46, 0.24))
+    return y1 + H + (4.8 if bridge else 4.0)
+
+
+@asset("boat_barge", "boats", note="sà lan tự hành miền Bắc, chạy không: a 60.5 x 8.9 m self-propelled river barge riding high and empty, its open hold in bays, deck house and wheelhouse at the stern; paint A = hull")
 def boat_barge(A):
-    L, Wd = 26.0, 6.0
-    A.add(loft([rsec(Wd * 0.9, 0.0, 1.6, -L / 2, 0.4), rsec(Wd, 0.0, 1.6, -L / 2 + 1, 0.5), rsec(Wd, 0.0, 1.6, L / 2 - 2.5, 0.5), rsec(Wd * 0.85, 0.5, 1.8, L / 2, 0.4)]), "paint", tint=1)
-    A.add(box(Wd + 0.04, 0.25, L * 0.96), "steel_dark", M(0, 0.2, 0))
-    # Cargo coaming + weathered timber walkway planks + rubber fenders along hull sides
-    A.add(box(Wd * 0.88, 0.10, L * 0.72), "#ffffff", M(0, 1.62, 1.6), trim="go_nha_san", sheet="highland")
-    for sx in (1, -1):
-        A.add(box(0.16, 0.45, L * 0.65), "rust", M(sx * (Wd * 0.44), 1.82, 1.6))
-        for kz in range(-9, 10, 3):
-            A.add(cyl(0.24, 0.24, 0.16, 10), "tyre", M(sx * (Wd * 0.51), 0.95, kz, 0, 0, pi / 2))
-    A.add(lathe([(2.6, 0), (2.2, 0.8), (1.2, 1.5), (0, 1.8)], 10), "straw", M(0, 1.6, 2.0, 0, 0, 0, 1, 1, 3.2))
-    # Stern wheelhouse with aluminium window trim, steel roof, mast & handrails
-    A.add(box(3.0, 2.2, 2.6), "#f4f1e8", M(0, 2.7, -L / 2 + 2.0), bev=0.08)
-    A.add(box(3.04, 0.65, 2.64), "#ffffff", M(0, 3.2, -L / 2 + 2.0), trim="khung_kinh_nhom", sheet="modern")
-    A.add(box(3.4, 0.15, 3.0), "#3d7a52", M(0, 3.88, -L / 2 + 2.0))
-    A.add(cyl(0.06, 0.08, 2.2, 6), "alu", M(0, 4.95, -L / 2 + 2.0))
-    A.add(sphere(0.14, 8, 5), "glass_lamp", M(0, 6.08, -L / 2 + 2.0))
-    for sx in (1, -1):
-        A.add(cyl(0.03, 0.03, 2.8, 6), "chrome", M(sx * 1.55, 4.35, -L / 2 + 2.0, pi / 2, 0, 0))
+    river_barge(A, 60.5, 8.92, 3.3, 0.8, house=(5.4, 6.6), bridge=True, number="VC-6050", wall="#f1efe6", trim_c="#a8322a", roof="#a8322a")
 
 
 # ======================================================== props ========================================================
-@asset("pole_transformer", "props", wear=0.35, note="concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, cable coils & meter box")
-def pole_transformer(A):
+def _pole(A, coil=False):
     # Tapered spun concrete pole + collar bands + footing pad
     A.add(cyl(0.24, 0.26, 0.08, 12), "concrete", M(0, 0.04, 0))
     A.add(lathe([(0.20, 0), (0.17, 4.0), (0.11, 10.0)], 12), "concrete")
     for y in (2.8, 5.5, 8.4, 9.2):
         r = 0.20 - 0.009 * y
         A.add(cyl(r + 0.022, r + 0.022, 0.06, 10), "galv", M(0, y, 0))
-    # Dual galvanized steel crossarms with diagonal braces & ribbed ceramic insulators
-    for y, w in ((9.3, 2.2), (8.5, 1.8)):
-        A.add(box(w, 0.10, 0.10), "galv", M(0, y, 0.04))
-        for sx in (-1, 1):
-            A.add(sweep([(0, y - 0.42, 0.04), (sx * w * 0.32, y - 0.04, 0.04)], 0.015, 4), "galv")
-        for x in (-w / 2 + 0.15, 0.25, w / 2 - 0.15):
+    # Dual galvanized steel crossarms, all to one side ("xà lệch", where trees or houses stand close: +x, the road's side), with diagonal braces & ribbed ceramic insulators where the wires hang (place.js WIRE)
+    for y, w in ((9.3, 1.9), (8.5, 1.6)):
+        A.add(box(w + 0.35, 0.10, 0.10), "galv", M(w / 2 - 0.075, y, 0.04))
+        for q, d in ((0.45, 0.42), (0.75, 0.75)):
+            A.add(sweep([(0, y - d, 0.04), (w * q, y - 0.04, 0.04)], 0.015, 4), "galv")
+        for x in (0.45, (0.45 + w) / 2, w):
             A.add(cyl(0.018, 0.018, 0.08, 6), "galv", M(x, y + 0.06, 0.04))
             A.add(lathe([(0.055, 0), (0.08, 0.04), (0.045, 0.09), (0.075, 0.14), (0.04, 0.19), (0.065, 0.23), (0, 0.26)], 10),
                   "ceramic_glaze", M(x, y + 0.08, 0.04))
+    if coil:  # spare cable tied up behind the pole: an open ring of loose turns, about half a metre wide (a lathe closed it to a solid disc)
+        rnd = random.Random(7)
+        for k in range(6):
+            r, x, y, z = rnd.uniform(0.21, 0.27), rnd.uniform(-0.015, 0.015), 4.75 + rnd.uniform(-0.025, 0.01), -0.21 - 0.013 * k
+            A.add(sweep([(x + r * cos(a), y + r * 1.06 * sin(a), z + 0.008 * sin(2 * a + k)) for a in (2 * pi * i / 18 for i in range(19))], 0.0085, 4), "#34363a")
+        for a in (0.5 * pi, 1.25 * pi, 1.75 * pi):  # its ties
+            A.add(box(0.03, 0.1, 0.1), "#1f2022", M(0.24 * cos(a), 4.75 + 0.25 * sin(a), -0.243, 0, 0, a - pi / 2))
+        A.add(box(0.05, 0.05, 0.14), "galv", M(0, 4.98, -0.17))
+    # Low-mounted galvanized meter cabinet with warning placard
+    A.add(box(0.34, 0.48, 0.22), "alu", M(0, 3.0, 0.22), bev=0.02)
+    A.add(box(0.14, 0.12, 0.01), "sign_yellow", M(0, 3.05, 0.335))
+
+
+@asset("pole_power", "props", wear=0.35, note="concrete power pole with galvanized crossarms, ceramic insulators & meter box")
+def pole_power(A):
+    _pole(A)
+
+
+@asset("pole_transformer", "props", wear=0.35, note="concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, a coil of spare cable & meter box")
+def pole_transformer(A):
+    _pole(A, coil=True)
     # Cantilever transformer cradle + gussets + twin finned oil tanks + HV ceramic bushings
     A.add(box(1.6, 0.10, 0.78), "steel_dark", M(0, 5.6, 0.44), bev=0.01)
     for sx in (-1, 1):
@@ -1488,11 +1607,6 @@ def pole_transformer(A):
             bx = x - 0.12 + k * 0.12
             A.add(lathe([(0.032, 0), (0.038, 0.06), (0.022, 0.12), (0.034, 0.18), (0.018, 0.24), (0, 0.26)], 8),
                   "ceramic_glaze", M(bx, 6.61, 0.50))
-    for y in (7.2, 4.8):  # coiled riser cables
-        A.add(lathe([(0.25, -0.05), (0.31, 0), (0.25, 0.05), (0.19, 0)], 12), "tar", M(0, y, -0.25, pi / 2, 0, 0))
-    # Low-mounted galvanized meter cabinet with warning placard
-    A.add(box(0.34, 0.48, 0.22), "alu", M(0, 3.0, 0.22), bev=0.02)
-    A.add(box(0.14, 0.12, 0.01), "sign_yellow", M(0, 3.05, 0.335))
 
 
 @asset("street_lamp", "props", wear=0.2, note="street lamp: bolted galvanized fluted column + sweeping arm + finned luminaire housing + diffuser glass (head at z≈1.9, y≈7.3)")

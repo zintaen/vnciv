@@ -31,5 +31,30 @@ class Slim(unittest.TestCase):
         self.assertEqual([round(float(v)) for v in got], [12, 37])
 
 
+class Files(unittest.TestCase):
+    def test_a_build_stops_where_a_height_file_is_missing(self):
+        from rasterio.warp import transform
+        from pipeline.build.game_country import to_lonlat
+        from pipeline.build.game_streets import SIDE
+        k = (1191, 388)
+        (x,), (y,) = transform("EPSG:4326", "EPSG:32648", *(v.tolist() for v in to_lonlat(np.array([(k[0] + .5) * SIDE]), np.array([(k[1] + .5) * SIDE]))))
+        table = {"under.tif": [32648, x - 100, y - 100, x + 5000, y + 5000], "beside.tif": [32648, x + 500, y - 900, x + 5000, y + 900],
+                 "away.tif": [32648, x + 700, y - 900, x + 5000, y + 900]}
+        self.assertEqual(H.files_under({k}, table), ["beside.tif", "under.tif"])
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(H, "DIR", Path(d)):
+            (Path(d) / "area").mkdir()
+            (Path(d) / "area" / "under.tif").touch()
+            with self.assertRaisesRegex(SystemExit, "1 of the 2 height files .*beside.tif"):
+                H.need({k}, table)
+            (Path(d) / "area" / "beside.tif").touch()
+            H.need({k}, table)
+            H.need(set(), table)
+
+    def test_the_builder_asks_before_it_reads_anything(self):
+        from pipeline.build import game_streets as S
+        with mock.patch.object(S, "need", side_effect=SystemExit("missing")), mock.patch.object(S, "read", side_effect=AssertionError("read first")):
+            self.assertRaises(SystemExit, S.gather, {(1191, 388)}, lambda w: None)
+
+
 if __name__ == "__main__":
     unittest.main()

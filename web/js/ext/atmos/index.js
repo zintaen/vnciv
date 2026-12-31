@@ -11,20 +11,20 @@
 // saturating mask, so overlapping points never stack into fog; fainter at night), wind arrows and temperatures only
 // once zoomed in (LABEL_RPX), thinned with collision avoidance, over Vietnam's land and nearby sea; at any zoom hover
 // or tap a point for its values. Plus, while Effects are on, rain streaks drifting with the wind where the model has
-// at least 0.5 mm/h (geo.js rainLevel; app.motion, frame-capped, still while the window is unfocused, still streaks
+// rain (core/clock.js rainLevel, as in the game; app.motion, frame-capped, still while the window is unfocused, still streaks
 // under reduced motion). Offline or no file: nothing drawn, the switch quietly says "unavailable", and it is tried again
 // every 10 minutes (and when the browser comes back online); nothing is thrown or logged as an error. (A 404 from
 // Storage is still listed by the browser itself as a failed resource: page code cannot hide that. The workflow keeps
 // the last good file in place, so this only happens before its first run.)
 import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
-import { lonLatToMap, parseGfs, rainLevel, LIGHTNING_MM, freezingCells } from "./geo.js";
+import { lonLatToMap, parseGfs, LIGHTNING_MM, freezingCells } from "./geo.js";
 import { setFreezing, snowSeason } from "../../render/art/terrain.js";
 import { createSound } from "./sound.js";
 import { createWind } from "./wind.js";
 
 export { WEATHER_URL as DATA } from "../../core/clock.js";
-import { WEATHER_URL as DATA, freshDoc, fetchWeather, pickHour, now as clockNow } from "../../core/clock.js";
+import { WEATHER_URL as DATA, RAIN_MM, freshDoc, fetchWeather, pickHour, rainLevel, now as clockNow } from "../../core/clock.js";
 const GROUP = "weather"; // app/api.js GROUPS ("Weather")
 const STREAKS = 12; // rain streaks per rainy 0.5° point at full strength
 const RETRY_MS = 10 * 60e3; // a missing / failed file is tried again this often while the layer is on
@@ -231,12 +231,12 @@ export function install(app) {
   function buildStreaks() {
     wet = cur.filter((p) => p.rain > 0);
     bolts = storms();
-    const n = wet.reduce((s, p) => s + Math.round(STREAKS * p.rain), 0);
+    const n = wet.reduce((s, p) => s + Math.ceil(STREAKS * p.rain), 0);
     streaks = new Float32Array(n * 3);
     let k = 0;
     for (const p of wet) {
       p.s0 = k;
-      p.n = Math.round(STREAKS * p.rain);
+      p.n = Math.ceil(STREAKS * p.rain); // (drizzle: one)
       const a = ((p.wd + 180) * Math.PI) / 180;
       p.vx = Math.sin(a); p.vy = -Math.cos(a); // downwind unit vector (map y is down = south)
       for (let j = 0; j < p.n; j++, k++) {
@@ -455,7 +455,7 @@ export function install(app) {
     const stale = Date.now() - Date.parse(doc.valid) > STALE_MS;
     badge.innerHTML = `<span class="at-tag${stale ? " at-old" : ""}">${esc(stale ? t("OLD") : t("MODEL"))}</span> <b>${esc(t("Weather"))}</b> `
       + `<span class="at-short"><span class="at-gfs">GFS (NOAA) · </span>${esc(fmt(doc.valid))}</span><br>`
-      + `<span class="at-key">${on ? `<i class="at-cloud"></i>${esc(t("clouds ≥ {pct}", { pct: `${CLOUD_MIN}%` }))} <i class="at-rain"></i>${esc(t("rain ≥ {mm} mm/h", { mm: fixed(0.5, 1) }))}` : ""}`
+      + `<span class="at-key">${on ? `<i class="at-cloud"></i>${esc(t("clouds ≥ {pct}", { pct: `${CLOUD_MIN}%` }))} <i class="at-rain"></i>${esc(t("rain ≥ {mm} mm/h", { mm: fixed(RAIN_MM, 1) }))}` : ""}`
       + `${windOn ? ` <i class="at-wind"></i>${esc(t("wind flow (model wind, illustrative pace)"))}` : ""}`
       + `${boltOn && bolts.length ? ` ⚡ ${esc(t("lightning (illustrative): rain ≥ {mm} mm/h", { mm: LIGHTNING_MM }))}` : ""}`
       + `${figOn ? `<span class="at-k3"> · ${esc(t("zoom in for wind and temperature, or point at the map"))}</span>` : ""}</span><br>`

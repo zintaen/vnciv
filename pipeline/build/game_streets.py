@@ -41,7 +41,7 @@ from . import ground_cover
 from . import game_look as LK
 from . import shore_houses
 from .game_ghsl import debias_ghsl_buildings
-from .game_heights import area_heights, mosaic, near_cap
+from .game_heights import area_heights, mosaic, near_cap, need
 
 INTERIM = ROOT / "data" / "interim" / "osmfull" / "streets"  # (own cache: more building tags than data/interim/streets)
 OUT_DIR = ROOT / "web" / "dev" / "streets"  # served by `pipeline serve` at /dev/streets/ (the deploy drops web/dev)
@@ -86,14 +86,14 @@ RULES = [
     f"roads: OpenStreetMap highway=* ways as the scenes' rows (0 motorway/trunk + links, 1 primary, 2 secondary, "
     f"3 tertiary, 4 residential/unclassified/living_street/road, 5 pedestrian, 6 service), simplified once per way "
     f"with Douglas-Peucker at {ROAD_EPS} m to the decimetre, the nodes shared with other ways kept, each tile holding the segments that reach within {PAD_M} m of it "
-    "whole (so two tiles fit a segment alike); the client draws the part inside, every class (the country layer's "
+    "whole (so two tiles fit a segment alike). aside: the small rows drawn beside their line, four numbers each: the row, the way, the decimetres (15 at the most) and why (1: a house stood in the carriageway; road_room.nudge); the client draws the part inside, every class (the country layer's "
     "motorway/trunk/primary strips step aside under a drawn tile).",
     "buildings: OpenStreetMap closed ways and relations building=* (not no; a courtyard is joined to the outline by a cut of no width, there and back), by the tile holding their vertex mean, simplified at 1 m "
     "to integer metres; [height dm, src, x0, y0, …], src 1 OSM height, 2 building:levels × 3.2 m, 3.6 in blocks of flats (for the towers of osm_fixes.json Wikidata's count), 3 the GHS-BUILT-H 2018 "
     "average net building height of the 100 m cell holding the vertex mean (a cell average, not the building's: as the "
     "scenes), 0 none (the client chooses). buildings_ms: Microsoft footprints whose vertex mean is in no OSM outline and "
     "that hold no OSM outline's vertex mean (game_city.ms_new), src 5 Google's Open Buildings 2.5D raster (2023, the median over the outline; OSM rows with no height too), else 4 their own height, else 3 GHSL, else 0. ctx: [osm, ms] counts of each list that are the "
-    f"tile's own; the rest are the neighbours' within {CTX_M} m of the edge, sent for the fit only (never drawn here).",
+    f"tile's own; the rest are the neighbours' own rows within {CTX_M} m of the edge, sent for the fit and the clearances only (never drawn here).",
     "osm_id: the OpenStreetMap way (below 0: relation) of each own row of buildings, in their order, each as the difference from the one before (building parts, "
     "last in the list, have none). storeys: [row, storeys, …] where OSM gives storeys and they are not height / 3.2 m.",
     "osm_year: the year (less 2000) of each such building's last edit in OpenStreetMap. posts, posts_ms: the own rows of buildings, buildings_ms that stand over mapped water, on posts. No house is cut to a shore; left out is only an outline that one machine source alone has, wholly in water, where Google's raster of 2023 was read and shows nothing (listed beside the archive). traced_ms: the own rows of buildings_ms traced in Google's 2.5D raster of 2023, no other source having an outline there. unseen, unseen_ms: the own rows of buildings and buildings_ms whose place Google's "
@@ -240,7 +240,7 @@ def read(cells, cache="osm.pkl"):
             if any(t.get(k) == v for k, v in WATER_TAGS):
                 for r in o.outer_rings():
                     ll = [(n.lon, n.lat) for n in r if n.location.valid()]
-                    if len(ll) >= 4 and any(hit(*p) for p in ll[::max(1, len(ll) // 16)] + ll[-1:]):
+                    if len(ll) >= 4 and reaches(ll, cells):
                         water.add(ll[:-1] if ll[0] == ll[-1] else ll, 0)
             continue
         if o.is_relation():
@@ -287,6 +287,13 @@ def read(cells, cache="osm.pkl"):
     return out
 
 
+def reaches(ring, cells):
+    """Does an area's box touch one of the cells? (Asked of its points, a lake whose shore lies outside was no water in the squares inside it.)"""
+    cell = lambda v: math.floor(v / CELL)  # noqa: E731
+    X, Y = zip(*ring)
+    return any((i, j) in cells for i in range(cell(min(X)), cell(max(X)) + 1) for j in range(cell(min(Y)), cell(max(Y)) + 1))
+
+
 def read_water(cells):
     """Water areas with their islands: one pass (areas only) → (outer rings: Lines, inner rings: Lines) (cached). A river
     multipolygon's islands (the Mekong's cồn) are land: the scenes' read keeps only outer rings."""
@@ -301,7 +308,7 @@ def read_water(cells):
     for o in fp:
         for r in o.outer_rings():
             ll = [(n.lon, n.lat) for n in r if n.location.valid()]
-            if len(ll) < 4 or not any(hit(*p) for p in ll[::max(1, len(ll) // 16)] + ll[-1:]):
+            if len(ll) < 4 or not reaches(ll, cells):
                 continue
             outer.add(ll[:-1] if ll[0] == ll[-1] else ll, 0)
             for h in o.inner_rings(r):
@@ -438,7 +445,10 @@ def google_new(have, parts, cand):
     return [k for k in gk if len(cand[k]) > 2 and free(Polygon(cand[k]).buffer(0))] if roofs else gk
 
 
-def overlap_new(have, cand, cell=25.0, cut=0.35):
+GIVES = 0.35  # a Google outline with more of itself than this on the other sources' houses is one of them (tools/house_check.py counts by it too)
+
+
+def overlap_new(have, cand, cell=25.0, cut=GIVES):
     """Indices of cand rings that are not mostly on the ground of `have` (local metres): at most `cut` of the ring lies in them
     together. A corner in the neighbour is only the two sources' 1-2 m apart: the house stays, and the page trims the corner
     (web world/streets.js keepMs). OSM and the kept footprints always win."""
@@ -670,13 +680,13 @@ def tile_roads(key):
                 continue
             cut = np.nonzero(np.diff(idx) > 1)[0] + 1
             for grp in np.split(idx, cut):
-                roads.append(([cls] + [int(v) if v == int(v) else v for v in S[grp[0]:grp[-1] + 2].ravel().tolist()], g["way_w"].get(f, -1) if "way_w" in g else None))
+                roads.append(([cls] + [int(v) if v == int(v) else v for v in S[grp[0]:grp[-1] + 2].ravel().tolist()], g["way_w"].get(f, -1) if "way_w" in g else None, (wid, round(g.get("steps", {}).get(f, 0) * 10))))
             P = [tuple(v) for v in S[max(0, idx[0]):idx[-1] + 2].tolist()]
             for piece in clip_line(P, H):
                 km[cls] = km.get(cls, 0) + sum(math.dist(p, q) for p, q in zip(piece, piece[1:])) / 1000
         ways[wid] = (tags, refs[a - o:b - o], pts)  # (by_lines: one vertex range per way and tile)
     roads.sort(key=lambda r: r[0][0])
-    return [r for r, _ in roads], ways, km, [w for _, w in roads]
+    return [r for r, *_ in roads], ways, km, [w for _, w, _ in roads], [v for i, (*_, (wid, dm)) in enumerate(roads) if dm for v in (i, wid, dm, 1)]
 
 
 def tile_core(key, ways):
@@ -721,6 +731,35 @@ def replaced(osm, cand):
     return out
 
 
+@functools.lru_cache(1)
+def _roofs():
+    out = {}
+    for r in json.loads((ROOT / "pipeline" / "roofs_back.json").read_text())["rows"]:
+        out.setdefault((r[0], r[1]), []).append(r)
+    return out
+
+
+def roofs_back(tx, ty, rows=None):
+    """The named roofs of pipeline/roofs_back.json (its rule) that stand in this square or within CTX_M of its edge
+    → [(the square's own, [height dm, its source], ring in this square's metres)]."""
+    out, rows = [], _roofs() if rows is None else rows
+    for dx, dy in ((x, y) for x in (-1, 0, 1) for y in (-1, 0, 1)):
+        for _, _, h, src, _, *rings in rows.get((tx + dx, ty + dy), ()):
+            ring, *holes = [[(x + 2 * H * dx, y - 2 * H * dy) for x, y in zip(r[::2], r[1::2])] for r in rings]
+            xs, ys = [p[0] for p in ring], [p[1] for p in ring]
+            if max(min(xs), -max(xs), min(ys), -max(ys)) < H + CTX_M:
+                out.append((not dx and not dy, [h, src], game_city.keyhole(ring, holes) if holes else ring))
+    return out
+
+
+def give_way(rings, roofs):
+    """The outlines without those that lie over a quarter in one of the roofs (None in their place): the houses that stay are cut out of the roofs already."""
+    from shapely.geometry import Polygon
+    P = [Polygon(r).buffer(0) for r in roofs]
+    under = lambda q: any(p.intersection(q).area > q.area / 4 for p in P)  # noqa: E731
+    return [None if P and r and len(r) > 2 and under(Polygon(r).buffer(0)) else r for r in rings]
+
+
 def tile(key):
     """One tile → (key, gzip bytes, stats) or None when it holds nothing to draw."""
     tx, ty = key
@@ -733,7 +772,7 @@ def tile(key):
         X, Y = local(tx, ty, g[name + "_x"][a:b], g[name + "_y"][a:b])
         return list(zip(X, Y))
 
-    roads, ways, km, way_w = tile_roads(key)
+    roads, ways, km, way_w, aside = tile_roads(key)
     # buildings: own + context
     def rings(name, idx):
         res = []
@@ -870,6 +909,8 @@ def tile(key):
             tags_bc.append(g["bld"].attr[i])
             if not src:
                 pending.append((rows_bc[-1], g["bld"].attr[i], r))
+    back = roofs_back(tx, ty)
+    om, cm, og, cg = (give_way(L, [r for *_, r in back]) for L in (om, cm, og, cg))
     ms_rings = [r or [(0, 0)] for r in om + cm]
     fresh = set(ms_new(osm_all, ms_rings)) if ms_rings else set()
     mk = sorted(fresh)  # (nor one whose box is mostly an OSM house's: a row drawn twice, a little apart)
@@ -898,6 +939,12 @@ def tile(key):
         else:
             rows_mc.append(row)
             tags_mc.append(None)
+    for mine, head, r in back:
+        row = head + flat(r)
+        (rows_m if mine else rows_mc).append(row)
+        (tags_m if mine else tags_mc).append(None)
+        if not row[1]:
+            pending.append((row, None, r))
     n_ms_own, n_ms_ctx = len(rows_m), len(rows_mc)
     # Google Open Buildings: only where neither OSM nor a kept Microsoft footprint is (centres both ways, box IoU ≤ 0.3,
     # no vertex of one inside the other). What passes against the footprints that stood before stays, whatever part was added beside it.
@@ -1000,6 +1047,8 @@ def tile(key):
                ctx=[len(rows_b), len(rows_m)], gob=[n_g_own, len(rows_mc) - n_ms_ctx], water=water, land=land, rivers=rivers,
                rail=rail, settlement=settle, infer=used)
     out["unseen"], out["unseen_ms"] = old_b, old_m
+    if aside:
+        out["aside"] = aside
     if traced:
         out["traced_ms"] = traced
     for name, v in (("posts", posts), ("posts_ms", posts_m)):
@@ -1095,6 +1144,7 @@ def ringed(want):
 
 def gather(want, tick):
     """Every source read and laid out in G for the tiles `want` → the tiles that hold something, for tile()."""
+    need(want)  # (first of all: the rest takes an hour)
     cells = cells_of(sorted(ringed(want)))
     osm = read(cells); tick("extract")
     B = osm["bld"]
@@ -1164,11 +1214,13 @@ def gather(want, tick):
          + "; " + ", ".join(f"{n:,} {why}" for why, n in sorted(Counter(r[3] for r in G["wet_list"]).items())))
     OF.STORE.parent.mkdir(parents=True, exist_ok=True)
     fresh = road_room.new_nodes(PBF, OF.STORE.parent / f"nodes_since_{RASTER_DAY}.npy")
-    G["onroad"], n, G["lanes"] = road_room.settle(G, lambda t: CR.CLS.get(t["highway"], 9) >= 4, {int(k) for k in (*osm_fixes.FIX.get("lines", {}), *osm_fixes.FIX["ways"])}, fresh, M,
-                                               lambda x, y: shore_houses.seen_at(*to_lonlat(x / M, y / M)),
-                                               [(c["map"]["x"] * M, c["map"]["y"] * M, c["half_m"])
-                                                for c in json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]])
+    small, ours = lambda t: CR.CLS.get(t["highway"], 9) >= 4, {int(k) for k in (*osm_fixes.FIX.get("lines", {}), *osm_fixes.FIX["ways"])}  # noqa: E731
+    scenes = [(c["map"]["x"] * M, c["map"]["y"] * M, c["half_m"]) for c in json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]]
+    G["onroad"], n, G["lanes"] = road_room.settle(G, small, ours, fresh, M, lambda x, y: shore_houses.seen_at(*to_lonlat(x / M, y / M)), scenes)
     tick(f"houses standing on a road's line: {n}")
+    abbr = np.array([a or "" for a in G["prov_abbr"]])
+    G["steps"] = road_room.nudge(G, M, G["infer"]["settlement"]["city"], small, ours | {w for w, *_ in G["lanes"]}, fresh, scenes, road_room.steps(lambda x, y: abbr[OF.prov_of(G["prov_ras"], *to_lonlat(x, y))]))
+    tick(f"{len(G['steps']):,} small roads a step aside for the houses in their carriageway, {sum(v > .5 for v in G['steps'].values()):,} of them over half a metre")
     G["way_w"] = road_room.widths(G, M, lambda t: ROW_CLS.get(t["highway"]), G["infer"]["settlement"]["city"], G["infer"]["settlement"]["town"])
     G["way_of"] = {G["hw"].attr[f][0]: v for f, v in G["way_w"].items()}
     tick(f"a width and a side for {len(G['way_w']):,} roads")
@@ -1263,6 +1315,8 @@ def build():
                 tick(f"{k:,} / {len(keys):,} tiles")
     tick(f"{len(tiles):,} tiles built")
     city = city_tiles() & want  # (a city tile absent from the archive is empty in the source: listed, so a check tells it from a gap)
+    from pmtiles.tile import tileid_to_zxy
+    tiles = [(zxy_to_tileid(Z, *k), gz) for k, gz in beside({tileid_to_zxy(t)[1:]: gz for t, gz in tiles}).items()]
     tiles.sort()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = OUT_DIR / "build.pmtiles.part"
@@ -1311,11 +1365,12 @@ def _relay(job):
     """One tile of the live archive with its roads and core graph laid again → (tile id, gzip bytes, sizes and counts)."""
     tid, x, y, raw = job
     T = json.loads(gzip.decompress(raw))
-    roads, ways, km, _ = tile_roads((x, y))
+    roads, ways, km, *_ = tile_roads((x, y))
     n = lambda rows: sum(len(r) // 2 for r in rows)  # noqa: E731
     st = dict(gz0=len(raw), pts0=n(T["roads"]), rows0=len(T["roads"]), pts=n(roads), rows=len(roads))
     T["roads"] = roads
     T.pop("way", None)
+    T.pop("aside", None)
     T["stats"]["km"] = {str(k): round(v, 3) for k, v in sorted(km.items())}
     T.pop("core", None)
     if ways:
@@ -1441,10 +1496,10 @@ def part(code, want=None):
     (PARTS / f"{code}.sea.json").write_text(json.dumps(dict(columns=["x", "y", "m2", "why"], rows=sea)) + "\n")
     tick(f"dry ground in the sea: {len(sea):,} squares, {sum(r[2] for r in sea):,} m²; without a coast: {sum(r[3] == NO_COAST for r in sea):,}")
     num = {f: sum(st[f] for _, _, st in got) for f in ("osm", "ms", "gob", "ms_thinned", "gob_thinned", "unseen", "inferred")}
-    num |= dict(squares=len(want), tiles=len(got), bytes=sum(len(gz) for _, gz, _ in got), largest=max((len(gz) for _, gz, _ in got), default=0),
+    num |= dict(squares=len(want), tiles=len(got), empty=sorted(map(list, set(map(tuple, want)) - {k for k, _, _ in got})), bytes=sum(len(gz) for _, gz, _ in got), largest=max((len(gz) for _, gz, _ in got), default=0),
                 seconds=round(time.time() - t0), dry_in_sea_m2=sum(r[2] for r in sea), no_coast=sum(r[3] == NO_COAST for r in sea))
     (PARTS / f"{code}.json").write_text(json.dumps(num, indent=1) + "\n")
-    tick(json.dumps(num))
+    tick(json.dumps(num | dict(empty=len(num["empty"]))))
     shutil.rmtree(tmp, ignore_errors=True)  # (only now: a run that was stopped goes on from what it kept)
     return num
 
@@ -1480,6 +1535,62 @@ def write_tiles(path, tiles):
     tmp.replace(path)
 
 
+def _reach(job):
+    """A finished square's own house rows that come within CTX_M of other squares → {(x, y): its rows there, as [[osm], [microsoft], [google]]
+    JSON in that square's metres}. An inferred height's source is given as its rule's name: the numbers are each square's own."""
+    (x, y), gz = job
+    T = json.loads(gzip.decompress(gz))
+    (nb, nm), ng, out = T["ctx"], T.get("gob", [0])[0], {}
+    for kind, rows in enumerate((T["buildings"][:nb], T["buildings_ms"][:nm - ng], T["buildings_ms"][nm - ng:nm])):
+        for r in rows:
+            X, Y, k = r[2::2], r[3::2], H + CTX_M
+            for u in range(math.ceil((min(X) - k) / (2 * H)), math.floor((max(X) + k) / (2 * H)) + 1):
+                for v in range(math.ceil((min(Y) - k) / (2 * H)), math.floor((max(Y) + k) / (2 * H)) + 1):
+                    if u or v:  # (u squares east, v north)
+                        q = (round(c - 2 * H * (v if i % 2 else u), 1) for i, c in enumerate(r[2:]))
+                        out.setdefault((x + u, y - v), ([], [], []))[kind].append(
+                            [r[0], T["infer"][r[1] - 10] if r[1] >= 10 else r[1], *(int(c) if c == int(c) else c for c in q)])
+    return (x, y), {k: json.dumps(v, ensure_ascii=False).encode() for k, v in out.items()}
+
+
+def _beside(job):
+    """A finished square with its neighbours' own rows as its context → (key, gzip bytes; None: as it was, or over the cap)."""
+    key, gz, got = job
+    T = json.loads(gzip.decompress(gz))
+    b, m, g = ([r for q in rows for r in q] for rows in zip(*map(json.loads, got))) if got else ([], [], [])
+    infer = T.setdefault("infer", [])
+    for r in b + m + g:
+        if isinstance(r[1], str):
+            if r[1] not in infer:
+                infer.append(r[1])
+            r[1] = 10 + infer.index(r[1])
+    nb, nm = T["ctx"]
+    rings = lambda *L: [sorted(r[2:] for r in rows) for rows in L]  # noqa: E731
+    if rings(T["buildings"][nb:], T["buildings_ms"][nm:]) == rings(b, m + g):
+        return key, None, False
+    T["buildings"][nb:], T["buildings_ms"][nm:] = b, m + g
+    T["gob"] = [T.get("gob", [0])[0], len(g)]
+    new = gzip.compress(json.dumps(T, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)
+    return (key, None, True) if len(new) > MAX_GZ else (key, new, False)
+
+
+def beside(tiles):
+    """{(x, y): gzip bytes} → the same with every square's context rows (after ctx) taken from its neighbours' finished own rows. tile()
+    works out the houses beyond its edge from what it knows there, and now and then drops one that its own square keeps: trees stood in it."""
+    from multiprocessing import get_context
+    got, out, over = {}, dict(tiles), []
+    with get_context("fork").Pool(WORKERS) as pool:
+        for k, rows in sorted(pool.imap_unordered(_reach, tiles.items(), chunksize=64)):
+            for to, r in rows.items():
+                if to in tiles:
+                    got.setdefault(to, []).append(r)
+        for k, gz, big in pool.imap_unordered(_beside, ((k, gz, got.get(k, [])) for k, gz in tiles.items()), chunksize=64):
+            out[k] = gz or out[k]
+            over += [k] if big else []
+    print(f"    neighbours' houses: {sum(out[k] is not tiles[k] for k in tiles):,} of {len(tiles):,} squares changed; left as they were, over the size cap: {sorted(over)}")
+    return out
+
+
 def join(codes=None):
     """The live archive with the parts laid over it → a new archive beside it (the live one stays), its path."""
     from pmtiles.reader import MmapSource, all_tiles
@@ -1489,17 +1600,42 @@ def join(codes=None):
         n = json.loads(f.with_suffix(".json").read_text()).get("no_coast")
         if n != 0:
             raise SystemExit(f"{f.stem}: {n if n else 'the count is missing:'} squares of dry ground in the sea ({f.stem}.sea.json); build the part again")
-    tiles = {(x, y): b for f in files for (_, x, y), b in all_tiles(MmapSource(open(f, "rb")))}
-    refuse_sea({(x, y): b for f in files[1:] for (_, x, y), b in all_tiles(MmapSource(open(f, "rb")))},
-               {(x, y): b for (_, x, y), b in all_tiles(MmapSource(open(files[0], "rb")))})
+    read = lambda f: {(x, y): b for (_, x, y), b in all_tiles(MmapSource(open(f, "rb")))}  # noqa: E731
+    live, new, empty = read(files[0]), {}, set()
+    for f in files[1:]:
+        got, num = read(f), json.loads(f.with_suffix(".json").read_text())
+        empty |= none_there(f.stem, num, got)
+        new |= got
+    refuse_sea(new, live)
+    tiles = laid_over(live, new, empty - set(new))
     tmp, sha = OUT_DIR / "join.pmtiles", hashlib.sha256()
-    write_tiles(tmp, tiles)
+    write_tiles(tmp, beside(tiles))
     with open(tmp, "rb") as f:
         while b := f.read(1 << 24):
             sha.update(b)
     out = tmp.replace(OUT_DIR / f"vnciv_streets_{sha.hexdigest()[:10]}.pmtiles")
     print(f"    {out.name}: {out.stat().st_size:,} bytes, {len(tiles):,} squares, sha256 {sha.hexdigest()}")
     return out
+
+
+def none_there(code, num, got):
+    """The squares a part was asked for and found nothing in ("empty" of its numbers) → {(x, y)}; a part that cannot say which stops the
+    join: live's old squares would stand among the new ones, unseen (293 of them on 29 December 2026)."""
+    empty = {tuple(k) for k in num.get("empty") or ()}
+    if num["squares"] != len(got) + len(empty) or empty & set(got):
+        raise SystemExit(f"{code}: {num['squares']:,} squares asked, {len(got):,} made, {len(empty):,} said to be empty; its list of empty squares is missing or wrong")
+    return empty
+
+
+def laid_over(live, new, empty):
+    """Live's squares with the new ones over them, none of live's where today's builder found nothing. Stops where a road would go with one."""
+    old = sorted(empty & set(live))
+    roads = [k for k in old if json.loads(gzip.decompress(live[k])).get("roads")]
+    if roads:
+        raise SystemExit(f"{len(roads):,} squares of the live archive have roads and the new parts find nothing there, among them {roads[:5]}; not joined")
+    if old:
+        print(f"    {len(old):,} squares of the live archive are left out: built anew, nothing stands there")
+    return {k: b for k, b in live.items() if k not in empty} | new
 
 
 def refuse_sea(tiles, live):

@@ -14,7 +14,10 @@
     uv run --with boto3 python tools/tiles_upload.py --streets ...  # C14 street detail: web/dev/streets/<archive>, named in
                                                        # web/data/game/streets.json (pipeline/build/game_streets.py)
     … --slice     # an archive over 500 MB (the CDN keeps none over 512 MB at its edge): writes "slice" into its manifest;
-                  # the upload and --check then take it in slices of 256 MiB (pipeline/slices.py). Only --streets has a reader for it
+                  # the upload and --check then take it in slices of 256 MiB (pipeline/slices.py). Readers: --streets, --streets --heights, --country --fine
+    … --country --fine ...     # the fine ground beside the country layer (country.json "fine")
+    … --streets --heights ...  # the roads' heights beside the street archive they are made for (streets.json "heights")
+    … --streets --streams ...  # the small waterways beside it (streets.json "streams", pipeline/build/game_streams.py)
     … --far ...   # the far city's blocks: web/dev/far/<archive>, named in web/data/game/far.json (game_fartiles.py)
 
 An archive over wrangler's single-put limit (300 MiB; the streets archive is ~420 MB) goes up by R2's S3-compatible
@@ -63,6 +66,9 @@ ARCHIVES = {
             "`uv run --group h3 --with pillow python -m pipeline.build.game_fartiles`"),
 }
 
+
+# (the archives beside a kind's own, named in the same manifest: flag = its entry)
+BESIDE = {"country": ("fine",), "streets": ("heights", "streams")}
 
 PUT_MAX = 300 * 1024 * 1024  # wrangler r2 object put's limit (MAX_UPLOAD_SIZE_BYTES)
 PART = 64 * 1024 * 1024  # multipart part size (R2: 5 MiB–5 GiB, all parts but the last the same size)
@@ -175,12 +181,28 @@ def put(name, file, dry):
 
 
 def main(args):
+    if {"-h", "--help"} & set(args):
+        print(__doc__)
+        return
+    known = {f"--{k}" for k in ("dry-run", "cors", "check", "promote", "live", "slice", "multipart", *ARCHIVES, *(k for v in BESIDE.values() for k in v))}
+    if odd := [a for a in args if a not in known]:  # (before anything is sent: an unknown word used to mean "upload h3")
+        sys.exit(f"unknown: {' '.join(odd)}; see --help")
     dry = "--dry-run" in args
     kind = next((k for k in ("streets", "country", "game", "far") if f"--{k}" in args), "h3")
     manifest, folder, build = ARCHIVES[kind]
     man = json.loads((ROOT / manifest).read_text())
     pend = man.get("pending") if "--live" not in args else None  # (a built archive not live yet: upload, check, promote)
-    arc = (pend or man)["archive"]
+    entry = "archive"
+    for of, k in ((q, k) for q, v in BESIDE.items() for k in v):
+        if f"--{k}" in args:
+            if kind != of:
+                sys.exit(f"--{k} goes with --{of}")
+            if "--promote" in args:
+                sys.exit(f"--promote takes the whole manifest, {k} with it")
+            entry = k
+    arc = (pend or man).get(entry) or sys.exit(f"{manifest} names no {entry}")
+    if entry == "heights" and arc.get("of") != (pend or man)["archive"]["file"]:
+        print(f"note: {arc['file']} is made for {arc.get('of')}, the page reads it with that street archive alone")
     path = ROOT / folder / arc["file"]
     if "--cors" in args:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
@@ -190,8 +212,8 @@ def main(args):
         os.unlink(f.name)
         return
     if "--slice" in args:
-        if kind != "streets":
-            sys.exit("only the street reader (web/js/ext/game/detail/archive.js) takes slices")
+        if kind != "streets" and entry != "fine":
+            sys.exit("only the readers of the streets (web/js/ext/game/detail/archive.js) and of the fine ground (country.js fineHeights) take slices")
         arc["slice"] = SLICE
         (ROOT / manifest).write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
         print(f"{manifest}: {arc['file']} goes up as {len(slices(arc))} files; now the upload, --check, then commit")

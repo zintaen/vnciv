@@ -1,16 +1,16 @@
-// Decoupled 3D visual effects for living-world social events, sandal fly-offs,
+// Decoupled 3D visual effects for living-world social events,
 // 4-stage vehicle smoke/fire/explosion blasts, and police pursuit beacons.
 // Pure Three.js + Canvas sprites; cleanly disposed on scene exit.
 import {
-  AdditiveBlending, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group,
+  AdditiveBlending, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group,
   Mesh, MeshBasicMaterial, MeshLambertMaterial, NormalBlending, Object3D, Quaternion, RingGeometry, SphereGeometry, Sprite,
   SpriteMaterial, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
 import { reducedMotion } from "../../../app/motion.js";
+import { skirt } from "../../../core/rules/material.js";
 
 const MAX_CHATTERS = 4;
 const CHATTER_MIN_GAP_M = 4.5;
-const MAX_FLINGS = 12;
 const MAX_PARTICLES = 64;
 const MAX_BLASTS = 6;
 
@@ -142,9 +142,9 @@ function makeSoftPuffTexture(fire = false) {
 }
 
 /**
- * Create a self-contained 3D FX manager bound to a Three.js scene.
+ * Create a self-contained 3D FX manager bound to a Three.js scene. shut(x, y, z): is a wall there (map metres, height; world.js)?
  */
-export function createLivingFx3d(scene) {
+export function createLivingFx3d(scene, shut = () => false) {
   const root = new Group();
   root.name = "living_fx3d";
   scene.add(root);
@@ -155,12 +155,10 @@ export function createLivingFx3d(scene) {
   const umbrellaMats = new Map();
   const vehicleTimers = new Map();
   const exhaustTimers = new Map();
-  const flings = [];
   const blasts = []; let flare = 0; // (s until another blast may flare up: five in a second flashed five times over half the picture; the next ones burst in smoke and dust)
   const particles = [];
 
   // Shared lightweight geometries & reusable procedural Sprite textures
-  const sandalGeo = new BoxGeometry(0.11, 0.04, 0.24);
   const ringGeo = new RingGeometry(0.78, 1.0, 28);
   ringGeo.rotateX(-Math.PI / 2);
   const smokeTex = makeSoftPuffTexture(false);
@@ -173,7 +171,6 @@ export function createLivingFx3d(scene) {
 
   let beaconTexR = null, beaconTexB = null, beaconSprMatR = null, beaconSprMatB = null;
   const umbShaftMat = new MeshLambertMaterial({ color: 0x26262a });
-  const sandalMat = new MeshBasicMaterial({ color: 0x2e86c1 });
 
   const particlePool = [];
   for (let i = 0; i < MAX_PARTICLES; i++) {
@@ -319,17 +316,6 @@ export function createLivingFx3d(scene) {
   const umbUp = new Object3D(); { const h = new Object3D(), m = new Object3D(); h.position.set(-0.16, 0, 0.10); h.rotation.set(0.10, 0, 0.14); m.rotation.z = -Math.atan2(0.72, 0.53); umbUp.add(h); h.add(m); }
   function umbrellaAt(x, y, z, yaw) { umbUp.position.set(x, y + 1.98, z); umbUp.rotation.y = yaw; umbUp.updateMatrixWorld(true); return umbUp.children[0].children[0]; }
 
-  function spawnFling(kind, x, y, z, vx = 1.5, vy = 4.2, vz = -1.2) {
-    if (flings.length >= MAX_FLINGS) {
-      const old = flings.shift();
-      root.remove(old.mesh);
-    }
-    const mesh = new Mesh(sandalGeo, sandalMat);
-    mesh.position.set(x, y + 0.2, z);
-    root.add(mesh);
-    flings.push({ mesh, groundY: y + 0.04, vx, vy, vz, age: 0, maxAge: 2.5 });
-  }
-
   function updateVehicleFx(vid, x, y, z, stage, dt, flames = 2) {
     if (!stage || stage <= 0 || stage >= 4) {
       vehicleTimers.delete(vid);
@@ -465,29 +451,6 @@ export function createLivingFx3d(scene) {
       if (g.children[1]) g.children[1].visible = !flash;
     }
 
-    // Flung sandals ballistic tumble
-    for (let i = flings.length - 1; i >= 0; i--) {
-      const f = flings[i];
-      f.age += dt;
-      if (f.age >= f.maxAge) {
-        root.remove(f.mesh);
-        flings.splice(i, 1);
-        continue;
-      }
-      f.vy -= 9.81 * dt;
-      f.mesh.position.x += f.vx * dt;
-      f.mesh.position.y += f.vy * dt;
-      f.mesh.position.z += f.vz * dt;
-      f.mesh.rotation.x += dt * 8.5;
-      f.mesh.rotation.z += dt * 6.0;
-      if (f.mesh.position.y <= f.groundY) {
-        f.mesh.position.y = f.groundY;
-        f.vy = Math.abs(f.vy) > 1.2 ? -f.vy * 0.35 : 0;
-        f.vx *= 0.65;
-        f.vz *= 0.65;
-      }
-    }
-
     // Soft sprite smoke/fire particle pool update
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -499,9 +462,8 @@ export function createLivingFx3d(scene) {
       } else {
         const u = p.age / p.maxAge;
         const fadeIn = Math.min(1, u / 0.14);
-        p.mesh.position.x += p.vx * dt;
-        p.mesh.position.y += p.vy * dt;
-        p.mesh.position.z += p.vz * dt;
+        const at = p.mesh.position, [dx, dz] = skirt(at.x, at.z, p.vx * dt, p.vz * dt, (x, z) => shut(x, -z, at.y)); // (smoke goes round a wall, and in where it is open)
+        at.x += dx; at.y += p.vy * dt; at.z += dz;
         p.mesh.scale.setScalar(p.s0 + (p.s1 - p.s0) * u);
         p.mat.rotation += p.spin * dt;
         p.mat.opacity = p.op * fadeIn * (1 - u);
@@ -531,8 +493,6 @@ export function createLivingFx3d(scene) {
   function dispose() {
     for (const c of chatters) { root.remove(c.spr); c.tex.dispose(); c.mat.dispose(); }
     chatters.length = 0;
-    for (const f of flings) root.remove(f.mesh);
-    flings.length = 0;
     for (const b of blasts) { root.remove(b.ball, b.ring); b.ballMat.dispose(); b.ringMat.dispose(); }
     blasts.length = 0;
     for (const p of particlePool) p.mat.dispose();
@@ -540,14 +500,12 @@ export function createLivingFx3d(scene) {
     exhaustTimers.clear();
     for (const m of umbrellaMats.values()) m.dispose();
     umbrellaMats.clear();
-    sandalGeo.dispose();
     ringGeo.dispose();
     umbCanopyGeo.dispose();
     umbShaftGeo.dispose();
     umbShaftMat.dispose();
     beaconSprMatR?.dispose();
     beaconSprMatB?.dispose();
-    sandalMat.dispose();
     root.removeFromParent();
   }
 
@@ -556,7 +514,6 @@ export function createLivingFx3d(scene) {
     trackActor,
     setOfficerBeacon,
     setUmbrella, umbrellaOf, umbrellaAt,
-    spawnFling,
     updateVehicleFx,
     emitExhaust,
     spawnExplosion,

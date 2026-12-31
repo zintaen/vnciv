@@ -15,11 +15,11 @@ import {
   ACESFilmicToneMapping, Color, Fog, PCFShadowMap, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene, WebGLRenderer, OrthographicCamera, Vector3, Vector4,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { deckLift, densify } from "./landmarks.js";
-import { deckRim, detectOsmBridges, noDecks, underDeck, BRIDGE_SIDEWALK } from "./world/bridges.js";
+import { deckRim, detectOsmBridges, noDecks, overHead, underDeck, BRIDGE_SIDEWALK } from "./world/bridges.js";
 import { castCoarse, kitInfo, onLevels, lodRest, dropGeometry, unspread } from "./assets.js";
 import { blow } from "./world/cloth.js";
 import { settle } from "./world/settle.js";
-import { shutIn, REPLAN, setDown, groundWithRim, heightAt, along, terrainOf } from "./logic.js";
+import { overHim, shutIn, REPLAN, setDown, groundWithRim, heightAt, along, terrainOf } from "./logic.js";
 import { waterLevels, dryGround, waterIn } from "./world/terrain_mesh.js";
 import { fitStreets, streetHeights } from "./world/heights.js";
 import { loadTextures, skyDome, disposeFacadeCache, cutAway } from "./world/materials.js";
@@ -36,7 +36,7 @@ import { vehicleGeo } from "./world/meshes.js";
 import { fitSlices } from "./world/streets.js";
 import { crossingSpots, freeSpots, roadAt } from "./world/heads.js";
 import { offJunctions } from "./world/mouths.js";
-import { addRamps } from "../../core/kerbs.js";
+import { addRamps, trackDrops } from "../../core/kerbs.js";
 import { seenMarks } from "./world/lane_marks.js";
 import { seenRound } from "./world/road_surface.js";
 import { planJobs, zebraSpots, footDrawn, FEET_DRAWN } from "./geom.js";
@@ -45,7 +45,7 @@ import { decodeRoads, DRIVEN } from "../../core/roads.js";
 import { trimRoads } from "./measured/frame.js";
 import { hillWoods, outOf, rootedKey, scheduled, standsKey } from "./world/place.js";
 import { byMetre, planLift, streetPlan } from "../../core/streetplan.js";
-import { createSpace, segGrid, sunkSides, surfaceOf, levelRoads, cutOf, lanesOn, ROAD_W, SIDEWALK } from "../../core/space.js";
+import { createSpace, polyGrid, segGrid, sunkSides, surfaceOf, wetOf, levelRoads, cutOf, lanesOn, ROAD_W, SIDEWALK } from "../../core/space.js";
 import { free } from "../../core/util.js";
 import { ROAD } from "./world/materials.js";
 import { fault, register, registered } from "./registry.js";
@@ -101,7 +101,7 @@ export async function buildWorld(C, opts) {
   await loadMarks().catch((e) => console.warn("game: no road markings", e)); // (the table the roads' paint is laid from: geom.js markings)
   const t0 = performance.now(), pause = opts.pause || (() => null);
   const sliced = async (g) => { for (let r = g.next(); ; r = g.next()) { if (r.done) return r.value; await (r.value === "wait" ? new Promise((ok) => setTimeout(ok, 4)) : pause()); } }; // ("wait": a worker is not ready: the processor is his)
-  const trueZ = streetHeights(C.roads, opts.relief?.doc); // (before the rows are cut in pieces)
+  const trueZ = streetHeights(C.roads, opts.relief?.doc, C.filed); // (before the rows are cut in pieces)
   if (trueZ) opts = { ...opts, relief: await sliced(fitStreets(opts.relief, C.roads, trueZ)) };
   { const b = noDecks(C); if (b && b.length !== C.buildings.length) { C = { ...C, buildings: b }; delete C.space; } } // (C.space: made with them)
   C = { ...C, ...(await sliced(fitSlices(C))) }; // the ground plan: roads fitted between the mapped buildings, ML footprints that clash dropped (world/streets.js)
@@ -116,6 +116,7 @@ export async function buildWorld(C, opts) {
   // G2's optional fields: Microsoft footprints where OSM has none (buildings_ms, src 4 = own height), islands (land),
   // reefs, and a sea base (island scenes)
   let allB = (C.buildings || []).concat(C.buildings_ms || []); const sea = C.base === "sea";
+  if (C.isles) { const wet = wetOf(polyGrid(C.water || []), polyGrid(C.land || []), { clear: () => 1 }, false, true); for (const r of allB) if (r.posts) { let n = 0; for (let i = 2; i + 1 < r.length; i += 2) n += wet(r[i], r[i + 1]) ? 2 : 0; if (n < r.length / 2 - 1) r.posts = false; } } // (a house on an island stands on it, not on piles, though a corner or two reach over the water)
   // Hoàng Sa (occupier_built, game_city.py OCCUPIED): the structures a foreign force built during the occupation are
   // drawn plain grey, without the kit's Vietnamese shop fronts, tanks or street life (no traffic, walkers, vendors)
   const occ = !!C.occupier_built;
@@ -130,8 +131,9 @@ export async function buildWorld(C, opts) {
   // ground structures and underpass streets stay on baseGround; each OSM bridge/ramp row rides its own deck lift
   const tierALift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
   const baseGround = tierALift ? (x, y) => ground0(x, y) + tierALift(x, y) : ground0;
+  const deckGround = !tierALift ? uncut : (x, y) => uncut(x, y) + tierALift(x, y); // (what a deck's lift was reckoned over: not the hill as it is cut away afterwards)
   const ownZ = trueZ && Object.assign((x, y) => { const h = trueZ(x, y); return h == null ? null : h - base; }, { bridges: trueZ.bridges });
-  const osmBridges = detectOsmBridges(C, ground0, tierALift, sp0, ownZ);
+  const osmBridges = detectOsmBridges(C, uncut, tierALift, sp0, ownZ); // (uncut: a lift is told over it, also once the hill is cut; else the deck stood as much higher as the cut is deep, 1.5 m in a strip across a bridge in TP.HCM)
   let hubs = {}; if (!occ) { // (the clinic, the police post, the shops: in a row of houses, some of which give them their ground, before anything is built or planted)
     const S = hubSites(C, sp0, { ground: ground0, lift: (x, y) => (tierALift?.(x, y) || 0) + osmBridges.lift(x, y) }); hubs = S.hubs;
     C = { ...C, buildings: S.buildings, buildings_ms: S.buildings_ms }; allB = C.buildings.concat(C.buildings_ms); sp0 = createSpace(C, { roads: C.roads, reuse: sp0 }); await pause();
@@ -142,9 +144,10 @@ export async function buildWorld(C, opts) {
     const rl = osmBridges.hasBridges ? osmBridges.liftFor(row) : null;
     if (!rl) return streetGround;
     let fn = rgCache.get(rl);
-    if (!fn) { fn = ownZ ? (x, y) => { const l = rl(x, y); return l > 0.05 ? baseGround(x, y) + l : streetGround(x, y); } /* (a deck goes from true height to true height) */ : (x, y) => streetGround(x, y) + rl(x, y); rgCache.set(rl, fn); }
+    if (!fn) { fn = ownZ ? (x, y) => { const z = osmBridges.deckAt(row, x, y); if (z != null) return z; const l = rl(x, y); return l > 0.05 ? deckGround(x, y) + l : streetGround(x, y); } /* (a deck goes from true height to true height) */ : (x, y) => { const l = rl(x, y); return l > 0.05 ? deckGround(x, y) + l : streetGround(x, y); }; rgCache.set(rl, fn); }
     return fn;
   };
+  const onDeck = (row, x, y) => osmBridges.hasBridges && osmBridges.liftFor(row)?.(x, y) > 0.05;
   let lift = null;
   if (tierALift && osmBridges.hasBridges) {
     lift = (x, y) => Math.max(tierALift(x, y), osmBridges.lift(x, y));
@@ -158,11 +161,20 @@ export async function buildWorld(C, opts) {
     if (tierALift) C.roads = densify(C.roads, tierALift);
     if (osmBridges.hasBridges) C.roads = densify(C.roads, osmBridges.lift, 8, (r) => osmBridges.liftFor(r));
   }
-  if (C.roads && hasRelief) { const V = await sliced(levelRoads(C.roads, baseGround, (r) => ((r.w ?? ROAD_W[r[0]] ?? 4) + SIDEWALK(r[0])) / 2, (r, x, y) => osmBridges.hasBridges && osmBridges.liftFor(r)?.(x, y) > 0.05, ownZ)), B = sp0.buildings, room = (x, y) => [0.5, 1, 2, 4, 8].find((r) => B.touch(x, y, r)) ?? 99;
+  if (C.roads && hasRelief) { const V = await sliced(levelRoads(C.roads, baseGround, (r) => ((r.w ?? ROAD_W[r[0]] ?? 4) + SIDEWALK(r[0])) / 2, onDeck, ownZ)), B = sp0.buildings, room = (x, y) => [0.5, 1, 2, 4, 8].find((r) => B.touch(x, y, r)) ?? 99;
     if (V.segs && !sea) { carved = await sliced(carvedOf({ C, half, relief, ground0: uncut, lakes, sp: sp0 })); await pause(); } const drawn = carved ? (x, y) => Math.max(baseGround(x, y), carved.heightAt(x, y)) : baseGround; // (what stands over a street, on foot or as drawn)
-    const lies = V.segs && surfaceOf(V.rows, () => 0, { groundFor: () => V.ground, walkOf: SIDEWALK });
-    const k = !V.segs || sea ? null : await sliced(cutOf(V.segs, drawn, half, (x, y) => room(x, y) / 2, (x, y) => lakes?.at(x, y) != null, (x, y) => lies(x, y) > -1e8)); C.roads = V.rows; streetGround = V.ground; cut = k; }
-  const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
+    const lies = V.segs && surfaceOf(V.rows, () => 0, { walkOf: SIDEWALK, only: true });
+    // (a bridge begins in its bank: where the hill as drawn stands over its deck it is cut away as over a street, or it lay across the carriageway in strips; Hạ Long's Cầu Bài Thơ 2. And its slab begins at the street's own height, not on the hill)
+    let onCutDeck = null; if (V.segs && osmBridges.hasBridges) {
+      const deckZ = (row, x, y) => { const z = osmBridges.deckAt(row, x, y); if (z != null) return z; const l = osmBridges.liftFor(row)?.(x, y) || 0; return l > 0.05 ? deckGround(x, y) + l : V.ground(x, y); }, decks = [];
+      for (const row of V.rows) { const w = BRIDGE_SIDEWALK(row[0]), hw = ((row.w ?? ROAD_W[row[0]] ?? 4) + w) / 2; if (!osmBridges.isBridgeRow(row)) continue;
+        for (let i = 1; i + 3 < row.length; i += 2) { const dx = row[i + 2] - row[i], dy = row[i + 3] - row[i + 1], L = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(L / 4)), p = Array.from({ length: n + 1 }, (_, k) => { const x = row[i] + (dx * k) / n, y = row[i + 1] + (dy * k) / n; return { x, y, c: deckZ(row, x, y), up: 0, low: !onDeck(row, x, y) }; }); if (L < 0.05 || (p[0].low && p[n].low)) continue;
+          for (let k = 0; k < n; k++) { const a = p[k], b = p[k + 1]; if ([-1, 0, 1].some((v) => [a, b].some((q) => drawn(q.x - (dy / L) * hw * v, q.y + (dx / L) * hw * v) > q.c - 0.05))) decks.push(Object.assign([0, a.x, a.y, b.x, b.y], { a, b, hw, wk: w / 2 })); } } }
+      V.segs.push(...decks); if (decks.length) onCutDeck = segGrid(decks, (q) => q.hw);
+      for (const b of osmBridges.bridges || []) for (const q of b.segments || []) if (q.row) { q.za = Math.min(q.za, deckZ(q.row, q.ax, q.ay)); q.zb = Math.min(q.zb, deckZ(q.row, q.bx, q.by)); }
+    }
+    const k = !V.segs || sea ? null : await sliced(cutOf(V.segs, drawn, half, (x, y) => room(x, y) / 2, (x, y) => lakes?.at(x, y) != null, (x, y) => lies(x, y) === 1)); C.roads = V.rows; streetGround = V.ground; cut = k; if (k && onCutDeck) k.deck = (x, y) => onCutDeck.clear(x, y, 1) < 0; }
+  const ground = lift ? (x, y) => { const z = ownZ && osmBridges.hasBridges ? osmBridges.deckAt(null, x, y) : null; if (z != null) return Math.max(z, tierALift ? deckGround(x, y) : z); const l = lift(x, y); return (l > 0.05 ? uncut(x, y) : ground0(x, y)) + l; } : ground0;
   // the world under construction (see above). far — C14: off the square's own ground (half + 580 m: the country layer
   // comes up there) the ground and the buildings are the stream's (setFar: the country layer's terrain, the street
   // tiles' buildings), for the player and the traffic. lawn — the parks' and islands' polygons as drawn (systems/ground.js,
@@ -175,20 +187,20 @@ export async function buildWorld(C, opts) {
   // (per-row ground so underpass streets stay beneath bridges), a park's lawn, else the base plane (0.3 m under
   // baseGround); off the square the street tiles' own (detail/draw.js surface), else the country layer's ground.
   // where streets meet or touch: one surface (core/streetplan.js), drawn by systems/ground.js, asked here, and its junctions for the painted lines
-  const drawnRoads = trimRoads(C.roads || [], C.measured), onBridge = (row, ...p) => { const l = osmBridges.hasBridges && osmBridges.liftFor(row); return !!l && (l(p[0], p[1]) > 0.05 || l(p[2], p[3]) > 0.05 || l((p[0] + p[2]) / 2, (p[1] + p[3]) / 2) > 0.05); };
+  const drawnRoads = trimRoads(C.roads || [], C.measured), onBridge = (row, ...p) => [[p[0], p[1]], [p[2], p[3]], [(p[0] + p[2]) / 2, (p[1] + p[3]) / 2]].some(([x, y]) => onDeck(row, x, y));
   w.plan = await sliced(streetPlan(drawnRoads, { walk: (r) => SIDEWALK(r[0]), skip: onBridge, edge: half, bend: hasRelief ? 30 : 60, ground: hasRelief || tierALift ? streetGround : null, built: (x, y) => sp0.hit(x, y, 0) })); w.plan.ground = hasRelief ? byMetre(streetGround) : streetGround;
   // the crossings: mapped, seen in photos, inferred at signals (world/heads.js, as the street tiles have them); without the roads' file, by the rule of geom.js
   const g0 = core && buildGraph([], { core });
   const zebras0 = (core ? crossingSpots(g0, { keep: (x, y) => Math.abs(x) < half && Math.abs(y) < half, road: roadAt(sp0.road), seen: seen.filter((q) => q[0] === 2).map((q) => [q[1], q[2]]), photos: seen.map((q) => [q[1], q[2]]) }) : zebraSpots(C.lines.filter((r) => r[0] < 6), zebraW)).filter((z) => !C.measured?.inside(z.x, z.y, 2));
   const marks0 = seenMarks(seen.filter((q) => !C.measured?.inside(q[1], q[2], 2)), sp0.road, (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), zebras0); // (stop lines and lane arrows in photos)
   Object.assign(w, offJunctions(w.plan, zebras0, marks0)); // (w.zebras, w.laneMarks)
-  addRamps(w.plan, w.zebras); // (the kerbs drop there: core/kerbs.js)
+  addRamps(w.plan, (w.zebras || []).concat(trackDrops(C.rail || [], drawnRoads, (row, x, y) => !osmBridges.hasBridges || osmBridges.lift(x, y) < 0.4))); // (the kerbs drop there: core/kerbs.js)
   w.planAhead = w.plan ? await sliced(planJobs(w.plan, 384)) : null; // (systems/ground.js lays them: the workers are at it meanwhile)
   w.sunk = osmBridges.hasBridges ? sunkSides(drawnRoads, (r) => osmBridges.liftFor(r), { width: (r) => r.w ?? ROAD_W[r[0]], walkOf: (c, row) => (osmBridges.isBridgeRow(row) ? BRIDGE_SIDEWALK(c) : SIDEWALK(c)) }) : null; // (between a bridge's two carriageways)
   w.free = core ? freeSpots(g0, w.zebras, { keep: (x, y) => Math.abs(x) < half && Math.abs(y) < half && !C.measured?.inside(x, y, 2), road: roadAt(sp0.road) }) : []; // (where people cross without one)
   const off = (x, y) => { // (the base plane as drawn: its 30 m triangles stand up to half a metre off a slope; a lawn's flat span over a rise lies under it)
-    const b = baseGround(x, y), p = w.plane ? w.plane(x, y) - b : -0.3;
-    return Math.max(p > -1.5 ? p : -0.3, (w.lawn ? w.lawn(x, y) : -Infinity) - b);
+    const b = baseGround(x, y), q = w.plane ? w.plane(x, y) : b - 0.3, f = sea || Math.abs(x) > half || Math.abs(y) > half ? -Infinity : w.far?.painted?.(x, y) ?? q + (hasRelief ? 0.06 : 0.03); // (f: the painted ground over it, floorAt below: who stood on the plane had his feet and wheels 6 cm deep in what one sees, on every square and yard)
+    return Math.max(q - b > -1.5 ? q - b : -0.3, w.cut && f > w.cut.at(x, y) + 0.02 ? -Infinity : f - b, (w.lawn ? w.lawn(x, y) : -Infinity) - b); // (over a street cut into the hill both are left out)
   };
   const surfRibbons = surfaceOf(drawnRoads, baseGround, { plan: w.plan, planLift,
     width: (r) => r.w ?? ROAD_W[r[0]],
@@ -201,7 +213,16 @@ export async function buildWorld(C, opts) {
   // (a measured street's own relief: crown, kerbs, dropped kerbs; in the square or in the street tiles)
   // (a bridge is cut across its road where the square ends, not along the square's edge: within a road's width of it part of the deck is the other side's. Asked of one side alone a car fell 4.7 m there and rose again)
   const cutDeck = (x, y) => { const d = Math.max(Math.abs(x), Math.abs(y)) - half; return Math.abs(d) < 12 && !!w.far && osmBridges.hasBridges && osmBridges.lift(x, y) > 0.5; };
+  // (one answer a place while a frame is reckoned, asks(true) to asks(false): the camera's arm goes the same way three times in it. Between frames nothing is kept: the town is built there)
+  const KEPT = 1024, KX = new Float64Array(KEPT), KY = new Float64Array(KEPT), KZ = new Float64Array(KEPT), KN = new Int32Array(KEPT); let asking = false, turn = 1;
+  const asks = (on) => { asking = on; turn++; };
   const surface = (x, y) => {
+    if (!asking) return surfaceNow(x, y);
+    const i = (Math.imul((x * 1024) | 0, 73856093) ^ Math.imul((y * 1024) | 0, 19349663)) >>> 22; if (KN[i] === turn && KX[i] === x && KY[i] === y) return KZ[i];
+    const t = turn, z = surfaceNow(x, y); KX[i] = x; KY[i] = y; KZ[i] = z; KN[i] = t; return z;
+  };
+  const surfaceNow = (x, y) => {
+    const f = w.holes?.floor(x, y); if (f != null) return f; // (a shop one can go into: measured/shopfront.js)
     const q = C.measured?.find(x, y); if (q) return (q[0].ground || baseGround)(x, y) + q[0].height(q[1], q[2]) + q[0].rise(q[1], q[2]);
     if (w.far && (Math.abs(x) > half || Math.abs(y) > half)) { const s = w.far.surface?.(x, y); if (s != null) return cutDeck(x, y) ? Math.max(s, surfIn(x, y)) : s; if (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) return w.far.ground?.(x, y) ?? surfIn(x, y); }
     const p = w.plinth?.(x, y); if (p != null) return p; // (the service places' floors: social/hub_sites.js plinths)
@@ -221,7 +242,7 @@ export async function buildWorld(C, opts) {
   // ponytail: one level for all of HERE; whoever stands on the deck right over him and is no traffic or walker is drawn beside him.
   const HERE = 60; let below = false, hereX = 0, hereY = 0;
   const under = (x, y) => below && Math.abs(x - hereX) < HERE && Math.abs(y - hereY) < HERE;
-  const surfaceHere = (x, y) => (under(x, y) ? surfaceOn(x, y, "low") : surface(x, y)), groundHere = (x, y) => (under(x, y) && osmBridges.lift(x, y) >= 2 ? baseGround(x, y) : groundAll(x, y));
+  const surfaceHere = (x, y) => { if (under(x, y)) return surfaceOn(x, y, "low"); const s = surface(x, y), d = w.me ? Math.hypot(x - hereX, y - hereY) : 9; return d < 8 && overHead(s, w.me[2], d) ? surfaceOn(x, y, "low") : s; }, groundHere = (x, y) => (under(x, y) && osmBridges.lift(x, y) >= 2 ? baseGround(x, y) : groundAll(x, y));
   const stand = (x, y, z) => { hereX = x; hereY = y; w.me = [x, y, z]; /* (this frame's; pl is where the view was in the last one) */ if (Math.abs(x) > half || Math.abs(y) > half) { below = z < Math.max(Math.min(w.far?.land?.(x, y) ?? Infinity, Math.max(Math.abs(x), Math.abs(y)) < half + 1 ? baseGround(x, y) : Infinity) /* (on the edge itself the tile takes the square's ground, its deck with it) */ + 1.5, surface(x, y) - 1.2); /* (or well under the deck: where the bank falls to the water below him his feet are more than 1.5 m over the bed for a moment, and he was set on the deck) */ return; } /* (who comes in over the square's edge on a street tile's deck stays on it) */ if (!osmBridges.hasBridges) { below = false; return; } const up = osmBridges.lift(x, y); below = up < 0.05 ? !(Math.max(Math.abs(x), Math.abs(y)) > half - 12 && z > baseGround(x, y) + 1.5) /* (at the square's edge a corner of the deck he is on is the tile's) */ : underDeck(z, baseGround(x, y), up, surface(x, y)); };
   const gpu = opts.gpu || null; // ?gpu=webgpu: three.js WebGPURenderer (gpu.js), else WebGL 2
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
@@ -350,7 +371,6 @@ export async function buildWorld(C, opts) {
     blow(performance.now() / 1000); // (the wind: plants, flags, clothes; world/cloth.js)
     lodRest(camera); // (the LOD dither settles while the camera rests)
     for (const x of on("draw")) try { x.draw(w); } catch (e) { fault(`${x.id || "system"} draw`, e); }
-    left = admit?.hold(camera, w.chain?.target ?? null, out.warming ? 3 : 1) || 0; // (after the systems chose what stands: a kit house shown just now had its programs built in the frame, 0.5 s each)
     // the shadow map every second frame (15 Hz at the loop's 30): the sun does not move and the map keeps its own
     // matrices, so a stale one only lags a moving car's shadow by a frame; the shadow pass is about a third of the frame.
     // The sun's cascades are fitted to the camera (systems/sky.js): after a cut or a quick turn (0.5 m, 1° since the
@@ -369,7 +389,8 @@ export async function buildWorld(C, opts) {
     });
     const camAlt = Math.max(0, camera.position.y - groundAll(camera.position.x, -camera.position.z));
     const effFocus = camAlt > 35 ? Math.max(focus, camAlt * 3) : focus;
-    onlySeen(camera); over.length = 0; settle(scene, false, over); scene.matrixWorldAutoUpdate = false; // (once, for the picture, what the water mirrors and the labels: world/settle.js)
+    onlySeen(camera); over.length = 0; settle(scene, false, over, admit?.find); scene.matrixWorldAutoUpdate = false; // (once, for the picture, what the water mirrors and the labels: world/settle.js)
+    left = admit?.hold(camera, w.chain?.target ?? null, out.warming ? 3 : 1) || 0; // (after settle told it of all that is shown, and after the systems chose what stands: a kit house shown just now had its programs built in the frame, 0.5 s each)
     try { const sm = renderer.shadowMap, up = sm.needsUpdate; sm.needsUpdate = false; for (const x of on("mirror")) try { x.mirror(w); } catch (e) { renderer.setRenderTarget(null); fault(`${x.id || "system"} mirror`, e); } sm.needsUpdate = up; // (the shadows are the picture's)
       if (w.chain) w.chain.render(scene, camera, effFocus, over); else renderer.render(scene, camera); } finally { scene.matrixWorldAutoUpdate = true; } }
   let shN = 0; const over = []; // (what is drawn over the picture: the labels)
@@ -409,13 +430,13 @@ export async function buildWorld(C, opts) {
   const { block, wet, roadD } = w;
   const walls0 = (x, y, r) => block.hit(x, y, r) || !!w.edges?.(x, y, r) /* (a landmark model's podium: systems/landmarks.js lowEdges) */ || (!!w.far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && w.far.hit(x, y, r)), walls = (x, y, r) => walls0(x, y, r) && !w.holes?.open(x, y, r, 0); // (a hole down to the ground: physics/breach.js)
   const overIt = (x, y, h) => (h != null && w.me && Math.abs(x - hereX) < 3 && Math.abs(y - hereY) < 3 && w.me[2] > Math.max(h, surface(x, y) - 0.5) && surface(x, y) > h ? null : h); // (who walks a street tile's bridge out of the town is not in the water under it)
-  const water = (x, y) => (Math.abs(x) > half || Math.abs(y) > half ? (w.pastWater && Math.max(Math.abs(x), Math.abs(y)) < half + w.pastWater ? overIt(x, y, w.pastAt(x, y)) : overIt(x, y, w.far?.wet?.(x, y) ?? null)) : lake(x, y)); w.water = water;
-  const street = segGrid(drawnRoads.filter((r) => r[0] <= 7), (r) => ((r.w ?? ROAD_W[r[0]]) + (osmBridges.isBridgeRow(r) ? BRIDGE_SIDEWALK(r[0]) : SIDEWALK(r[0]))) / 2), paved = (x, y) => { if (street.clear(x, y, 1) < 0) return true; const t = w.plan?.shared(x, y); return !!t && planLift(w.plan, t, x, y) != null; };
-  const { lake, bed } = waterIn({ half, wet, roadD, paved, sp: sp0, sea, land: sea ? null : C.land, lakes, ground0, plane: (x, y) => w.plane?.(x, y) ?? -Infinity, bankAt: w.bankAt }); if (hasRelief && !sea) w.bed = bed; // (level ground lies under its water as drawn)
+  const water = (x, y) => (Math.abs(x) > half || Math.abs(y) > half ? (w.pastWater && Math.max(Math.abs(x), Math.abs(y)) < half + w.pastWater ? overIt(x, y, w.pastAt(x, y)) : overIt(x, y, w.far?.wet?.(x, y) ?? null)) : overIt(x, y, lake(x, y))); w.water = water; // (in the square too: on a modelled bridge, between or beside its carriageways, he stood in the river under it: Cầu Rồng)
+  const street = segGrid(drawnRoads.filter((r) => r[0] <= 7), (r) => ((r.w ?? ROAD_W[r[0]]) + (osmBridges.isBridgeRow(r) ? BRIDGE_SIDEWALK(r[0]) : SIDEWALK(r[0]))) / 2), paved = (x, y) => { if (street.clear(x, y, 1) < 0 || tierALift?.(x, y) > 0) return true; /* (a modelled bridge's deck, between its two carriageways too: until Cầu Rồng's file was in one fell into the river there) */ const t = w.plan?.shared(x, y); return !!t && planLift(w.plan, t, x, y) != null; };
+  const { lake, bed } = waterIn({ half, wet, roadD, paved, sp: sp0, sea, land: sea || C.holes ? null : C.land, lakes, ground0, plane: (x, y) => w.plane?.(x, y) ?? -Infinity, bankAt: w.bankAt }); if (hasRelief && !sea) w.bed = bed; // (level ground lies under its water as drawn)
   const rail = (x, y, r) => !!w.me && Math.abs(x - hereX) < HERE && Math.abs(y - hereY) < HERE && (!!w.rail?.(x, y, r, w.me) || !!w.far?.rail?.(x, y, r, w.me)); // (a bridge's parapets: solid for the player on foot on its deck. ponytail: not for what he drives: scraping along one it stuck for good; with the drive's own sliding along a wall it can)
   const walk = { ...block, built: walls, hit: (x, y, r) => walls(x, y, r) || (wet(x, y) && roadD(x, y) > 9) || ((Math.abs(x) > half || Math.abs(y) > half) && w.far?.wet?.(x, y) != null),
     ray0: (ax, ay, az, bx, by, bz, ...how) => { const za = az + floor(ax, ay), zb = bz + floor(bx, by); return Math.min(block.rayAt(ax, ay, za, bx, by, zb, ...how), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, za, bx, by, zb, ...how) : 1); }, // (the camera arm: the street tiles' buildings too)
-    ray: (...a) => { const f = walk.ray0(...a); return f < 1 && w.holes?.list.length ? w.holes.ray(a, f) : f; },
+    ray: (...a) => { const f = walk.ray0(...a); return f < 1 && w.holes?.rooms().length ? w.holes.ray(a, f) : f; },
     // the roof a circle stands on and the nearest wall, on the square and on the street tiles (their frame's
     // grid convergence, under a degree, is left in the far wall's normal)
     top: (x, y, r, z = null) => { const h = z == null ? null : w.holes?.open(x, y, r, z); return h ? h.floor : walk.top0(x, y, r); }, // (z: the asker's feet: in a hole they stand on its floor)
@@ -436,6 +457,9 @@ export async function buildWorld(C, opts) {
   const leaves = (d, x, y, r, fx, fy) => { const f = Math.hypot(d[0] - fx, d[1] - fy); return (fx !== x || fy !== y) && f < d[2] + r && Math.hypot(d[0] - x, d[1] - y) >= f - 1e-6; }; // (of what it stands in already it may walk out, not on through)
   const solid = (x, y, r, skip = null, only = null, fx = x, fy = y, swim = false) => (swim ? walls : walk.hit)(x, y, r) || rail(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k, d) => !(k === skip && fx === x && fy === y) && !leaves(d, x, y, r, fx, fy) && !w.loose?.has(k, d) && (!only || only(k))) ||
     (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r, still_)) || !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy) || !!w.moverAt?.(x, y, r, fx, fy, 0, fixed);
+  /** The same for everybody else on foot (features/living.js): what is a body near the player gives way to his push alone, they go round it. One walked waist-deep through a parked car there. Not what was knocked away from its place (its discs are `physics`: the
+   *  vehicles among them count, tagged with their body), nor a two-wheeler that lies (tagged too: they step close to it, social/bubble.js env.down). */
+  const solidFolk = (x, y, r, skip = null, only = null, fx = x, fy = y) => solid(x, y, r, skip, only, fx, fy) || !!w.sp?.occ?.hit(x, y, r, (k, d) => !!w.loose?.has(k, d) && (k === "physics" ? !!d[4] : !d[4]?.fall && !w.loose.gone?.(d)) && !leaves(d, x, y, r, fx, fy));
   /** What stands still at (x, y) for a body of radius r whose feet are z m up (vehicles, people thrown off them): the
    *  buildings, water unless swim, the ground's things (above 1.2 m only the trunks and posts), never the people and the
    *  traffic: those are bodies with a mass, hit and pushed (drive/crash.js), not walls. all: the loose things too (nobody the
@@ -445,16 +469,16 @@ export async function buildWorld(C, opts) {
   /** The ground's things round (x, y) that hold their place (solidStill without the walls): [[x, y, r]]. */
   const things = (x, y, R) => [...(w.sp?.occ?.near(x, y, R, (k, d) => k !== "parked" && still_(k, d)) || []), ...out.posts(x, y, R, still_)];
   // (w.loose.has(owner, [x, y, r]): is this thing a body now, physics/street.js? It is pushed, no wall)
-  w.solidStill = solidStill; // (the animals' way out: systems/animals.js)
+  w.solidStill = solidStill; w.standing = things; // (the animals' way out: systems/animals.js)
   /** Solid at height z (m above the ground) for a body standing there: a building whose roof is above z + 0.5
    *  (a lower one is stepped onto), the ground's things below 8 m (no heights kept for trunks, posts and stalls: a cap
    *  over the tallest lamp post), the walkers below 2 m; water is never solid (the player swims). */
-  const solidAt = (x, y, r, z, skip = null, fx = x, fy = y) => z < 0.05 ? solid(x, y, r, skip, null, fx, fy, true) : walk.top(x, y, r, z) > z + 0.5 || rail(x, y, r) ||
+  const solidAt = (x, y, r, z, skip = null, fx = x, fy = y) => z < 0.05 ? solid(x, y, r, skip, null, fx, fy, true) : walk.top(x, y, r, z) > z + 0.5 || (!w.holes?.open(x, y, r, z) && overHim((u, v) => walk.roof(u, v, 0.01), x, y, r, surface(x, y) + z + 0.5, fx, fy)) || rail(x, y, r) ||
     (z < 8 && (!!w.sp?.occ?.hit(x, y, r, (k, d) => !(k === skip && fx === x && fy === y) && !leaves(d, x, y, r, fx, fy) && !(k === "physics" && w.loose?.under?.(d, z, fx, fy))) || (w.loose?.standing?.(x, y, r) || []).some((d) => Math.hypot(d[0] - x, d[1] - y) < d[2] + r && !leaves(d, x, y, r, fx, fy)) || (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r, null, z)))) ||
     (z < 2 && (!!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy))) || !!w.moverAt?.(x, y, r, fx, fy, z);
   const weatherOut = { rain: 0, cloud: 0 };
   const groundKind = (x, y) => {
-    if (water(x, y) != null) return "water";
+    if (water(x, y) != null || w.far?.pond?.(x, y) > 0.1) return "water";
     if (w.park && w.park(x, y) > -Infinity) return "park";
     if (Math.abs(x) <= half && Math.abs(y) <= half) {
       if (surface(x, y) > baseGround(x, y) - 0.1 || sp0.clear(x, y) < 2.5) return "pave";
@@ -467,7 +491,7 @@ export async function buildWorld(C, opts) {
    *  all the walkers and the traffic too. The animals, trains and boats once a frame. */
   let heavyT = null, heavy = []; const movers = () => { if (heavyT !== w.nowT || w.nowT == null) { heavyT = w.nowT; heavy = []; for (const f of w.bodies) f((b) => heavy.push(b)); } return heavy; };
   w.moved = () => { heavyT = null; }; // (one of them has just been struck aside)
-  const bodies = (x, y, R) => { const L = [...movers()]; for (const f of [w.crowdBodies, w.carBodies]) f?.((b) => L.push(b)); return L.filter((b) => Math.abs(b.x - x) < R && Math.abs(b.y - y) < R); };
+  const bodies = (x, y, R) => { const L = [...movers()]; for (const f of [w.crowdBodies, w.carBodies]) f?.((b) => L.push(b), x, y, R); return L.filter((b) => Math.abs(b.x - x) < R && Math.abs(b.y - y) < R); };
   w.bodies.push((put) => { (w.far?.vessels?.() || []).forEach((v, i) => put({ cls: "vessel", id: `sea${i}`, x: v.x, y: v.y, h: v.h, L: v.L, W: v.W, z0: 0, z1: Math.min(6, v.H), get alt() { return surfaceOn(v.x, v.y, "low"); } })); }); // (the boats at sea: countrydraw.js)
   /** One of them a body of radius r at height z reaches into at (x, y), deeper than from (fx, fy): → it, or null. */
   /** Who goes on the street `way` ("low": under every bridge) at (x, y) is on the player's own level there, not over or under him. */
@@ -476,7 +500,7 @@ export async function buildWorld(C, opts) {
   /** The way out for a body (disc or box) one of them has come upon: [dx, dy], or null (only null: people and the traffic too). A train shoves to its side, never along. */
   const shove = (a, ok = () => true, only = fixed) => {
     a = { ...a, lvl: surfaceHere(a.x, a.y) };
-    const L = (only ? movers() : bodies(a.x, a.y, 14)).filter((b) => (!only || only(b)) && Math.abs(b.x - a.x) < 20 && Math.abs(b.y - a.y) < 20); if (only && a.r != null) w.carBodies?.((b) => { if (Math.abs(b.x - a.x) < 20 && Math.abs(b.y - a.y) < 20) L.push(b); }); // (who is on foot goes out of the way of the traffic too)
+    const L = (only ? movers() : bodies(a.x, a.y, 14)).filter((b) => (!only || only(b)) && Math.abs(b.x - a.x) < 20 && Math.abs(b.y - a.y) < 20); if (only && a.r != null) w.carBodies?.((b) => { if (Math.abs(b.x - a.x) < 20 && Math.abs(b.y - a.y) < 20) L.push(b); }, a.x, a.y, 20); // (who is on foot goes out of the way of the traffic too)
     const b = L.find((o) => depth(a, o) >= 0.02); if (!b) return null; const fit = ([u, v]) => ok(a.x + u, a.y + v), clear = (q) => fit(q) && L.every((o) => depth({ ...a, x: a.x + q[0], y: a.y + q[1] }, o) < 0.02);
     const e = (h) => (a.r != null ? a.r : (Math.abs(Math.cos(a.h - h)) * a.L + Math.abs(Math.sin(a.h - h)) * a.W) / 2), way = (h, half) => { const c = Math.cos(h), s = Math.sin(h), d = (a.x - b.x) * c + (a.y - b.y) * s, need = half + e(h) + 0.03; return [[need - d, c, s], [-need - d, c, s]]; };
     const Q = [...way((b.h || 0) + Math.PI / 2, b.r ?? b.W / 2), ...(b.cls === "rail" ? [] : way(b.h || 0, b.r ?? b.L / 2))].sort((p, q) => Math.abs(p[0]) - Math.abs(q[0])).map(([d, c, s]) => [d * c, d * s]); let to = Q.find(clear); for (let r = 0.4; !to && a.r != null && r < 3; r += 0.4) for (let k = 0; k < 12 && !to; k++) { const q = [Math.cos(k * 0.5236) * r, Math.sin(k * 0.5236) * r]; if (clear(q)) to = q; } return to || Q.find(fit) || Q[0]; }; // (out of one and not into the next: a row of parked motorbikes)
@@ -493,8 +517,10 @@ export async function buildWorld(C, opts) {
   const floor = (x, y) => (Math.abs(x) > half || Math.abs(y) > half ? surface(x, y) : groundAll(x, y));
   /** The land itself at (x, y), a bridge's deck over it left out: what nobody looks out from under. */
   const land = (x, y) => (Math.abs(x) > half || Math.abs(y) > half ? w.far?.land?.(x, y) ?? surface(x, y) : groundHere(x, y)); // (with the deck in it a camera under a bridge stood in a hill: it shot 5 m up and back again, Cần Thơ, Cà Mau)
-  const out = { hubs, parapet: rail, /* (social/hub_sites.js) */ plan: w.plan, aprons: () => w.aprons, /* (the ground raised to the streets' edges: world/apron.js) */ /* (the streets' junctions: core/streetplan.js) */ pastWater: w.pastWater || 0, nearModels: () => w.nearModels?.() || 0, nearFirst: () => w.nearFirst?.(), floor, land, beside, beasts: (x, y, r) => w.beasts?.(x, y, r) || [], cutAway: w.cut ? cutAway : null, /* (for what is laid on its ground) */ level: !hasRelief && !sea, floorAt: sea ? null : (x, y) => (hasRelief ? Math.max(uncut(x, y) - 0.3, ((w.uncutPlane || w.plane)?.(x, y) ?? -1e9) + 0.06) : ground0(x, y) + (w.plane?.(x, y) ?? -0.3) + 0.03), /* (what lies on its bare ground: detail/draw.js floor) */ softShore: (soft) => w.softShore?.(soft), addStreet: (st) => w.addStreet(st), dropStreet: (st) => w.dropStreet(st), get stage() { return w; }, aloft, bodies, moverAt, shove, onRoad: () => w.onRoad?.() || [], get measured() { return w.measured || null; }, setLoose: (owners) => { w.loose = owners; }, setHoles: (h) => { w.holes = h; }, keptFar: (x, y) => w.far?.kept?.(x, y) ?? null, shutIn: (x, y) => !!w.edges?.(x, y, 10) && shutIn(x, y, walls, w.edges), solidAt, things, wall: walk.hit, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], wires: () => w.wires?.() || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, setPeopleSolid: (f, all = null) => { w.peopleAt = f; w.folk = all; }, setLying: (l) => { w.lying = l; }, /* (who lies in the street, as discs: social/bubble.js downDiscs) */ setRide: (b) => { w.ride = b; }, setSwimmer: (o) => { w.swimmer = o; }, bodyAt: (x, y, r, fx = x, fy = y, only = null) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy) || !!w.moverAt?.(x, y, r, fx, fy, 0, only), loosen: (b, v, look) => w.loosen?.(b, v, look) || [], isDown: (name, x, y) => !!w.isDown?.(name, x, y), posts: (x, y, R, rooted) => (w.far?.posts && (Math.abs(x) > half - R || Math.abs(y) > half - R) ? w.far.posts(x, y, R, rooted) : []), /** The walls, fences and hedges off the square: [[ax, ay, bx, by, height]] as drawn (detail/fences.js). */ fences: (x, y, R) => (w.far?.fences && (Math.abs(x) > half - R || Math.abs(y) > half - R) ? w.far.fences(x, y, R) : []), fixtures: (x, y, R) => [...(w.fixtures?.(x, y, R) || []), ...(w.measured?.rooted(x, y, R) || []), ...(w.lampPosts?.(x, y, R) || []), ...(w.kitPosts?.(x, y, R) || []), ...(w.far?.fixtures && (Math.abs(x) > half - R || Math.abs(y) > half - R) ? w.far.fixtures(x, y, R) : [])], occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.pl[0] = x; w.pl[1] = y; w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, warm, feed, owed: () => due.length, set sliced(v) { w.sliced = v; }, admits: !!admit, get waiting() { return left; }, ground: groundHere, /* (for him who stands here: under a bridge its bed) */ groundAll, surface: surfaceHere, surfaceOn, stand, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, relight: w.relight, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, signLamps: (...a) => w.signs?.lamps(...a), post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
-  w.setDay = (h, now) => out.setDay(h, now);
+  /** Is a house's wall or glass at (x, y), z m in the scene? Not where it is broken open: for what flies and drifts (smoke, drops, grit). */
+  const shut = (x, y, z) => walk.roof(x, y, 0.05) > z && !w.holes?.open(x, y, 0.02, Math.max(0, z - surface(x, y)), 0.04, true);
+  const out = { arrive: async (x, y, turn) => { for (const h of on("arrive")) await h.arrive(x, y, turn); }, /* (before the first picture there: systems/houses.js) */ inStreetCrown: (...q) => !!w.measured?.inCrown?.(...q), /* (systems/street_measured.js: x, y, up, off) */ poles: w.poles, offRoad: (x, y) => w.sp.clear(x, y), /* (m from the carriageway as drawn) */ hubs, shut, slopedGround: hasRelief, admits: !!admit, parapet: rail, /* (social/hub_sites.js) */ plan: w.plan, isles: C.isles, wet: { water: C.water || [], land: C.land || [], rivers: C.rivers || [] }, aprons: () => w.aprons, /* (the ground raised to the streets' edges: world/apron.js) */ /* (the streets' junctions: core/streetplan.js) */ pastWater: w.pastWater || 0, nearModels: () => w.nearModels?.() || 0, nearFirst: () => w.nearFirst?.(), floor, land, beside, beasts: (x, y, r) => w.beasts?.(x, y, r) || [], cutAway: w.cut ? cutAway : null, /* (for what is laid on its ground) */ level: !hasRelief && !sea, floorAt: sea ? null : (x, y) => (hasRelief ? Math.max(uncut(x, y) - 0.3, ((w.uncutPlane || w.plane)?.(x, y) ?? -1e9) + 0.06) : ground0(x, y) + (w.plane?.(x, y) ?? -0.3) + 0.03), /* (what lies on its bare ground: detail/draw.js floor) */ softShore: (soft) => w.softShore?.(soft), addStreet: (st) => w.addStreet(st), dropStreet: (st) => w.dropStreet(st), get stage() { return w; }, aloft, bodies, moverAt, shove, onRoad: () => w.onRoad?.() || [], get measured() { return w.measured || null; }, setLoose: (owners) => { w.loose = owners; }, setHoles: (h) => { w.holes = h; }, keptFar: (x, y) => w.far?.kept?.(x, y) ?? null, shutIn: (x, y) => !!w.edges?.(x, y, 10) && shutIn(x, y, walls, w.edges), solidAt, things, wall: walk.hit, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], wires: () => w.wires?.() || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, solidStill, solidFolk, setPeopleSolid: (f, all = null) => { w.peopleAt = f; w.folk = all; }, setLying: (l) => { w.lying = l; }, /* (who lies in the street, as discs: social/bubble.js downDiscs) */ setRide: (b) => { w.ride = b; }, setSwimmer: (o) => { w.swimmer = o; }, bodyAt: (x, y, r, fx = x, fy = y, only = null) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy) || !!w.moverAt?.(x, y, r, fx, fy, 0, only), loosen: (b, v, look) => w.loosen?.(b, v, look) || [], isDown: (name, x, y) => !!w.isDown?.(name, x, y), posts: (x, y, R, rooted) => (w.far?.posts && (Math.abs(x) > half - R || Math.abs(y) > half - R) ? w.far.posts(x, y, R, rooted) : []), /** The walls, fences and hedges off the square: [[ax, ay, bx, by, height]] as drawn (detail/fences.js). */ fences: (x, y, R) => (w.far?.fences && (Math.abs(x) > half - R || Math.abs(y) > half - R) ? w.far.fences(x, y, R) : []), fixtures: (x, y, R) => [...(w.fixtures?.(x, y, R) || []), ...(w.measured?.rooted(x, y, R) || []), ...(w.lampPosts?.(x, y, R) || []), ...(w.kitPosts?.(x, y, R) || []), ...(w.far?.fixtures && (Math.abs(x) > half - R || Math.abs(y) > half - R) ? w.far.fixtures(x, y, R) : [])], occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.pl[0] = x; w.pl[1] = y; w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, warm, feed, owed: () => due.length, set sliced(v) { w.sliced = v; }, admits: !!admit, get waiting() { return left; }, ground: groundHere, /* (for him who stands here: under a bridge its bed) */ groundAll, surface: surfaceHere, surfaceOn, asks, stand, items: w.items, walkers: w.walkers, pace: w.pace, setDay, setWeather: w.setWeather, relight: w.relight, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, splash: (...a) => w.splash?.(...a), signLamps: (...a) => w.signs?.lamps(...a), post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  w.setDay = (h, now) => out.setDay(h, now); w.keptAt = (x, y) => !!out.kept?.(x, y); // (mode.js sets it)
   return out;
 }
 

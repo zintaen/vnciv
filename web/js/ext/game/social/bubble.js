@@ -5,10 +5,12 @@ import { createDriveState, specOf } from "../drive/specs.js";
 import { createVehicleHealth, resolveVehicleImpact, computeBlastEffects, DMG_STAGE } from "../drive/damage.js";
 import { BODY, RIDER_KG, PUSH_V, boxDist, pedThrow } from "../drive/crash.js";
 import { goneAt, lying, partAt, planRise, riseAt } from "../rise.js";
+import { ageOf, own, paceFor, PACE, restMs, riseMs } from "../people/pace.js";
 import { heightOf, kgOf, stepOf } from "./weight.js";
 import { deriveSocialProfile, isChild } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
 import { fitting, inWeather, pickChatter, roleChatterKey } from "./chatter.js";
+import { meetsWater, stepSwim } from "./swim.js";
 import { createVitals, applyDamage, startMelee, stepVitals, getupOf, stepRagdollSlide, throwBody, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES } from "./combat.js";
 import { breach, clearReminders, createReminders, stepReminders } from "./reminders.js";
 import { evaluateNpcDecision } from "./brain.js";
@@ -28,7 +30,7 @@ export const MAX_ACTIVE_NPCS = 36;
 export const MAX_ACTIVE_VEHICLES = 18;
 export const PLAYER_SPAWN_MIN_M = 1.25;
 export const PLAYER_STAND_MIN_M = 0.85;
-export const RIDER_FEAR_M = 15; // (owner's ladder, 2026-12-28: so far from their vehicle whoever was knocked off it backs away from a bang or a fire, and no farther)
+export const RIDER_FEAR_M = 15; // (one of three distances of fear of fire, three on purpose: each reacts to where they stand. The owner of the vehicle stays in sight of it: 15 m; who stands round it runs from 18 m, drive/damage.js FIRE_PANIC_RADIUS_M; who may still notice the smoke: 22 m, social/stimulus.js. owner's ladder, 2026-12-28: so far from their vehicle whoever was knocked off it backs away from a bang or a fire, and no farther)
 
 /** Clean contextual Vietnamese dialogue pools for sidewalk huddles, market bargaining, stool dining, and ride hailing. */
 export const DIALOGUE_POOLS = Object.freeze({
@@ -154,12 +156,13 @@ const othersDown = (a, all, far = 2.5) => all.flatMap((b) => (b === a || !/knock
 /** The ground covered by everybody who lies or gets up, and by who stands there after a fall (the walkers on their way the world knows itself: walkerAt): who walks goes round them (stepSocialWorld env.down, systems/walkers.js). → [[x, y, r, who (what they ride)], …] */
 export const downDiscs = (world, player = null) => { const all = [...world.npcs.values()]; return [...othersDown({ x: 0, y: 0 }, player ? [...all, player] : all, Infinity), ...all.filter((n) => n.dynamic && n.vitals.state === "ok" && !n.inVehicleId && !n.board).map((n) => [n.x, n.y, 0.12, 0, n.rides])]; };
 /** Whether a step of n to (x, y) goes on to somebody there; from where they stand already they may leave; two of one vehicle stand close beside it. */
-const onto = (n, x, y, r, env) => !!env.down?.some(([X, Y, R, , rides]) => { const d = Math.hypot(X - x, Y - y); return d < R + r && !(rides && rides === n.rides) && d < Math.hypot(X - n.x, Y - n.y) - 1e-6; });
+const OWN = 0.15; // m: how near one's own lying two-wheeler one walks (where it is taken up is 0.28 m from it); in it nobody stands
+const onto = (n, x, y, r, env) => !!env.down?.some(([X, Y, R, , rides, bike]) => { const d = Math.hypot(X - x, Y - y), own = rides && rides === n.rides; return d < R + (own ? Math.min(r, OWN) : r) && !(own && !bike) && d < Math.hypot(X - n.x, Y - n.y) - 1e-6; });
 /** Where one who pushes themselves clear lies now, and all the way to where they get up. */
 const wayOut = (b) => { const p = b.vitals.rise; if (!p.out || getupOf(b.vitals) >= p.out[2]) return []; const i0 = partAt(p, getupOf(b.vitals)), n = Math.ceil(Math.hypot(p.out[0], p.out[1], p.out[6]?.[0] || 0, p.out[6]?.[1] || 0) * (1 - i0) / 0.3) || 1; return Array.from({ length: n }, (_, k) => goneAt(p, i0 + ((1 - i0) * k) / n)).flatMap(([x, y]) => p.lain.map(([a, b, r]) => [a - p.out[0] + x, b - p.out[1] + y, r])); };
-const riseOf = (a, yaw, roll, env, all = []) => { const p = planRise({ x: a.x, y: a.y, yaw, roll, fore: a.vitals.hitDir === "back", across: a.vitals.across, id: a.id, hard: /elder/.test(a.char || "") ? 1 : a.vitals.hard, scale: a.scale || env.scaleOf?.(a.char) || 1, ground: env.ground || null, lies: [...(env.lies?.(a.x, a.y) || []), ...othersDown(a, all)], wall: (x, y) => !!(env.hit?.(x, y, 0.1) || env.parapet?.(x, y, 0.1)), free: (x, y) => !(env.hit?.(x, y, 0.25) || env.solid?.(x, y, 0.25, null, null, a.x, a.y) || env.body?.(x, y, 0.25, 0, a.x, a.y) || (env.obst && isObstHit(env.obst, x, y, 0.25))) }); if (p) { a.vitals.over = p.over || 0; if (all.some((b) => b !== a && b.vitals?.state === "knockdown" && b.vitals.over != null && b.vitals.over < p.over - 0.01 && Math.hypot(b.x - a.x, b.y - a.y) < 2.5)) p.wait += 4000; } return p; }; // (whoever has the freest way begins)
+const riseOf = (a, yaw, roll, env, all = []) => { const p = planRise({ x: a.x, y: a.y, yaw, roll, fore: a.vitals.hitDir === "back", across: a.vitals.across, id: a.id, hard: ageOf(a) === "old" ? 1 : a.vitals.hard, ms: riseMs(a, a.vitals.hard), scale: a.scale || env.scaleOf?.(a.char) || 1, ground: env.ground || null, lies: [...(env.lies?.(a.x, a.y) || []).map(([x, y, r]) => [x, y, r]) /* (things: physics/street.js marks a bike that lies still in the fourth place, where rise.js reads a person: they waited for it to get up) */, ...othersDown(a, all)], wall: (x, y) => !!(env.hit?.(x, y, 0.1) || env.parapet?.(x, y, 0.1)), free: (x, y) => !(env.hit?.(x, y, 0.25) || env.solid?.(x, y, 0.25, null, null, a.x, a.y) || env.body?.(x, y, 0.25, 0, a.x, a.y) || (env.obst && isObstHit(env.obst, x, y, 0.25))) }); if (p) { a.vitals.over = p.over || 0; if (all.some((b) => b !== a && b.vitals?.state === "knockdown" && b.vitals.over != null && b.vitals.over < p.over - 0.01 && Math.hypot(b.x - a.x, b.y - a.y) < 2.5)) p.wait += 1500; } return p; }; // (whoever has the freest way begins)
 /** One step of the state of a; while they get up their place goes gently from where they lay to where they will stand. → what stepVitals says */
-function stepRise(a, dt, down, rise, to) { let p0 = a.vitals.rise; if (p0) { const q = riseAt(p0, getupOf(a.vitals)); if (Math.hypot(a.x - q.x, a.y - q.y) > 2) { p0 = a.vitals.rise = null; a.vitals.stateMs = 0; } } /* (taken elsewhere meanwhile, by the map or the clinic: they stand there, and are not drawn back) */ const r = stepVitals(a.vitals, dt, { ragdollActive: down, rise }), p = a.vitals.rise || p0; if (p && !down && /^(getup|ok)$/.test(a.vitals.state)) to({ ...riseAt(p, a.vitals.rise ? getupOf(a.vitals) : 1), yaw: p.yaw }); return r; }
+function stepRise(a, dt, down, rise, to) { const w = a.vitals; if (w.fresh) { w.fresh = false; w.falls = (w.falls || 0) + 1; w.stateMs = w.restMs = restMs(a, w.hard, w.falls, a.lies ? 0 : undefined); w.dustK = 0.5 + 0.5 * own(a.id, 11); } let p0 = a.vitals.rise; if (p0) { const q = riseAt(p0, getupOf(a.vitals)); if (Math.hypot(a.x - q.x, a.y - q.y) > 2) { p0 = a.vitals.rise = null; a.vitals.stateMs = 0; } } /* (taken elsewhere meanwhile, by the map or the clinic: they stand there, and are not drawn back) */ const r = stepVitals(a.vitals, dt, { ragdollActive: !!down, stopped: !!down && Math.hypot(down.vx, down.vy) < 0.6, rise }), p = a.vitals.rise || p0; if (p && !down && /^(getup|ok)$/.test(a.vitals.state)) to({ ...riseAt(p, a.vitals.rise ? getupOf(a.vitals) : 1), yaw: p.yaw }); return r; }
 function moveNpcAvoidingWalls(npc, dx, dy, speed, dt, hitOrEnv) {
   const dist = Math.hypot(dx, dy);
   if (dist <= 1e-4) return false;
@@ -202,32 +205,34 @@ function moveNpcAvoidingWalls(npc, dx, dy, speed, dt, hitOrEnv) {
   return false;
 }
 
-const SHUTS = 7; // (some 8 s without a way: a rider lets the vehicle go, time takes it back: physics/others.js)
+const SHUTS = 30; // (some 40 s without a way, as ridesOn GIVE_UP: at 13 s the others were still about their own bikes, and it stood there without anybody, after all of live.js blocked() was tried (3 s they pull it, 5 s the other side, 10 s from where they are): a rider lets the vehicle go, time takes it back: physics/others.js)
 const plans = planner(); // (one allowance of questions a frame for all who look for their way: on a full street a search that asked the world at once held a picture for 0.7 s)
 /** Back to where they belong (T: their vehicle, their way, their hat): straight on where it is free, else round what stands there; where there is no way they stand and wait, and look again after a while. */
 function walkTo(npc, T, speed, dt, env, now) {
   const W = npc.way, d = Math.hypot(T.x - npc.x, T.y - npc.y); if (d < 0.02) { npc.way = null; return; }
-  const room = isEnvBlocked(npc.x, npc.y, 0.35, env) ? 0.1 : 0.35, kerb = env.road && !npc.rides && !fetching(npc) && !npc.crewOf && !env.road(npc.x, npc.y), no = (x, y, more = 0) => isEnvBlocked(x, y, room + more, env) || onto(npc, x, y, room + more, env) || kerb && env.road(x, y), wide = isEnvBlocked(npc.x, npc.y, room + 0.12, env) || isEnvBlocked(T.x, T.y, room + 0.12, env) || onto(npc, T.x, T.y, room + 0.12, env) ? 0 : 0.12; /* (the way is planned a little wider than they are: footWay looks every 25 cm only) */ // (as moveNpcAvoidingWalls)
-  if (!W || Math.hypot(W.x - T.x, W.y - T.y) > (W.search ? 2 : 0.3) || W.shut && now - W.asked > 1200) npc.way = { x: T.x, y: T.y, asked: now, shut: false, list: [], search: footSearch(npc.x, npc.y, T.x, T.y, 900) };
-  if (!plans.ask(npc, npc.way, (x, y) => no(x, y, wide))) return; // (they stand and think)
+  const room = isEnvBlocked(npc.x, npc.y, 0.35, env) ? 0.1 : 0.35, kerb = env.road && !npc.rides && !fetching(npc) && !npc.crewOf && !env.road(npc.x, npc.y), no = (x, y, more = 0) => isEnvBlocked(x, y, room + more, env) || onto(npc, x, y, room + more, env) || kerb && env.road(x, y); // (as moveNpcAvoidingWalls)
+  if (!W || Math.hypot(W.x - T.x, W.y - T.y) > (W.search ? 2 : 0.3) || W.shut && now - W.asked > 1200) npc.way = { x: T.x, y: T.y, asked: now, shut: false, list: [], wide: W?.shut && W.wide || isEnvBlocked(npc.x, npc.y, room + 0.12, env) ? 0 : 0.12 /* (the way is planned a little wider than they are: footWay looks every 25 cm only, and one planned with nothing to spare grazed a wheel after the first step, for ever; every other time without, for a narrow gap) */, search: footSearch(npc.x, npc.y, T.x, T.y, 900) };
+  if (!plans.ask(npc, npc.way, (x, y) => no(x, y, npc.way.wide))) return; // (they stand and think)
   const w = npc.way, L = w.list; if (w.shut) return; while (L.length && Math.hypot(L[0].x - npc.x, L[0].y - npc.y) < 0.02) L.shift();
   const p = L[0], e = p && Math.hypot(p.x - npc.x, p.y - npc.y), k = p && Math.min(1, (speed * dt) / e), x = p && npc.x + (p.x - npc.x) * k, y = p && npc.y + (p.y - npc.y) * k;
   if (!p || no(x, y)) { w.shut = true; w.asked = now; if (npc.rides && !env.down?.some(([X, Y, , who]) => who && Math.hypot(X - T.x, Y - T.y) < 2.5) /* (while somebody lies there or gets up they wait: that ends by itself) */ && (npc.shuts = (npc.shuts || 0) + 1) > SHUTS) { npc.left = npc.rides; npc.rides = npc.homing = null; npc.shuts = 0; } return; } // (something has come into the way since, or this is as near as they get)
   npc.yaw = Math.atan2(p.y - npc.y, p.x - npc.x) + Math.PI / 2; npc.x = x; npc.y = y; npc.shuts = 0;
 }
 
+/** Nothing stands on the straight line of the next 8 m from npc to T. */
+const straight = (npc, T, env) => { const d = Math.hypot(T.x - npc.x, T.y - npc.y), m = Math.min(d - 1.3, 8); for (let k = 0.4; k < m; k += 0.4) { const x = npc.x + ((T.x - npc.x) * k) / d, y = npc.y + ((T.y - npc.y) * k) / d; if (isEnvBlocked(x, y, 0.35, env) || onto(npc, x, y, 0.35, env)) return false; } return true; };
 /** The ambulance's crew: to npc.crewTo by a way round what stands between, asked anew when the goal moves or they get no farther; there they look at whom they came for. */
-function stepCrew(npc, dt, env, now) {
-  const T = npc.crewTo, W = npc.crewWay, d = Math.hypot(T.x - npc.x, T.y - npc.y);
+function stepCrew(npc, dt, env, now, T = npc.crewTo, speed = 2.6) {
+  const W = npc.crewWay, d = Math.hypot(T.x - npc.x, T.y - npc.y);
   if (d < 0.35) { npc.crewWay = null; if (T.at) npc.yaw = Math.atan2(T.at.y - npc.y, T.at.x - npc.x) + Math.PI / 2; return; }
   if (!W || Math.hypot(W.x - T.x, W.y - T.y) > (W.search ? 2 : 0.5) || !W.search && now - W.moved > 700 && now - W.asked > 1500) npc.crewWay = { x: T.x, y: T.y, asked: now, moved: now, list: [], search: footSearch(npc.x, npc.y, T.x, T.y) };
   if (npc.crewWay.search) { if (!plans.ask(npc, npc.crewWay, (x, y) => isEnvBlocked(x, y, 0.35, env) || onto(npc, x, y, 0.35, env))) return; npc.crewWay.asked = npc.crewWay.moved = now; }
   const L = npc.crewWay.list; while (L.length > 1 && Math.hypot(L[0].x - npc.x, L[0].y - npc.y) < 0.15) L.shift();
-  const p = L[0]; if (p && moveNpcAvoidingWalls(npc, p.x - npc.x, p.y - npc.y, 2.6, dt, env)) npc.crewWay.moved = now;
+  const p = L[0]; if (p && moveNpcAvoidingWalls(npc, p.x - npc.x, p.y - npc.y, speed, dt, env)) npc.crewWay.moved = now;
 }
 function isProtectedFromDemote(npc, now) {
   if (!npc) return false;
-  if (npc.vitals?.state !== "ok" || (npc.vitals?.dizzyMs || 0) > 0 || (npc.vitals?.sootMs || 0) > 0) return true;
+  if (npc.swims || npc.vitals?.state !== "ok" || (npc.vitals?.dizzyMs || 0) > 0 || (npc.vitals?.sootMs || 0) > 0) return true;
   if (npc.intent?.urgent || npc.commitUntil > now || npc.crewOf) return true;
   if (npc.profile?.isOfficer && (npc.chasing || npc.dispatchedOfficer)) return true;
   return false;
@@ -250,11 +255,13 @@ function bodyMeetsPeople(world, body, selfId, now) {
     if (hard) { n.yaw = f.h + Math.PI / 2; world.ragdolls.set(n.id, f.body); }
   }
 }
+/** What a blow costs in health: by how much it changed their own speed (m/s), so by the weight that struck them too; the same for everybody. */
+const hurtBy = (dv) => Math.min(85, Math.round(dv * 4.2));
 /** A blow sends npc off at t {vx, vy, vz} (m/s, what it changed their speed by): they sway, stagger, fall or fly by that and
  *  their own body (weight.js). actorId: whose blow. → the step 0..4. */
 export function strikeNpc(world, npc, t, hurt = {}, actorId = null, now = 0) {
   const dv = Math.hypot(t.vx, t.vy), height = heightOf(npc), step = stepOf(dv, height, npc.profile?.old), f = throwBody({ x: npc.x, y: npc.y, z: 0.3, ...t, h: npc.yaw - Math.PI / 2 });
-  applyDamage(npc.vitals, { dmg: Math.min(85, Math.round(dv * 4.2)), ...hurt, dv, height, old: npc.profile?.old, dir: f.dir }, now);
+  applyDamage(npc.vitals, { dmg: hurtBy(dv), ...hurt, dv, height, old: npc.profile?.old, dir: f.dir }, now);
   npc.attack = null;
   if (step > 2) { npc.yaw = f.h + Math.PI / 2; world.ragdolls.set(npc.id, f.body); }
   world.bus.emit({ type: STIMULI.VEHICLE_IMPACT, x: npc.x, y: npc.y, actorId, targetId: npc.id, severity: 0.9 }, now);
@@ -264,7 +271,7 @@ export function strikeNpc(world, npc, t, hurt = {}, actorId = null, now = 0) {
  *  (stepRagdollSlide) and the people in its way. → true while it moves. */
 export function stepThrown(world, body, selfId, dt, hit, now) {
   bodyMeetsPeople(world, body, selfId, now);
-  return stepRagdollSlide(body, dt, hit);
+  return stepRagdollSlide(body, dt, body.off && hit ? (...a) => hit(...a, body.off) : hit); // (off: the vehicle they came off flies on before them and is not in their way: the passenger stopped dead at it over the quay's edge, and never fell into the river)
 }
 
 /** Register a pulled-out traffic driver directly into world.npcs & ragdolls so they visibly tumble, get up, and react. */
@@ -313,7 +320,7 @@ export function registerEjectedDriver(world, {
   world.npcs.set(id, npc);
   if (thrown) { // knocked off (or over) by a crash {vx, vy, vz, z, dmg}; {} : unhurt, just getting out of the car
     if (thrown.vx == null) return npc;
-    const f = throwBody({ x, y, h: yaw - Math.PI / 2, ...thrown });
+    const f = throwBody({ x, y, h: yaw - Math.PI / 2, ...thrown }); f.body.off = thrown.off;
     npc.yaw = f.h + Math.PI / 2;
     applyDamage(vitals, { dmg: thrown.dmg ?? 12, knockback: 5.5, dizzyMs: 1800, forceKnockdown: true, dir: f.dir, fromFall: true }, now);
     world.ragdolls.set(id, f.body);
@@ -345,7 +352,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
   // Continuously keep calm rail-bound NPCs synced with their visual rail positions (respecting player & trunk clearance)
   for (const n of railNpcs) {
     const npc = world.npcs.get(n.id); if (npc) npc.crossing = !!n.crossing;
-    if (npc && !npc.dynamic && npc.vitals.state === "ok" && (!npc.intent || npc.intent.action === "routine") && !world.ragdolls.has(n.id) && !npc.dispatchedOfficer) {
+    if (npc && !npc.dynamic && !npc.swims && npc.vitals.state === "ok" && (!npc.intent || npc.intent.action === "routine") && !world.ragdolls.has(n.id) && !npc.dispatchedOfficer) {
       if (npc.vitals.dustMs > 0 || fetching(npc)) { npc.homing = { x: npc.x, y: npc.y }; continue; } // (up again: they brush the dust off and look round before they go on)
       npc.homing = Math.hypot(n.x - npc.x, n.y - npc.y) > (npc.homing ? 0.25 : 0.8) ? { x: n.x, y: n.y } : null; // (thrown or run off its way: it walks back to it, stepSocialWorld)
       if (npc.homing) continue;
@@ -409,6 +416,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
       veh.x = v.x;
       veh.y = v.y;
       veh.h = v.h ?? veh.h;
+      veh.L = v.L; veh.W = v.W; veh.kg = v.kg;
       if (v.kind && v.kind !== veh.kind) {
         veh.kind = v.kind;
         veh.r = specOf(v.kind).r;
@@ -437,6 +445,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
       x: v.x,
       y: v.y,
       h: v.h ?? 0,
+      L: v.L, W: v.W, kg: v.kg, // (its own size and weight, when it is known better than by its kind: social/traffic.js)
       r: specOf(kind).r,
       controller: v.controller || (v.driverId ? "ai" : "empty"),
       driverId: v.driverId || null,
@@ -584,22 +593,22 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
 
   // 2. Vehicles against people: the vehicle's body (its box, not a circle round it), its true velocity (reversing too)
   for (const veh of allVehs) {
-    const v = veh.drive?.v ?? 0, vSpeed = Math.abs(v), [L, W] = BODY[veh.kind] || BODY.sedan, mine = veh.driverId === player.id;
+    const v = veh.drive?.v ?? 0, vSpeed = Math.abs(v), B = BODY[veh.kind] || BODY.sedan, L = veh.L || B[0], W = veh.W || B[1], mine = veh.driverId === player.id;
     if (vSpeed < PUSH_V) continue;
     const vh = veh.drive?.mh ?? (veh.drive?.h ?? veh.h ?? 0) + (v < 0 ? Math.PI : 0), vx = Math.cos(vh) * vSpeed, vy = Math.sin(vh) * vSpeed;
-    const box = { x: veh.x + (vx * dt) / 2, y: veh.y + (vy * dt) / 2, h: veh.h ?? 0, L: L + vSpeed * dt, W }, M = specOf(veh.kind).mass + (veh.controller === "empty" ? 0 : RIDER_KG);
+    const box = { x: veh.x + (vx * dt) / 2, y: veh.y + (vy * dt) / 2, h: veh.h ?? 0, L: L + vSpeed * dt, W }, M = (veh.kg || specOf(veh.kind).mass) + (veh.controller === "empty" ? 0 : RIDER_KG);
     const strikes = (p) => {
       if (boxDist(box, p.x, p.y) > (mine ? 0.32 : 0.2)) return null; // (the walkers step 0.3 m clear of the traffic: systems/traffic.js clearOfCars)
       const d = Math.hypot(p.x - veh.x, p.y - veh.y), nx = d > 0.05 ? (p.x - veh.x) / d : Math.cos(vh), ny = d > 0.05 ? (p.y - veh.y) / d : Math.sin(vh);
       return nx * vx + ny * vy < 0 ? null : pedThrow(vx, vy, M, nx, ny, kgOf(heightOf(p))); // (behind it: it drives away from them)
     };
-    const hurt = { dmg: Math.min(85, Math.round(vSpeed * 4.2)), hatOff: vSpeed >= 4.0, sandalOff: vSpeed >= 8.0 };
+    const hurt = { hatOff: vSpeed >= 4.0 };
     for (const npc of allNpcs) {
       if (npc.inVehicleId === veh.id || npc.vitals.state === "ko") continue;
       if (now - (npc.lastVehHitAt || -Infinity) < 900) continue;
       const t = strikes(npc);
       if (!t) continue;
-      npc.lastVehHitAt = now;
+      npc.lastVehHitAt = now; npc.struckBy = veh.id;
       strikeNpc(world, npc, t, hurt, veh.driverId || veh.id, now);
       if (mine) {
         if (breach(world.reminders, "ped_yield", now)) events.push({ type: "breach", rule: "ped_yield" });
@@ -607,7 +616,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       }
       events.push({
         type: "ped_struck", npcId: npc.id, x: npc.x, y: npc.y, byPlayer: mine,
-        vx: t.vx, vy: t.vy, speed: vSpeed, hatOff: hurt.hatOff, sandalOff: hurt.sandalOff,
+        vx: t.vx, vy: t.vy, speed: vSpeed, hatOff: hurt.hatOff,
       });
     }
     // the player on foot in its way
@@ -616,15 +625,15 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       if (t) {
         world.playerVehHitAt = now;
         const fx = Math.sin(player.yaw || 0), fy = Math.cos(player.yaw || 0), dir = t.vx * fx + t.vy * fy >= 0 ? "back" : "front";
-        const pr = applyDamage(player.vitals, { ...hurt, dv: Math.hypot(t.vx, t.vy), dir }, now);
-        if (pr.applied) events.push({ type: "player_hurt", ...pr, kx: t.vx, ky: t.vy, kz: t.vz });
+        const dv = Math.hypot(t.vx, t.vy), pr = applyDamage(player.vitals, { ...hurt, dmg: hurtBy(dv), dv, dir }, now);
+        if (pr.applied) events.push({ type: "player_hurt", ...pr, kx: t.vx, ky: t.vy, kz: t.vz, over: t.over });
       }
     }
   }
 
   // 3. Step inertial ragdolls (player bail-outs & knocked NPCs)
   for (const [id, body] of world.ragdolls) {
-    const alive = stepThrown(world, body, id, dt, env.body || env.hit || null, now);
+    const g0 = env.ground?.(body.x, body.y) ?? 0; let alive = stepThrown(world, body, id, dt, env.body || env.hit || null, now); { const drop = g0 - (env.ground?.(body.x, body.y) ?? 0); if (body.low == null && drop > 0.3) { body.z = (body.z || 0) + drop; alive = body.active = true; } } // (off a quay or a kerb: down as a body falls, not with the ground)
     if (id === player.id) {
       player.x = body.x;
       player.y = body.y;
@@ -633,13 +642,13 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       const n = world.npcs.get(id);
       n.x = body.x;
       n.y = body.y;
-      n.ragdollRoll = body.roll;
+      n.ragdollRoll = body.roll; if (env.swim && meetsWater(n, body, env, !alive)) alive = false;
     }
     if (!alive) world.ragdolls.delete(id);
   }
 
   // 4. Player vitals & "ĐI CẤP CỨU 115!" hospital revival + street stall healing
-  const pv = stepRise(player, dt, !!(player.ragdollActive || world.ragdolls.has(player.id)), player.lies && (() => riseOf(player, player.lies.yaw, player.lies.roll, env, [...world.npcs.values()])), (p) => { player.x = p.x; player.y = p.y; player.lies?.to(p); });
+  const pv = stepRise(player, dt, world.ragdolls.get(player.id) || !!player.ragdollActive, player.lies && (() => riseOf(player, player.lies.yaw, player.lies.roll, env, [...world.npcs.values()])), (p) => { player.x = p.x; player.y = p.y; player.lies?.to(p); });
   if (pv.needsHospitalRevive) {
     const rev = reviveAtHospital(player.vitals, world.hospitalPos, now);
     player.x = rev.x;
@@ -755,7 +764,8 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
 
   for (const npc of activeNpcs) {
     const x0 = npc.x, y0 = npc.y;
-    stepRise(npc, dt, world.ragdolls.has(npc.id), () => riseOf(npc, npc.yaw, npc.ragdollRoll || 0, env, [...world.npcs.values(), player]), (p) => Object.assign(npc, p));
+    if (npc.swims) { stepSwim(npc, dt, env); npc.actualSpeed = npc.swims?.v || 0; continue; }
+    stepRise(npc, dt, world.ragdolls.get(npc.id), () => riseOf(npc, npc.yaw, npc.ragdollRoll || 0, env, [...world.npcs.values(), player]), (p) => Object.assign(npc, p));
     if (npc.vitals.state === "ok" && npc.ragdollRoll) npc.ragdollRoll = 0;
     if (npc.inVehicleId) { npc.actualSpeed = 0; continue; }
     const stimuli = world.bus.queryNear(npc.x, npc.y, 45, now);
@@ -900,7 +910,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
     } else if (npc.crewOf) {
       if (npc.crewTo) stepCrew(npc, dt, env, now);
     } else if (intent.action === "routine" && npc.homing) {
-      if (!(npc.vitals.dustMs > 0)) walkTo(npc, npc.homing, npc.vitals.limpMs > 0 ? 0.8 : 2.2, dt, env, now); // (a little faster than they stroll, so they catch up)
+      if (!(npc.vitals.dustMs > 0)) walkTo(npc, npc.homing, paceFor(npc).walk * (npc.vitals.limpMs > 0 ? 0.95 : 1.6), dt, env, now); // (briskly, by their age)
     } else if (intent.targetPos) {
       const combatPlayer = intent.action === "fight_back" && intent.targetId === player.id;
       let targetPos = combatPlayer ? { x: player.x, y: player.y } : intent.targetPos;
@@ -922,7 +932,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
             ? 3.2
             : combatPlayer || intent.action === "part"
               ? 3.8
-              : intent.action === "remind" ? 2.2 : 1.5) * (npc.vitals.limpMs > 0 ? 0.55 : 1) * (intent.action === "routine" ? (intent.speedScale || 1) : 1);
+              : intent.action === "remind" || intent.action === "help" ? 2.2 : 1.5) * (npc.vitals.limpMs > 0 ? 0.55 : 1) * (intent.action === "routine" ? (intent.speedScale || 1) : 1) * (paceFor(npc).walk / PACE.adult.walk) * (ageOf(npc) === "old" && /flee|dodge_horn|shelter_rain|fight_back|part/.test(intent.action) ? 0.6 : 1); // (the old hurry, they do not run)
       if ((env.weather?.rain || 0) >= 0.25 && !npc.profile?.isOfficer && now - (npc._rainChatterAt || -Infinity) > 26000) {
         npc._rainChatterAt = now;
         const line = say("rain_react", npc.profile, Math.floor(now) + (npc.seed || 0), npc);
@@ -946,7 +956,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         npc.lastAttackAt = now;
         events.push({ type: "npc_attack_start", npcId: npc.id, step, x: npc.x, y: npc.y });
       } else if (d > stopDist && (!combatPlayer || distPlayer > 1.20)) {
-        moveNpcAvoidingWalls(npc, dx, dy, speed, dt, env);
+        if (npc.dispatchedOfficer && !straight(npc, targetPos, env)) stepCrew(npc, dt, env, now, targetPos, speed); /* (round a vehicle that stands across the way: sidestepping alone kept him behind it) */ else moveNpcAvoidingWalls(npc, dx, dy, speed, dt, env);
       } else {
         const look = combatPlayer ? player : (targetPos.lookAt || targetPos);
         if (look) npc.yaw = Math.atan2(look.y - npc.y, look.x - npc.x) + Math.PI / 2;
@@ -975,7 +985,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
 
   // Gentle separation between non-fighting, non-vehicle standing NPCs and player (< 0.85m) + solid obstacle clearance
   for (const npc of activeNpcs) {
-    if (npc.vitals.state !== "ok" || world.ragdolls.has(npc.id) || npc.attack || npc.inVehicleId) continue;
+    if (npc.swims || npc.vitals.state !== "ok" || world.ragdolls.has(npc.id) || npc.attack || npc.inVehicleId) continue;
     const act = npc.intent?.action || "routine";
     if (act === "fight_back") continue;
     const dx = npc.x - player.x, dy = npc.y - player.y, d = Math.hypot(dx, dy);
@@ -999,8 +1009,8 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         if (clear) { npc.x = clear.x; npc.y = clear.y; }
       }
     } else if ((env.solid || env.obst) && isEnvBlocked(npc.x, npc.y, 0.35, env)) {
-      const clear = findClearSpotNear(npc.x, npc.y, 0.35, env, player, PLAYER_STAND_MIN_M, npc.seed, 2.0);
-      if (clear) { npc.x = clear.x; npc.y = clear.y; }
+      const clear = findClearSpotNear(npc.x, npc.y, 0.35, env, player, PLAYER_STAND_MIN_M, npc.seed, 2.0), bank = env.swim && env.swim.water(npc.x, npc.y) == null && !env.swim.solid(npc.x, npc.y, 0.35); // (bank: dry on its foot, where the map still has water: he walks up it, a wall sets free at once)
+      if (clear) { const k = bank ? Math.min(1, (1.4 * dt) / (Math.hypot(clear.x - npc.x, clear.y - npc.y) || 1)) : 1; npc.x += (clear.x - npc.x) * k; npc.y += (clear.y - npc.y) * k; }
     }
   }
   const safeDt = Math.max(dt, 1e-3);

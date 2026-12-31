@@ -20,12 +20,13 @@ import {
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { free, reflectance } from "../../core/util.js";
-import { CLEAR } from "../../core/space.js";
+import { CLEAR, CLEAR_MAIN } from "../../core/space.js";
+import { touchOnly } from "../../core/touch.js";
 import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { cloneGm, DET, inDet, preserveGm } from "./detail/mask.js";
 import { MATTE, track, wear } from "./look/shade.js";
 import { lift } from "./world/cascades.js";
-import { FORM_V, shapeAt } from "./world/treeform.js";
+import { crownAt, CUT_F, FORM_V, GRAIN_F, shapeAt } from "./world/treeform.js";
 
 let env = null; // {fetch, base}: the browser's by default; tests pass their own with configure()
 const E = () => (env ??= { fetch: (...a) => refetch(...a), base: document.baseURI });
@@ -103,7 +104,7 @@ function loadGltfTexUri(uri, name = uri, opts = {}) {
     t.userData = { uri, mimeType: opts.mimeType || "image/webp" };
     return Promise.resolve(t);
   }
-  const href = /^(data:|blob:|https?:)/i.test(uri) ? uri : url(uri);
+  const href = /^(data:|blob:|https?:)/i.test(uri) ? uri : url(touchOnly() ? uri.replace(/^(tex\/(fleet|folk|models)_albedo)\.webp$/, "$1-s.webp") : uri); // (a phone draws these on the map only, a few points large: tools/compose/fleet.py small)
   const key = `${href}|${wrapS}|${wrapT}|${magFilter}|${minFilter}`;
   let p = gltfTexs.get(key);
   if (!p) {
@@ -156,7 +157,7 @@ export const kitPlaces = (scene) => Object.entries(kitNow?.assets || {}).filter(
 
 /** Packs that can arrive after the first frame (G1.6): the scene opens with the houses, props and landmarks, and the
  * mode swaps these in when they are in (world.js kitLife); the procedural shapes stand in until then. */
-export const LATE = ["trees", "vehicles", "people", "boats", "animals"];
+export const LATE = ["fleet", "trees", "people", "boats", "animals"];
 
 /** The packs a scene needs: the core ones plus its landmark packs (kit.json "scenes"). */
 export async function packsFor(sceneId) {
@@ -584,6 +585,12 @@ export function nightLit(g, night) {
   for (let i = 0; i < n; i++) a[i] = was?.[i] > 0 && was[i] < 4.5 ? was[i] : GLOW[night] || 0;
   g.setAttribute("lamp", new BufferAttribute(a, 1));
 }
+/** A moving model's windows at night, one by one: lit(z) or dark. (The seeded half goes by where a copy stands: on a train it would flicker.) A geometry of its own, the arrays shared. */
+export function steadyWindows(g, lit) {
+  const { tint, position: p, color: c } = g.attributes, q = new BufferGeometry(), a = new Float32Array(p.count); if (!c) return g;
+  for (let i = 0; i < p.count; i++) { const r = c.getX(i), b = c.getZ(i); if (!tint?.getX(i) && b > r * 1.5 + 0.002 && 0.3 * r + 0.59 * c.getY(i) + 0.11 * b < 0.16) a[i] = lit(p.getZ(i)) ? GLOW.windows : GLOW.none; }
+  q.setIndex(g.index); for (const k in g.attributes) q.setAttribute(k, g.attributes[k]); q.setAttribute("lamp", new BufferAttribute(a, 1)); return q;
+}
 /** The colour [r, g, b] over one copy of a model whose copies differ (kit.json vary, %, set by hand), by the copy's own seed; null when they do not. */
 export function varied(name, seed, v = kitNow?.assets?.[name.split("@")[0]]?.vary) {
   if (!v) return null;
@@ -638,6 +645,8 @@ export function needLevel(name, lv, prio = 0) {
 }
 /** Settles when `name`'s level lv has been fetched (or failed); needLevel starts it. */
 export const levelDone = (name, lv) => levelP.get(full.get(name)?.lods.find((x) => x.level === lv)?.file) || Promise.resolve();
+/** Every level of these models is asked for: null once all of them are in, else what settles when those that lack came (or did not). */
+export const levelsIn = (names) => { const miss = names.flatMap((n) => levelsOf(n).filter((l) => l && !needLevel(n, l)).map((l) => levelDone(n, l))); return miss.length ? Promise.all(miss) : null; };
 /** Every level fetch started so far, settled (tests, the payload count). */
 export const levelsIdle = async () => { let n; do { n = levelP.size; await Promise.all(levelP.values()); } while (levelP.size !== n); };
 /** The connected piece a vertex belongs to, as one of its vertices (corners at one place count as one; key: what else must agree). */
@@ -673,6 +682,13 @@ function raise(name, g, c, wood) {
 /** What a street's tree keeps clear, CLEAR m (at its smallest scale, 0.85; of a small tree the lower 55 %): no limb hangs lower beside
  *  its stem (raise), and the leaves that do are cut, and a buttress wider than one walks round: people, a truck and the camera pass. A piece goes
  *  whole or not at all, and no limb goes: cut in part, or cut though it carried others, it left stumps, spikes and boughs in the air. */
+const freeOf = (top) => Math.min(CLEAR / 0.85, 0.55 * top); // (m in the model)
+/** How many times taller a street's tree, sy times its model's height, grows by a main road, so that its lowest bough hangs CLEAR_MAIN over it: its crown is as wide as before.
+ *  A fifth over its model at the most: a shrub of a tree (under 7 m) cannot arch over a road (slimBy). */
+export function tallerBy(name, sy) { const h = /^tree_/.test(name || "") && kitInfo(name.split("@")[0])?.size?.[1]; return h ? Math.max(1, Math.min(1.2 / Math.min(1, sy), CLEAR_MAIN / (freeOf(h) * sy))) : 1; }
+/** How many times narrower a tree stands by a main road, `edge` m from its trunk, whose boughs hang too low to arch over it (a small species, a young tree under the wires): its crown ends over the kerb.
+ *  f: its treeForm, s and sy: how many times its model it is wide and tall. */
+export function slimBy(name, f, s, sy, edge) { const k = /^tree_/.test(name || "") && kitInfo(name.split("@")[0]); if (!k || freeOf(k.size[1]) * sy >= CLEAR_MAIN - 0.05) return 1; let R = 0; for (let a = 0; a < 6.28; a += 0.4) R = Math.max(R, crownAt(f, k, a)); return Math.min(1, (edge + 0.2) / (R * s)); }
 export function clearStem(name, g) {
   if (STAND.test(name) && g.index && !g.userData?.impostor) noPlates(g);
   if (PLANTED.test(name) && g.index && !g.userData?.impostor) { // the foot goes on into the earth: on a slope it hung over its lower side
@@ -682,7 +698,7 @@ export function clearStem(name, g) {
   }
   if (!/^tree_/.test(name) || g.userData?.impostor || !g.index) return g;
   if (!g.boundingBox) g.computeBoundingBox();
-  const p = g.attributes.position, ix = g.index.array, out = [], c = Math.min(CLEAR / 0.85, 0.55 * g.boundingBox.max.y), groups = g.groups.length ? g.groups : [{ start: 0, count: ix.length }], to = [];
+  const p = g.attributes.position, ix = g.index.array, out = [], c = freeOf(g.boundingBox.max.y), groups = g.groups.length ? g.groups : [{ start: 0, count: ix.length }], to = [];
   const w = g.attributes.wind, wood = (i) => !w || w.getY(i) < 0.01, of = pieces(g, wood), hangs = new Uint8Array(p.count), high = new Uint8Array(p.count), foot = new Uint8Array(p.count);
   raise(name, g, c, wood);
   for (let i = 0; i < p.count; i++) if (wood(i)) { const y = p.getY(i); if (y > c) high[of(i)] = 1; if (y < 0.3 && Math.hypot(p.getX(i), p.getZ(i)) > 1.6) foot[of(i)] = 1; }
@@ -774,6 +790,15 @@ export function batchTexture(cap = 16) {
   tex.magFilter = tex.minFilter = NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   return { tex, data, cap: h * 1024 };
 }
+/** Sends the values that differ from mesh to mesh on one shared material (u: uniform's name → {value}, numbers) for this very mesh: call it last in the material's onBeforeRender. three.js sends a
+ * built-in material's values only when another material or program was drawn before it, so a whole run of meshes had those of its first: every rim in view turned from metal to white plastic
+ * and back whenever another car came to the front. */
+export function perMesh(r, m, u) {
+  const p = r.properties?.get?.(m)?.currentProgram; if (!p) return; // (its first draw; or no WebGL renderer)
+  if (r.state.useProgram(p.program)) return void r.state.useProgram(null); // (something else was at work: three sends everything)
+  const U = p.getUniforms(), gl = r.getContext(); for (const k in u) U.setValue(gl, k, u[k].value);
+}
+const RM_LAMP = { ...RMU, uHasLamp: LAMPU.uHasLamp, uPoliceBeacon: LAMPU.uPoliceBeacon };
 const rmBound = new WeakSet();
 export function rmBind(m) {
   if (!m || rmBound.has(m)) return m;
@@ -785,7 +810,7 @@ export function rmBind(m) {
     LAMPU.uPoliceBeacon.value = o?.userData?.policeBeacon ?? 0;
     const bt = o?.userData?.batchData ?? o?.userData?.uBatchData;
     if (bt) BATCHU.uBatchData.value = bt;
-    prev?.call(this, r, sc, c, g, o, grp);
+    prev?.call(this, r, sc, c, g, o, grp); perMesh(r, this, RM_LAMP);
   };
   return m;
 }
@@ -843,7 +868,7 @@ metalnessFactor = clamp(vRm.y, 0.0, 1.0);
 if (vLamp > 6.5) totalEmissiveRadiance = vec3(0.0);
 else if (vLamp > 5.5) {
 #ifdef USE_COLOR
-  totalEmissiveRadiance = vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * step(dot(vColor.rgb, vec3(0.3, 0.59, 0.11)), 0.16) * step(vColor.r + 0.04, vColor.b); // (every pane; else a seeded half: kitGltfMat)
+  totalEmissiveRadiance = vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * step(dot(vColor.rgb, vec3(0.3, 0.59, 0.11)), 0.16) * step(vColor.r * 1.5 + 0.002, vColor.b); // (every pane, in linear light: the kit's glass has 0.023 and 0.061; else a seeded half: kitGltfMat)
 #endif
 } else if (vLamp > 4.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.80, 0.55) * 0.35 * uLamps * exp(-0.12 * max(0.0, vLampSide));
 else if (vLamp > 0.5) {
@@ -975,12 +1000,16 @@ const TREE = /^(tree|palm)_/;
 // ponytail: WebGL only, as LIME: the WebGPU trial (gpu.js) draws every copy alike
 const TREE_V = `#ifdef KIT_TREE
 vec2 treeQ = vec2(0.0); // (its own place in its tile or scene; at the very origin, a felled tree's own mesh: as it is)
+vCut = vec4(-1.0, -1.0, -1.0, step(0.01, wind.y)); // (not pruned: left unset, a felled tree's leaves had backs of sawn wood)
 #ifdef USE_BATCHING
 treeQ = batchingMatrix[3].xz;
 #elif defined(USE_INSTANCING)
 treeQ = instanceMatrix[3].xz;
 #endif
 if (treeQ != vec2(0.0)) { transformed = treeShape(transformed, treeQ);
+#if defined(USE_INSTANCING) && !defined(USE_BATCHING)
+vCut = vec4(treeCut(transformed, paintB), step(0.01, wind.y)); // (pruned round the wires: a tree has no second paint, its place carries the cut)
+#endif
 #ifdef USE_COLOR
 if (wind.y > 0.01) vColor.rgb *= treeLeaf(treeQ);
 #endif
@@ -1031,12 +1060,14 @@ export function windPatch(s) {
   Object.assign(s.uniforms, FAR_LEAF, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength, uWindDir: WIND.uWindDir });
   const folPbr = s.defines?.KIT_FOL_PBR !== undefined && s.fragmentShader.includes("#include <map_fragment>") && !s.fragmentShader.includes("KIT_IMP");
   if (folPbr) Object.assign(s.uniforms, FOL_PBR);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;\nuniform vec2 uWindDir;\n#ifdef KIT_TREE\n" + FORM_V + "\n#endif" + (folPbr ? "\nvarying vec4 vFolInfo;" : ""))
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;\nuniform vec2 uWindDir;\n#ifdef KIT_TREE\n" + (/attribute vec3 paintB;/.test(s.vertexShader) ? "" : "attribute vec3 paintB;\n") + "varying vec4 vCut;\n" + FORM_V + "\n#endif" + (folPbr ? "\nvarying vec4 vFolInfo;" : ""))
     .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (folPbr ? "vFolInfo = vec4(position, step(0.02, wind.y));\n" : "") + TREE_V + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
   if (s.vertexShader.includes("varying float vLeaf;")) { // a plant's limbs and trunk too fade with its leaves round the eye and on the sightline to the player
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vPlant;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPlant;").replace("if (vLeaf > 0.5) { // leaves dissolve", "if (vLeaf > 0.5 || vPlant > 0.5) { // leaves dissolve");
   }
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n#ifdef KIT_TREE\nvarying vec4 vCut;\n#endif").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n#ifdef KIT_TREE\n${CUT_F}\n#endif`)
+    .replace("#include <color_fragment>", `#include <color_fragment>\n#ifdef KIT_TREE\n${GRAIN_F}\n#endif`);
   // (a leaf is what flutters, wind.y, whatever its colour: a phượng's or a sấu's winter crown is not green, and the
   // crown fade round the camera, world/materials.js holed, missed it: the camera sat inside a beige canopy)
   // leaf cards are two-sided and carry normals out of the crown: the back face keeps the front's normal
@@ -1059,7 +1090,12 @@ export function windPatch(s) {
   vPA = texelFetch(uBatchData, bUv, 0).rgb;
   vPB = texelFetch(uBatchData, bUv + ivec2(1, 0), 0).rgb; }
 #elif defined(USE_INSTANCING)
-vPA = paintA; vPB = paintB;
+vPA = paintA;
+#ifdef KIT_TREE
+vPB = vec3(1.0);
+#else
+vPB = paintB;
+#endif
 #else
 vPA = vec3(1.0); vPB = vec3(1.0);
 #endif
@@ -1206,7 +1242,7 @@ function texOf(key) {
     if (key === "fol" && xn && xo) {
       FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
     }
-    for (const m of t.users) { m.map = x; m.needsUpdate = true; const d = depths.get(m); if (d) d.needsUpdate = true; } // (the shadow was solid until its picture came)
+    for (const m of t.users) { m.map = x; m.visible = true; m.needsUpdate = true; const d = depths.get(m); if (d) d.needsUpdate = true; } // (the shadow was solid until its picture came)
     if (key === "fol" && wantPbr) await loadBarkArrays();
   })().catch((e) => console.warn("game assets: foliage", key, e.message));
   return t;
@@ -1273,7 +1309,7 @@ export function plantDepth(m) {
 }
 /** A plant's material made from `base` (kitMaterial, or a caller's own: world.js, countrydraw.js): base + the wind,
  * and for leaf cards (uv) the atlas map (the impostor render for a last level), alphaTest, two-sided. Missing map =
- * the vertex colours. Other geometry: base itself. */
+ * the vertex colours (a last level's card: not drawn). Other geometry: base itself. */
 export function plantMat(g, base) {
   const key = g.attributes.uv ? g.userData?.impostor || "fol" : "";
   const isFolAtlas = key === "fol", tree = TREE.test(g.name), kind = tree ? key + "|tree" : key;
@@ -1307,7 +1343,7 @@ export function plantMat(g, base) {
   preserveGm(m);
   if (key) {
     const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m);
-    if (!isFolAtlas) m.defines = { ...m.defines, KIT_IMP: "" };
+    if (!isFolAtlas) { m.visible = !!t.tex; m.defines = { ...m.defines, KIT_IMP: "" }; } // (a far tree's card without its picture is a white board on the horizon: not drawn till it is in)
     else m.defines = { ...m.defines, KIT_FOL_PBR: "" };
   }
   m.defines = { ...m.defines, ...MATTE };
@@ -1409,7 +1445,7 @@ export function spread(im) {
   u.base = im.instanceMatrix.array.slice(); u.paint = ["paintA", "paintB"].filter((k) => P[k]).map((k) => [k, P[k].array.slice(), P[k].itemSize, P[k].normalized]);
   u.tint = im.instanceColor?.array.slice(); // (varyCopies)
   u.lods = e.lods; u.r = e.radius; u.cut = u.band ? SHAPED : last.tris <= 8 ? CARD : SCREEN; im.visible = true; u.lv = null; u.per = {}; if (!im.boundingSphere) im.computeBoundingSphere();
-  im.count = 0; im.castShadow = false; im.instanceMatrix = new InstancedBufferAttribute(new Float32Array(16), 16); SPREAD.add(im); todo.push(im);
+  im.count = 0; im.layers.mask = 0; /* (with none to draw three.js still set up its program and all it wears, some 250 times a picture; what hangs on it is asked by itself) */ im.castShadow = false; im.instanceMatrix = new InstancedBufferAttribute(new Float32Array(16), 16); SPREAD.add(im); todo.push(im);
   return true;
 }
 /** Instance i of a kit mesh, spread or not: its matrix into m; or put in place of it. */
@@ -1444,7 +1480,7 @@ const LARGE = new Map();
 function child(im, key, lv, ids) {
   const u = im.userData, name = lv ? `${u.model}@${lv}` : u.model, shade = key === "shade"; let n = u.per[key];
   if (n && (n.userData.name !== name || n.instanceMatrix.count < ids.length)) { im.remove(n); dropPainted(n.geometry); n.dispose(); n = u.per[key] = null; }
-  if (!ids.length) { if (n) n.count = 0; return; }
+  if (!ids.length) { if (n) n.count = n.layers.mask = 0; return; }
   if (!n) {
     const a = getAsset(name), cap = Math.min(u.base.length / 16, Math.ceil(ids.length * 1.4) + 4); if (!a) return;
     if (key === "far") {
@@ -1464,7 +1500,7 @@ function child(im, key, lv, ids) {
   ids.forEach((i, k) => M.set(u.base.subarray(16 * i, 16 * i + 16), 16 * k));
   if (!shade) for (const [k, src, z] of u.paint) { const a = n.geometry.attributes[k]; ids.forEach((i, q) => a.array.set(src.subarray(z * i, z * i + z), z * q)); a.needsUpdate = true; }
   if (!shade && u.tint) { const a = (n.instanceColor ||= new InstancedBufferAttribute(new Float32Array(3 * n.instanceMatrix.count), 3)); ids.forEach((i, q) => a.array.set(u.tint.subarray(3 * i, 3 * i + 3), 3 * q)); a.needsUpdate = true; }
-  n.count = ids.length; n.instanceMatrix.needsUpdate = true;
+  n.count = ids.length; n.layers.mask = 1; n.instanceMatrix.needsUpdate = true;
   if (ids.length < 400) n.computeBoundingSphere(); else n.boundingSphere = im.boundingSphere.clone();
 }
 /** Its tile is let go of (stream.js letGo, detail/draw.js drop): its arrays are gone, so it is laid no more. Its group may still hang under the old layer.
@@ -1496,12 +1532,14 @@ export function nearest(eye, tier = "real") {
       const cap = CAP[tier] || CAP.real; let sum = 0; for (const im of SPREAD) sum += im.userData.tris || 0;
       if (sum > cap) kNear = Math.max(0.5, kNear * 0.8); else if (sum < cap * 0.4 && kNear < 1) kNear = Math.min(1, kNear / 0.8);
     }
-    eye0.copy(eye); det0 = DET.v; todo = [...SPREAD];
+    eye0.copy(eye); det0 = DET.v; const left = new Set(todo); todo = [...SPREAD].filter((im) => !left.has(im)).concat(todo); // (what still waited goes first: at a run on a slow machine the first ones in, the lamps, never had their turn)
   }
   const again = [];
   while (todo.length && performance.now() - t0 < 2) { const im = todo.pop(); if (!lay(im, eye)) again.push(im); } // (2 ms a frame; a level still on its way: asked again)
   todo.unshift(...again);
 }
+/** All of them once, behind the loading screen (mode.js): at 2 ms a frame the street lamps came some frames after the first picture. turn(): between them. */
+export async function layAll(eye, turn) { const all = [...SPREAD]; todo = []; for (const im of all) { if (!lay(im, eye)) todo.push(im); await turn(); } }
 /** Lets the renderer draw the coarse casters in its shadow passes only. */
 export function castCoarse(renderer) {
   const sm = renderer.shadowMap, draw = sm?.render; if (!draw || sm.coarse) return; sm.coarse = true;

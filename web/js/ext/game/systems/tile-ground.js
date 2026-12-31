@@ -2,7 +2,7 @@
 // pushed under the diorama's own ground, painted by its land use and the region's soil (ground.js).
 import { BufferAttribute, BufferGeometry, Mesh, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
 import * as K from "../country.js";
-import { groundAttrs, groundMaterial, loadGroundTextures, weightsAt } from "../ground.js";
+import { groundAttrs, groundMaterial, loadGroundTextures, weightsOf } from "../ground.js";
 import { MATTE_DRY } from "../look/shade.js";
 import { register } from "../registry.js";
 import { cutTiles } from "../detail/tilecut.js";
@@ -25,14 +25,15 @@ register("tile", {
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
-    let rows = null;
+    let rows = null, corners = null;
     if (t.cls && gdoc) { // (divworld + real3: the ground painted by its land use and the region's soil, ground.js)
-      const VG = K.hgrid(t)[1], W = weightsAt(gdoc, x0 + s / 2, y0 + s / 2), a = groundAttrs(K.vertexCls(t), VG, n - (VG + 1) ** 2, W, gdoc.doc.water_classes); rows = W.rows;
-      geo.setAttribute("lu", new BufferAttribute(a.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(a.w0, 4, true)); geo.setAttribute("gw1", new BufferAttribute(a.w1, 4, true));
+      const VG = K.hgrid(t)[1], vc = K.roundCls(t), Ws = tile.regs.map((r) => weightsOf(gdoc, r || undefined)), at = (q) => groundAttrs(vc, VG, n - (VG + 1) ** 2, Ws[q], gdoc.doc.water_classes, 1), mixed = tile.woods && [0, 1, 2, 3].map(at), a = mixed ? Object.fromEntries(["lu", "w0", "w1", "pd"].map((k) => [k, k === "pd" ? mixed[0].pd : K.cornered((q) => mixed[q][k], VG + 1, 4)])) : at(0);
+      rows = Ws.find((W) => W.rows)?.rows || null; if (mixed) corners = { s: s / K.side(9), woods: tile.woods, rows: Ws.map((W) => !!W.rows) };
+      geo.setAttribute("lu", new BufferAttribute(a.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(a.w0, 4, true)); geo.setAttribute("pd", new BufferAttribute(a.pd, 2, true)); if (t.z === 9 && vc.includes(9)) tile.pd = a.pd.slice(); /* (a copy: once on the graphics card the mesh's own is let go) */ geo.setAttribute("gw1", new BufferAttribute(a.w1, 4, true));
       if (t.z === 9 && !st.gtex) st.gtex = loadGroundTextures(gdoc).then(st.kick); // (the PBR layers: once a near tile is in)
     }
-    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows, false, tile.wild, t.shore, !t.hf); mat.defines = { ...mat.defines, ...MATTE_DRY };
-    if (t.z === 9) cutTiles(mat); // (the hill over a street tile's road)
+    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows, false, tile.wild, t.shore, !t.hf, corners, t.bank); mat.defines = { ...mat.defines, ...MATTE_DRY };
+    if (t.z === 9) cutTiles(mat, 0.315); // (the hill over a street tile's road; the country's ground is drawn that much under the tiles' own)
     const terr = new Mesh(geo, mat); terr.receiveShadow = true; terr.layers.enable(2); g.add(terr); st.uploadOnce(geo, pos);
     mats.push(mat);
   },

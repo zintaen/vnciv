@@ -33,7 +33,7 @@ _SWIM = ("(async () => { " + _H +
          " let worst = 0, wy = 0, prev = null; const watch = () => { const q = [G.px, G.py, G.me.position.x, G.me.position.y, G.me.position.z]; if (prev) { worst = Math.max(worst, Math.hypot(q[0] - prev[0], q[1] - prev[1]), Math.hypot(q[2] - prev[2], q[3] - prev[3], q[4] - prev[4])); wy = Math.max(wy, Math.abs(q[3] - prev[3])); } prev = q; };"
          " put(sp); k('keydown', 'w'); const inn = stepUntil(() => G.swim && G.sink > 0.99, 15, watch); step(1, watch); k('keyup', 'w'); step(1.5, watch);"
          " const still = [G.swim, Math.round(G.sink * 100) / 100]; k('keydown', 'w'); step(1.5, watch); const a = [G.px, G.py]; step(1.5, watch);"
-         " const v = Math.round(Math.hypot(G.px - a[0], G.py - a[1]) / 1.5 * 100) / 100, depth = Math.round((W.water(G.px, G.py) - G.me.position.y) * 100) / 100, clip = c.name;"
+         " const v = Math.round(Math.hypot(G.px - a[0], G.py - a[1]) / 1.5 * 100) / 100, depth = Math.round((W.water(G.px, G.py) - G.me.position.y) / (G.me.userData.char.spec.scale || 1) * 100) / 100, clip = c.name;"
          " G.me.updateMatrixWorld(true); const hd = G.me.getObjectByName('head').getWorldPosition(G.me.position.clone()), cp = W.camera.position, cam = [Math.round(cp.distanceTo(hd) * 100) / 100, Math.round((cp.y - W.water(G.px, G.py)) * 100) / 100]; k('keyup', 'w');"
          " G.yaw += Math.PI; step(0.2, watch); k('keydown', 'w'); const out = stepUntil(() => !G.swim && G.sink === 0, 30, watch); step(0.5, watch); k('keyup', 'w'); step(0.8, watch);"
          " const back = [out, c.name, !!c.mix], walk = [Math.round(worst * 100) / 100, Math.round(wy * 100) / 100];"

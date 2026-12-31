@@ -39,7 +39,7 @@ READS = [".github/workflows/country.yml", ".github/country-build.json", "LICENSE
          *(f"pipeline/{m}.py" for m in ("__init__ admin fetch geo ground hexgrid osm_fixes outline_shift sources_game store worldcover street/__init__ street/measure/metres").split()),
          *(f"{B}{m}.py" for m in ("__init__ common communestats communestats2 core_roads core_space ext_commune_seats ext_communes ext_communes_land ext_z_on_land game_city game_country "
                                   "game_far game_ghsl game_ground game_heights game_look game_streets ground_cover h3grid house_places osm_full road_room sea_check shore_houses street_order wards world").split()),
-         "pipeline/freshness.json", "pipeline/osm_fixes.json", "web/data/catalog/infer.json", "web/data/catalog/osm_map.json",
+         "pipeline/freshness.json", "pipeline/google_heights.json", "pipeline/houses_alone.json", "pipeline/roofs_back.json", "pipeline/osm_fixes.json", "web/data/catalog/infer.json", "web/data/catalog/osm_map.json",
          *(f"web/data/{m}.json" for m in ("cities coast2d_10 communes game/manifest islands2d islands2d_big places poi relics road_lines states vehmix wonders").split())]
 LEVEL = "web/data/game/level.json"  # (only which squares there are goes with it: "grid", "cells", "data")
 MOST = 4000  # squares a part: a larger job of the list is cut into bands

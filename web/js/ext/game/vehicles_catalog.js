@@ -1,17 +1,21 @@
 // Lazy per-vehicle standalone catalog streamer (`assets/game/vehicles/manifest.json` v2 + `veh-<id>.glb.gz`).
 // Keeps startup / first-frame payloads at 0 bytes: never called from `chars.js:loadChars()`, only invoked lazily
-// after the first frame in gameplay. Enforces a strict ref-counted LRU cache (`<= 12` parsed templates in memory).
+// after the first frame in gameplay. A model has two levels: the whole one, and the light one of a street's vehicles seen from a few
+// steps off (`st/`: tools/compose/street.mjs, its pictures at half size: a tenth of the memory), each an entry of its own ("<id>", "<id>~").
+// They are kept as long as they take MAX_CATALOG_MB at most, the oldest that nobody holds let go first.
 import { refetch } from "../../app/refetch.js";
-import { BufferAttribute, MeshStandardMaterial, Vector3 } from "../../vendor/three/three.module.js";
+import { BufferAttribute, MeshStandardMaterial, RedFormat, Vector3 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { free } from "../../core/util.js";
-import { disposeTexCpu, onKtxRendererChange, releaseTexCpu, twinned, uploadInBands } from "./world/ktx2.js";
+import { disposeTexCpu, ktxOK, loadKTX2, onKtxRendererChange, releaseTexCpu, twinned, uploadInBands } from "./world/ktx2.js";
 import { shown } from "./shown.js";
 import { wear } from "./look/shade.js";
 import { loadPaint } from "./veh_paint.js";
 
-export const MAX_CATALOG_LRU = 12;
+/** MB of pictures and shapes the store may hold (a whole model takes 70, a light one 5). */
+export const MAX_CATALOG_MB = 480;
+const GUESS = { whole: 72, twin: 20, light: 6 }; // (MB, before it is in)
 export const DEFAULT_MAX_INFLIGHT = 2;
 
 const SCOOTER_HINT_RE = /(vision|lead|\bsh\b|air_?blade|vario|pcx|vespa|piaggio|liberty|medley|klara|feliz|evo\d*|theon|vento|attila|janus|grande|nvx|freego|latte|nozza|scooter|tay ga|tay_ga)/i;
@@ -30,7 +34,10 @@ let clock = 0;
 let manP = null;
 let manifestData = null;
 
-const lru = new Map(); // id -> { id, root, spec, geometries, materials, textures, refCount, lastUsed }
+const lru = new Map(); // key -> { id, key, light, mb, root, spec, geometries, materials, textures, refCount, lastUsed }
+const keyOf = (id, light) => (light ? `${id}~` : id), used = () => { let s = 0; for (const e of lru.values()) s += e.mb; return s; };
+/** What a wish for a level gets: light: the light one, else the whole; else the whole, else the light one. */
+const best = (id, light) => [keyOf(id, light), keyOf(id, !light)].map((k) => lru.get(k)).find((e) => e && !e.staleClean) || null;
 const inFlight = new Map(); // id -> Promise<object|null>
 const waitQueue = [];
 let activeDownloads = 0;
@@ -43,7 +50,7 @@ export function bindCatalogBridge(helpers) {
   bridge = helpers;
 }
 
-/** Register an idle-pool trim hook so `live.js` can release pooled clones when LRU pressure hits the 12-vehicle cap. */
+/** Register an idle-pool trim hook so `live.js` can release pooled clones when the store is full. */
 export function registerPoolPruner(fn) {
   poolPruner = typeof fn === "function" ? fn : null;
 }
@@ -101,18 +108,18 @@ function forget() {
 onKtxRendererChange(forget);
 
 function touchLru(entry) {
-  lru.delete(entry.id);
+  lru.delete(entry.key);
   entry.lastUsed = ++clock;
-  lru.set(entry.id, entry);
+  lru.set(entry.key, entry);
   return entry;
 }
 
-function evictOldestUnpinned(targetMax, excludeId = null) {
-  let evicted = 0;
-  for (const [id, entry] of [...lru.entries()]) {
-    if (lru.size <= targetMax) break;
-    if (id === excludeId || entry.refCount > 0) continue;
-    lru.delete(id);
+function evictOldestUnpinned(targetMb, except = null) {
+  let evicted = 0, mb = used();
+  for (const [key, entry] of [...lru.entries()]) {
+    if (mb <= targetMb) break;
+    if (key === except || entry.refCount > 0) continue;
+    lru.delete(key); mb -= entry.mb;
     disposeEntryResources(entry);
     statsCounter.evictions++;
     evicted++;
@@ -120,20 +127,19 @@ function evictOldestUnpinned(targetMax, excludeId = null) {
   return evicted;
 }
 
-/** Evict oldest `refCount === 0` catalog templates until at most `targetSize` entries stay cached. */
-export function trimCatalogLru(targetSize = MAX_CATALOG_LRU) {
-  const cap = Math.max(0, Math.min(MAX_CATALOG_LRU, targetSize | 0));
-  let n = evictOldestUnpinned(cap);
-  if (lru.size > cap && poolPruner) {
-    poolPruner(lru.size - cap);
-    n += evictOldestUnpinned(cap);
-  }
+/** Evict oldest `refCount === 0` catalog templates until those left take at most `targetMb`. */
+export function trimCatalogLru(targetMb = MAX_CATALOG_MB, except = null) {
+  const cap = Math.max(0, Math.min(MAX_CATALOG_MB, targetMb));
+  let n = evictOldestUnpinned(cap, except);
+  if (used() > cap && poolPruner) { poolPruner(); n += evictOldestUnpinned(cap, except); }
   return n;
 }
+/** Is there room for mb more? (What nobody holds goes for it, the oldest first.) */
+function room(mb, except = null) { trimCatalogLru(MAX_CATALOG_MB - mb, except); return used() + mb <= MAX_CATALOG_MB; }
 
 /** Evict/invalidate any catalog entries parsed with textures skipped in "clean" mode when toggling to "real". */
 export function invalidateCleanCatalog() {
-  poolPruner?.(MAX_CATALOG_LRU);
+  poolPruner?.();
   let dropped = 0;
   for (const [id, entry] of [...lru.entries()]) {
     if (entry.parsedQuality !== "clean") continue;
@@ -147,17 +153,6 @@ export function invalidateCleanCatalog() {
     }
   }
   return dropped;
-}
-
-function ensureHeadroom(neededFree = 1, excludeId = null) {
-  const targetMax = Math.max(0, MAX_CATALOG_LRU - neededFree);
-  if (lru.size <= targetMax) return true;
-  evictOldestUnpinned(targetMax, excludeId);
-  if (lru.size > targetMax && poolPruner) {
-    poolPruner(lru.size - targetMax);
-    evictOldestUnpinned(targetMax, excludeId);
-  }
-  return lru.size <= targetMax;
 }
 
 /** Resolve canonical gameplay class (`scooter`, `underbone`, `bicycle`, `sedan`, `suv`, `bus`, `truck`, `xichlo`, `bagac`). */
@@ -234,14 +229,12 @@ export function loadCatalogManifest() {
 export const catalogManifest = () => manifestData;
 export const catalogEntry = (id) => manifestData?.vehicles?.[id] || null;
 export const hasCatalogVehicle = (id) => !!manifestData?.vehicles?.[id];
-export const isCatalogVehicleReady = (id) => {
-  const e = lru.get(id);
-  return !!e && !e.staleClean;
-};
-export const catalogVehicleIds = () => [...lru.keys()];
+/** Is it in? light: true, the light one; false, the whole one; none given: either. */
+export const isCatalogVehicleReady = (id, light = null) => { const e = light == null ? best(id) : lru.get(keyOf(id, light)); return !!e && !e.staleClean; };
+export const catalogVehicleIds = () => [...new Set([...lru.values()].map((e) => e.id))];
 
 export function catalogSpec(id) {
-  const cached = lru.get(id);
+  const cached = best(id);
   if (cached) return cached.spec;
   const raw = manifestData?.vehicles?.[id];
   return raw ? normalizeSpec(id, raw) : null;
@@ -249,7 +242,7 @@ export function catalogSpec(id) {
 
 export function catalogStats() {
   return {
-    cap: MAX_CATALOG_LRU,
+    cap: MAX_CATALOG_MB, mb: Math.round(used()),
     size: lru.size,
     inFlight: inFlight.size,
     queued: waitQueue.length,
@@ -258,7 +251,7 @@ export function catalogStats() {
     misses: statsCounter.misses,
     evictions: statsCounter.evictions,
     failures: statsCounter.failures,
-    entries: [...lru.values()].map((e) => ({ id: e.id, refCount: e.refCount, lastUsed: e.lastUsed, class: e.spec.class })),
+    entries: [...lru.values()].map((e) => ({ id: e.id, light: e.light, mb: Math.round(e.mb), refCount: e.refCount, lastUsed: e.lastUsed, class: e.spec.class })),
   };
 }
 
@@ -347,9 +340,9 @@ function prepareCatalogTree(id, rawSpec, gltf, br, parsedQuality = "real") {
       if (rawMat && rawMat !== vehMat && rawMat !== glassMat && Array.isArray(rawMat) === false && rawMat.isMaterial) {
         materials.add(rawMat);
       }
-      n.material = isGlass ? wear(glassMat, quality === "real") : vehMat;
+      n.material = isGlass ? wear(lb?.lens?.[n.userData.lens] || glassMat, quality === "real") : vehMat;
     }
-    n.castShadow = !isGlass;
+    n.castShadow = !isGlass; n.receiveShadow = true; // (chars.js: in the shade of a house a near vehicle shone)
   });
 
   const spec = normalizeSpec(id, rawSpec, root);
@@ -360,12 +353,29 @@ function prepareCatalogTree(id, rawSpec, gltf, br, parsedQuality = "real") {
   return { id, root, spec, geometries, materials, textures, refCount: 0, lastUsed: ++clock, parsedQuality, staleClean: false };
 }
 
+/** The fine maps of a model by our own recipe (tools/blender/bake.py), as the material that wears them; null: none, or they did not come, and it is drawn without. */
+async function loadFine(id, end, br) {
+  if (!ktxOK()) return null;
+  const T = await Promise.all(["normal", "mask"].map((n) => loadKTX2(assetUrl(`fine/${id}_${n}${end}.ktx2`)).catch(() => null)));
+  if (!T.every(Boolean)) { T.forEach(disposeTexCpu); return null; }
+  for (const t of T) { t.anisotropy = 8; t.userData.shared = true; await uploadInBands(releaseTexCpu(t)); }
+  return { T, m: br.fineMaterial(...T) };
+}
+
+/** MB an entry takes on the graphics chip (its shapes and pictures with their smaller copies; a compressed picture a byte a texel). */
+function sizeMb(entry) {
+  let b = 0;
+  for (const g of entry.geometries) for (const a of [...Object.values(g.attributes), g.index]) b += a?.array?.byteLength || 0;
+  for (const t of entry.textures) b += (t.image?.width || 0) * (t.image?.height || 0) * (t.isCompressedTexture ? 1 : t.format === RedFormat ? 1 : 4) * 1.34;
+  return b / 1e6;
+}
+
 function drainQueue() {
   while (activeDownloads < DEFAULT_MAX_INFLIGHT && waitQueue.length) {
     const job = waitQueue.shift();
     if (job.myGen !== gen) { job.resolve(null); continue; }
     activeDownloads++;
-    runCatalogDownload(job.id, job.entry, job.myGen)
+    runCatalogDownload(job.id, job.entry, job.myGen, job.light)
       .then(job.resolve, () => job.resolve(null))
       .finally(() => {
         if (job.myGen === gen) activeDownloads--; // (forget() has counted the others out)
@@ -374,27 +384,27 @@ function drainQueue() {
   }
 }
 
-async function runCatalogDownload(id, rawSpec, myGen) {
-  let br = null;
+async function runCatalogDownload(id, rawSpec, myGen, light) {
+  let br = null; const key = keyOf(id, light), guess = light ? GUESS.light : rawSpec.ktx ? GUESS.twin : GUESS.whole;
   try {
     br = await ensureBridge();
     if (myGen !== gen) return null;
-    const cur = lru.get(id);
+    const cur = lru.get(key);
     if (cur && !cur.staleClean) return touchLru(cur).spec;
     if (cur?.staleClean && cur.refCount === 0) {
-      lru.delete(id);
+      lru.delete(key);
       disposeEntryResources(cur);
       statsCounter.evictions++;
     }
-    if (!ensureHeadroom(1, id)) return null;
+    if (!room(guess, key)) return null;
 
     const quality = br?.getLib?.()?.quality || br?.getWantQ?.() || "real";
     const skipTex = !globalThis.document || quality === "clean";
-    const gltf = await twinned(rawSpec.ktx, skipTex, async (light) => {
-      const res = await E().fetch(assetUrl(light ? `tex/${id}.glb.gz` : rawSpec.file || `veh-${id}.glb.gz`));
-      if (!res?.ok) { if (light) throw new Error(`HTTP ${res?.status}`); return null; }
+    const at = light ? "st" : "tex", gltf = await twinned(light || rawSpec.ktx, skipTex || rawSpec.tier === "recipe" /* (its shapes carry its colours) */, async (thin) => { // (no twin can be read: the whole file, in the light one's place too)
+      const res = await E().fetch(assetUrl(thin ? `${at}/${id}.glb.gz` : rawSpec.file || `veh-${id}.glb.gz`));
+      if (!res?.ok) { if (thin) throw new Error(`HTTP ${res?.status}`); return null; }
       return parseCatalogGlbRaw(await res.arrayBuffer(), br, skipTex);
-    }, (n) => assetUrl(`tex/${id}_${n}.ktx2`));
+    }, (n) => assetUrl(`${at}/${id}_${n}.ktx2`));
     if (!gltf || myGen !== gen) return null;
     // its pictures to the GPU one a turn (prepareCatalogTree uploads what is left at once: 90–150 ms for a car's set)
     const pics = new Set();
@@ -403,11 +413,14 @@ async function runCatalogDownload(id, rawSpec, myGen) {
     const entry = prepareCatalogTree(id, rawSpec, gltf, br, quality);
     entry.paint = skipTex ? null : await loadPaint(id, (f) => assetUrl(`paint/${f}`));
     if (entry.paint?.mask) { entry.textures.add(entry.paint.mask); await uploadInBands(releaseTexCpu(entry.paint.mask)); }
-    if (myGen !== gen || !ensureHeadroom(1, id)) {
+    const fine = skipTex || !rawSpec.fine ? null : await loadFine(id, light ? "-s" : "", br);
+    if (fine) { for (const t of fine.T) entry.textures.add(t); entry.materials.add(entry.fine = fine.m); }
+    Object.assign(entry, { key, light, mb: sizeMb(entry) });
+    if (myGen !== gen || !room(entry.mb, key)) {
       disposeEntryResources(entry);
       return null;
     }
-    lru.set(id, entry);
+    lru.set(key, entry);
     return entry.spec;
   } catch (e) {
     statsCounter.failures++;
@@ -417,17 +430,18 @@ async function runCatalogDownload(id, rawSpec, myGen) {
 }
 
 /**
- * Lazily stream and cache `veh-<id>.glb.gz` into the strict `<= 12` LRU template cache.
- * Concurrent calls for the same ID share a single download. Returns the normalized spec or `null` if unavailable.
+ * Lazily stream and cache a model (light: its light level, where it has one) into the store.
+ * Concurrent calls for the same one share a single download. Returns the normalized spec or `null` if unavailable.
  */
-export async function loadCatalogVehicle(id) {
+export async function loadCatalogVehicle(id, light = false) {
   if (!id) return null;
-  const cached = lru.get(id);
+  if (light && !(await loadCatalogManifest())?.vehicles?.[id]?.st) light = false;
+  const key = keyOf(id, light), cached = lru.get(key);
   if (cached && !cached.staleClean) {
     statsCounter.hits++;
     return touchLru(cached).spec;
   }
-  if (inFlight.has(id)) return inFlight.get(id);
+  if (inFlight.has(key)) return inFlight.get(key);
   statsCounter.misses++;
 
   const myGen = gen;
@@ -436,69 +450,44 @@ export async function loadCatalogVehicle(id) {
     if (myGen !== gen || !man) return null;
     const rawSpec = man.vehicles?.[id];
     if (!rawSpec) return null;
-    const cachedAfter = lru.get(id);
+    const cachedAfter = lru.get(key);
     if (cachedAfter && !cachedAfter.staleClean) return touchLru(cachedAfter).spec;
-    if (!ensureHeadroom(1, id)) return null;
 
     return new Promise((resolve) => {
-      waitQueue.push({ id, entry: rawSpec, myGen, resolve });
+      waitQueue.push({ id, light, entry: rawSpec, myGen, resolve });
       drainQueue();
     });
   })().finally(() => {
-    inFlight.delete(id);
+    inFlight.delete(key);
   });
 
-  inFlight.set(id, p);
+  inFlight.set(key, p);
   return p;
 }
 
 /**
- * Acquire a ref-counted handle `{ object, spec, release() }` for an already-cached catalog vehicle template.
- * Returns `null` if `id` is not yet resident in the LRU cache.
+ * Acquire a ref-counted handle `{ object, spec, light, release() }` for an already-cached catalog vehicle template
+ * (light: rather its light level; else rather the whole one). Returns `null` if neither is in the store.
  */
-export function acquireCatalogVehicle(id) {
-  const entry = lru.get(id);
-  if (!entry || entry.staleClean) return null;
+export function acquireCatalogVehicle(id, light = false) {
+  const entry = best(id, light);
+  if (!entry) return null;
   touchLru(entry);
   entry.refCount++;
   let released = false;
   return {
     object: entry.root,
     spec: entry.spec,
-    paint: entry.paint,
+    paint: entry.paint, fine: entry.fine, light: entry.light,
     release() {
       if (released) return;
       released = true;
       entry.refCount = Math.max(0, entry.refCount - 1);
-      if (entry.staleClean && entry.refCount === 0 && lru.get(id) === entry) {
-        lru.delete(id);
+      if (entry.staleClean && entry.refCount === 0 && lru.get(entry.key) === entry) {
+        lru.delete(entry.key);
         disposeEntryResources(entry);
         statsCounter.evictions++;
       }
     },
   };
-}
-
-/**
- * Gently prefetch up to `limit` flagship catalog vehicles one-by-one outside frame bottlenecks.
- * Stops cleanly on navigation/teardown (`isStopped`) or when the LRU headroom target is reached.
- */
-export async function prefetchCatalogVehicles(ids, { yieldFn = null, limit = 8, isStopped = null } = {}) {
-  const man = await loadCatalogManifest();
-  if (!man || isStopped?.()) return 0;
-  const target = Math.max(0, Math.min(MAX_CATALOG_LRU, limit | 0));
-  let loaded = 0;
-  const seen = new Set();
-  for (const id of ids || []) {
-    if (isStopped?.()) break;
-    if (!id || seen.has(id) || !man.vehicles[id]) continue;
-    seen.add(id);
-    if (lru.has(id)) continue;
-    if (lru.size >= target) break;
-    const res = await loadCatalogVehicle(id);
-    if (res) loaded++;
-    if (isStopped?.()) break;
-    if (yieldFn) await yieldFn();
-  }
-  return loaded;
 }

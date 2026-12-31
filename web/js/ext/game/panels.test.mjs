@@ -12,10 +12,18 @@ C.configure({ base: WEB.href, fetch: async (u) => { const b = readFileSync(fileU
 export const DRESS = ["aodai", "student_aodai", "teacher_f"], LONG = ["cham_f", "tay_f", "dao_f", "monk", "monk_khmer", "sunjacket_f", "thai_f", "ede_f", "hmong_f"];
 const CLIPS = [["idle", 0], ["walk", 1.4], ["run", 3.8], ["sit", 0], ["ride", 8], ["pillion", 8], ["farm", 0], ["vendor", 0], ["talk", 0], ["idle", 0, "sit"], ["sit", 0, "idle"], ["walk", 1.4, "sit"]], SEATED = ["sit", "ride", "pillion"];
 
+/** Where the first corners of every sixteen triangles lie, once for each picture (it says so: fresh()): [x from, to, y from, to, z from, to]. */
+let kept = new Map(); const fresh = () => { kept = new Map(); };
+function boxes(V, T, n) {
+  let B = kept.get(T); if (B) return B; B = new Float64Array(Math.ceil(n / 16) * 6);
+  for (let l = 0; l * 16 < n; l++) for (let k = 0; k < 3; k++) { let a = Infinity, b = -Infinity; for (let t = l * 16; t < Math.min(n, l * 16 + 16); t++) { const v = V[T[3 * t] * 3 + k]; if (v < a) a = v; if (v > b) b = v; } B[l * 6 + k * 2] = a; B[l * 6 + k * 2 + 1] = b; }
+  kept.set(T, B); return B;
+}
 /** Signed distance from p to the triangles tr (corner lists in V) near it: + outside; gap.square: 1 = straight above the nearest one, less = past a rim. */
 function gap(p, V, T, n) {
-  let best = 9, sign = 1;
-  for (let t = 0; t < n; t++) {
+  let best = 9, sign = 1; const px = p[0], py = p[1], pz = p[2], B = boxes(V, T, n);
+  for (let l = 0; l < B.length; l += 6) { const far = best + 0.2; if (B[l] - px > far || px - B[l + 1] > far || B[l + 2] - py > far || py - B[l + 3] > far || B[l + 4] - pz > far || pz - B[l + 5] > far) continue; // (none of these sixteen begins near enough)
+  for (let t = (l / 6) * 16, end = Math.min(n, t + 16); t < end; t++) {
     const a = T[3 * t] * 3, b = T[3 * t + 1] * 3, c = T[3 * t + 2] * 3;
     if (Math.abs(V[a] - p[0]) > best + 0.2 || Math.abs(V[a + 1] - p[1]) > best + 0.2 || Math.abs(V[a + 2] - p[2]) > best + 0.2) continue;
     const e = [V[b] - V[a], V[b + 1] - V[a + 1], V[b + 2] - V[a + 2]], f = [V[c] - V[a], V[c + 1] - V[a + 1], V[c + 2] - V[a + 2]], w = [p[0] - V[a], p[1] - V[a + 1], p[2] - V[a + 2]];
@@ -26,7 +34,7 @@ function gap(p, V, T, n) {
       at(cl(E / A), 0); at(0, cl(F / D)); const k = cl((F - E + A - B) / (A - 2 * B + D)); at(1 - k, k); u = U; v = W; }
     const r = [w[0] - u * e[0] - v * f[0], w[1] - u * e[1] - v * f[1], w[2] - u * e[2] - v * f[2]], d = Math.sqrt(dot(r, r));
     if (d < best) { best = d; const N = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const q = dot(r, N); sign = q < 0 ? -1 : 1; gap.square = Math.abs(q) / (d * Math.sqrt(dot(N, N)) + 1e-12); }
-  }
+  } }
   return best * sign;
 }
 
@@ -55,7 +63,7 @@ export function measure(id, clip, speed, lod = 0, from) {
   const of = Float32Array.from({ length: n }, (_, i) => { const f = piece.get(top(i)) || 0; return Math.abs(f) < 0.5 ? 0 : Math.abs(fl[i]) > 0.03 ? Math.sign(fl[i]) : Math.sign(f); });
   for (let t = 0; t < I.length; t += 3) { const q = [I[t], I[t + 1], I[t + 2]]; if (q.every((i) => !of[i] && low.get(top(i)) < 0.6 * s && !arm[i] && rest[i].y < 0.93 * s && rest[i].y > 0.3 * s)) under.push(...q); }
   for (let i = 0; i < n; i++) if (!arm[i] && rest[i].y > 0.6 * s && rest[i].y < 0.86 * s && Math.abs(rest[i].x) < 0.115 * s) { if (of[i] > 0) front.push(i); else if (of[i] < 0) back.push(i); }
-  const R = new Float32Array(rest.flatMap((e) => e.toArray())); for (const L of [front, back]) for (let k = L.length - 1; k >= 0; k--) if (gap([R[L[k] * 3], R[L[k] * 3 + 1], R[L[k] * 3 + 2]], R, under, under.length / 3) < -0.003 * s) L.splice(k, 1); // (a skirt's top under its tunic)
+  const R = new Float32Array(rest.flatMap((e) => e.toArray())); fresh(); for (const L of [front, back]) for (let k = L.length - 1; k >= 0; k--) if (gap([R[L[k] * 3], R[L[k] * 3 + 1], R[L[k] * 3 + 2]], R, under, under.length / 3) < -0.003 * s) L.splice(k, 1); // (a skirt's top under its tunic)
   // the other way round: what is under the front panel and comes out through it (its outer faces: away from the body)
   const face = [], leg = []; for (let t = 0; t < I.length; t += 3) { const [a, b, d] = [I[t], I[t + 1], I[t + 2]]; if (!(of[a] > 0 && of[b] > 0 && of[d] > 0)) continue; const N = rest[b].clone().sub(rest[a]).cross(rest[d].clone().sub(rest[a])); if (N.x * rest[a].x + N.z * rest[a].z > 0) face.push(a, b, d); }
   for (const i of new Set(under)) if (rest[i].z > 0 && Math.abs(rest[i].x) < 0.1 * s && rest[i].y > 0.45 * s && rest[i].y < 0.86 * s) leg.push(i);
@@ -64,7 +72,7 @@ export function measure(id, clip, speed, lod = 0, from) {
   for (let f = 0; f < 60; f++) {
     c.object.position.z += speed / 30; c.update(1 / 30); if (from ? f > 24 : f < 24 || f % 4) continue;
     c.object.updateMatrixWorld(true); m.skeleton.update(); for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i); m.applyBoneTransform(i, v); X[i * 3] = v.x; X[i * 3 + 1] = v.y; X[i * 3 + 2] = v.z; }
-    let bad = 0; for (const [L, isF] of [[front, 1], [back, 0]]) for (const i of L) { const d = gap([X[i * 3], X[i * 3 + 1], X[i * 3 + 2]], X, under, under.length / 3) * 100 / s; if (d < -0.3 && gap.square > 0.9) { bad++; out.in = Math.max(out.in, -d); } if (isF && clip === "idle") { const q = (proud([X[i * 3], X[i * 3 + 1], X[i * 3 + 2]], X, under) * 100) / s; if (q > out.proud) { out.proud = q; out.at = [rest[i].x / s, rest[i].y / s].map((e) => +e.toFixed(2)); } } if (isF && Math.abs(d) > out.far && Math.abs(d) < 500) out.far = Math.abs(d); }
+    fresh(); let bad = 0; for (const [L, isF] of [[front, 1], [back, 0]]) for (const i of L) { const d = gap([X[i * 3], X[i * 3 + 1], X[i * 3 + 2]], X, under, under.length / 3) * 100 / s; if (d < -0.3 && gap.square > 0.9) { bad++; out.in = Math.max(out.in, -d); } if (isF && clip === "idle") { const q = (proud([X[i * 3], X[i * 3 + 1], X[i * 3 + 2]], X, under) * 100) / s; if (q > out.proud) { out.proud = q; out.at = [rest[i].x / s, rest[i].y / s].map((e) => +e.toFixed(2)); } } if (isF && Math.abs(d) > out.far && Math.abs(d) < 500) out.far = Math.abs(d); }
     let bare = 0; for (const i of leg) { const d = gap([X[i * 3], X[i * 3 + 1], X[i * 3 + 2]], X, face, face.length / 3) * 100 / s; if (d > 0.3 && d < 12 && gap.square > 0.9) { bare++; out.bare = Math.max(out.bare, d); } }
     out.bareN = Math.max(out.bareN, bare); out.inN = Math.max(out.inN, bad);
   }
